@@ -267,7 +267,7 @@ function CurrentWeatherBody({
           <AppText variant="caption" tone="secondary" style={styles.toggleText}>
             {expanded ? '접기' : '자세히'}
           </AppText>
-          <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textSecondary} />
+          <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
         </Pressable>
       </View>
       {expanded ? <CurrentWeatherDetails observation={observation} /> : null}

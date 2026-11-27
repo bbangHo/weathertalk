@@ -119,11 +119,18 @@ describe('현장 제보 현황', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/field-report');
   });
 
-  it('제보가 없으면(EMPTY) 안내 + 제보 버튼', () => {
+  it('제보가 없으면(EMPTY) 안내 + 제보 버튼 — 현재 동네면 첫 제보를 권한다', () => {
     renderHome(homeView({ fieldReports: { status: 'EMPTY', data: fieldReportStatus(), failure: null } }));
     const section = within(screen.getByTestId('section-field-reports'));
-    expect(section.getByText('아직 이 동네 현장 제보가 없어요')).toBeTruthy();
+    expect(section.getByText('아직 제보가 없어요. 첫 제보를 남기면 이웃이 바로 볼 수 있어요')).toBeTruthy();
     expect(section.getByText('지금 날씨 제보하기')).toBeTruthy();
+  });
+
+  it('다른 동네를 보는 중이면 빈 상태에 제보를 권하지 않는다', () => {
+    renderHome(homeView({ fieldReports: { status: 'EMPTY', data: fieldReportStatus(), failure: null } }), {
+      viewingKind: 'searched',
+    });
+    expect(within(screen.getByTestId('section-field-reports')).getByText('아직 이 동네 현장 제보가 없어요')).toBeTruthy();
   });
 
   it('실패(FAILED)면 다시 시도', () => {

@@ -110,7 +110,12 @@ export function FieldReportSection({
   const strong = emphasized && isCurrent;
   return (
     <Card title="주민 현장 제보" testID="section-field-reports" emphasized={emphasized}>
-      <SectionState status={uiStatus(section)} emptyMessage="아직 이 동네 현장 제보가 없어요" onRetry={onRetry}>
+      <SectionState
+        status={uiStatus(section)}
+        // 넛지(긍정 프레이밍·첫 기여의 가치): 제보할 수 있는 현재 동네면 빈 상태를 '첫 제보' 기회로 알린다. 숫자는 지어내지 않는다.
+        emptyMessage={isCurrent ? '아직 제보가 없어요. 첫 제보를 남기면 이웃이 바로 볼 수 있어요' : '아직 이 동네 현장 제보가 없어요'}
+        onRetry={onRetry}
+      >
         {section.data ? <StatusBody status={section.data} /> : null}
       </SectionState>
       {children}
