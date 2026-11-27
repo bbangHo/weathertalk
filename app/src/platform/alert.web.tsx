@@ -67,7 +67,7 @@ export function AlertHost() {
                         ? colors.danger
                         : button.style === 'cancel'
                           ? colors.textSecondary
-                          : colors.primary,
+                          : colors.primaryText,
                   }}
                 >
                   {button.text ?? '확인'}

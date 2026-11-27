@@ -252,7 +252,9 @@ describe('옷 추천·외출 시각·어제 비교 (SCR-01 8·9번)', () => {
     const section = within(screen.getByTestId('section-outfit'));
     expect(section.getByText('보통 기준')).toBeTruthy();
     expect(section.getByText('내 민감도 고르기')).toBeTruthy();
-    expect(section.getByText('겉옷 가디건 · 상의 긴팔 · 하의 청바지 · 소품 없음')).toBeTruthy();
+    // C+: 옷은 칩으로 보여주고, 읽기 프로그램에는 전체 문장을 읽어 준다
+    expect(section.getByTestId('outfit-chips').props.accessibilityLabel).toBe('겉옷 가디건 · 상의 긴팔 · 하의 청바지 · 소품 없음');
+    expect(section.getByText('가디건')).toBeTruthy();
     expect(section.getByText('얇게 겹쳐 입어요')).toBeTruthy();
   });
 
@@ -286,7 +288,8 @@ describe('옷 추천·외출 시각·어제 비교 (SCR-01 8·9번)', () => {
         yesterdayComparison: { status: 'FAILED', data: null, failure: 'PREREQUISITE_FAILED' },
       }),
     );
-    expect(within(screen.getByTestId('section-outfit')).getByText('체감 정보를 불러오지 못해 보여줄 수 없어요')).toBeTruthy();
+    // C+: 어제 비교가 옷차림 카드 안에 있어 같은 문구가 두 번(옷차림·어제) 나온다
+    expect(within(screen.getByTestId('section-outfit')).getAllByText('체감 정보를 불러오지 못해 보여줄 수 없어요')).toHaveLength(2);
     expect(within(screen.getByTestId('section-yesterday')).getByText('체감 정보를 불러오지 못해 보여줄 수 없어요')).toBeTruthy();
   });
 

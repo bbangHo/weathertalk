@@ -30,7 +30,8 @@ export default function TabsLayout() {
       tabBar={wide ? (props) => <SideBar {...props} /> : undefined}
       screenOptions={{
         tabBarPosition: wide ? 'left' : 'bottom',
-        tabBarActiveTintColor: colors.primary,
+        // 연파랑 알약 위 글자라 4.5:1을 넘는 primaryText(primary는 4.05:1)
+        tabBarActiveTintColor: colors.primaryText,
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarActiveBackgroundColor: colors.primarySoft,
         tabBarLabelStyle: tabLabelStyle,

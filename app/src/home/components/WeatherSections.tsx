@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText, SectionState } from '@/components/ui';
-import { colors, radii, spacing } from '@/theme';
+import { colors, radii, shadows, spacing } from '@/theme';
 
 import {
   airGradeText,
@@ -33,7 +33,8 @@ export function Card({
   testID,
   emphasized = false,
 }: {
-  title: string;
+  /** 없으면 제목 줄 없이 그린다 */
+  title?: string;
   children: ReactNode;
   testID?: string;
   /** 알림으로 들어와 이 섹션을 가리킬 때(07 §7.3) */
@@ -45,7 +46,7 @@ export function Card({
       testID={testID}
       accessibilityState={emphasized ? { selected: true } : undefined}
     >
-      <AppText variant="heading">{title}</AppText>
+      {title ? <AppText variant="heading">{title}</AppText> : null}
       {children}
     </View>
   );
@@ -86,20 +87,21 @@ function precipitationText(observation: CurrentObservation): string {
   return amount ? `${precipitationTypeText(type)} ${amount}` : precipitationTypeText(type);
 }
 
-/** 날씨 카드 맨 위 하늘 상태(해요체)와 그 색. 강수가 있으면 강수가 먼저다. 색만으로 뜻을 전하지 않게 글자로도 쓴다. */
+/** 날씨 카드 맨 위 하늘 상태(해요체)와 그 색. 강수가 있으면 강수가 먼저다. 색만으로 뜻을 전하지 않게 글자로도 쓴다.
+ * 글자색이라 반투명 카드 위 4.5:1 이상인 값만 쓴다(아이콘 색 weatherRain·weatherSnow·weatherMoon은 대비가 모자라다). */
 export function skyPhrase(observation: Pick<CurrentObservation, 'sky' | 'dayNight' | 'precipitationType'>): {
   text: string;
   color: string;
 } {
   switch (observation.precipitationType) {
     case 'RAIN':
-      return { text: '비가 와요', color: colors.weatherRain };
+      return { text: '비가 와요', color: colors.primaryText };
     case 'SHOWER':
-      return { text: '소나기가 와요', color: colors.weatherRain };
+      return { text: '소나기가 와요', color: colors.primaryText };
     case 'SNOW':
-      return { text: '눈이 와요', color: colors.weatherSnow };
+      return { text: '눈이 와요', color: colors.primaryText };
     case 'RAIN_SNOW':
-      return { text: '비나 눈이 와요', color: colors.weatherSnow };
+      return { text: '비나 눈이 와요', color: colors.primaryText };
     default:
       break;
   }
@@ -107,7 +109,7 @@ export function skyPhrase(observation: Pick<CurrentObservation, 'sky' | 'dayNigh
   switch (observation.sky) {
     case 'CLEAR':
       return night
-        ? { text: '맑은 밤이에요', color: colors.weatherMoon }
+        ? { text: '맑은 밤이에요', color: colors.primaryText }
         : { text: '맑아요', color: colors.warningText };
     case 'MOSTLY_CLOUDY':
       return { text: '구름이 많아요', color: colors.textSecondary };
@@ -193,7 +195,7 @@ function CurrentWeatherBody({
     <View style={styles.glassBody}>
       <View style={styles.hero}>
         <View style={styles.heroText}>
-          <AppText variant="heading" style={{ color: sky.color }} testID="current-sky-phrase">
+          <AppText style={[styles.skyText, { color: sky.color }]} testID="current-sky-phrase">
             {sky.text}
           </AppText>
           <AppText variant="hero" accessibilityLabel={`기온 ${temperatureText(observation.temperature)}`}>
@@ -240,7 +242,7 @@ function CurrentWeatherBody({
                     sky={slot.sky}
                     dayNight={slot.dayNight}
                     precipitationType={slot.precipitationType}
-                    size={22}
+                    size={24}
                   />
                   <AppText style={styles.stripTemp}>{temperatureText(slot.temperature, 0)}</AppText>
                 </View>
@@ -433,26 +435,29 @@ export function WeatherAttribution() {
 }
 
 const styles = StyleSheet.create({
+  // A′: 하늘 바탕 위 흰 반투명 카드(시안 radius 24 · padding 20 · 그림자 0/4/16)
   card: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.glass,
     borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.glassEdge,
     padding: spacing.card,
     gap: spacing.md,
+    ...shadows.card,
   },
   cardEmphasized: { borderColor: colors.primary, borderWidth: 2 },
   body: { gap: spacing.sm },
+  // 지금 날씨 카드: 다른 카드보다 모서리·그림자가 조금 크다(시안 radius 28 · 그림자 0/8/24)
   glassCard: {
     backgroundColor: colors.glass,
-    borderRadius: 26,
+    borderRadius: radii.xl,
     borderWidth: 1,
     borderColor: colors.glassEdge,
-    padding: 22,
-    shadowColor: '#1E3A66',
-    shadowOpacity: 0.08,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 8 },
+    padding: spacing.card,
+    ...shadows.hero,
   },
-  glassBody: { gap: spacing.md },
+  glassBody: { gap: spacing.lg },
+  skyText: { fontWeight: '700' },
   hero: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   heroText: { flex: 1 },
   hiLo: { flexDirection: 'row', gap: spacing.md },
@@ -465,10 +470,10 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   metaTime: { flex: 1 },
   toggle: {
-    minHeight: 32,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: spacing.xs,
     paddingHorizontal: spacing.sm,
     borderRadius: radii.pill,
   },

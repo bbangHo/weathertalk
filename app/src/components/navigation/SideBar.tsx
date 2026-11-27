@@ -31,7 +31,7 @@ export function SideBar({ state, descriptors, navigation }: TabBarProps) {
           }
           const { options } = descriptors[route.key];
           const focused = state.index === index;
-          const color = focused ? colors.primary : colors.textSecondary;
+          const color = focused ? colors.primaryText : colors.textSecondary;
           // 하단 탭과 같은 규칙: 이미 고른 탭을 다시 누르면 tabPress만 알리고(스택 맨 위로 등) 이동하지 않는다.
           const onPress = () => {
             const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
@@ -98,10 +98,10 @@ function NeighborhoodList() {
             style={[styles.place, on && styles.placeOn]}
             testID={`side-bar-place-${row.id}`}
           >
-            <Ionicons name="location" size={16} color={on ? colors.primary : colors.textDisabled} />
+            <Ionicons name="location" size={16} color={on ? colors.primaryText : colors.textSecondary} />
             <View>
               <AppText style={on ? styles.itemLabelOn : undefined}>{row.name}</AppText>
-              <AppText variant="caption" style={{ color: on ? colors.primary : colors.textSecondary }}>
+              <AppText variant="caption" style={{ color: on ? colors.primaryText : colors.textSecondary }}>
                 {row.sub}
               </AppText>
             </View>
@@ -127,25 +127,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingBottom: spacing.lg,
   },
-  logo: { width: 32, height: 32, borderRadius: 8 },
+  logo: { width: 32, height: 32, borderRadius: radii.sm },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingVertical: 10,
+    minHeight: 44,
+    paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
     borderRadius: radii.md,
   },
   itemOn: { backgroundColor: colors.primarySoft },
   itemLabel: { fontWeight: '600' },
-  itemLabelOn: { fontWeight: '700', color: colors.primary },
+  itemLabelOn: { fontWeight: '700', color: colors.primaryText },
   leave: { paddingTop: spacing.md },
   places: { paddingTop: spacing.xl, gap: spacing.xs },
   placesTitle: { paddingHorizontal: spacing.md, fontWeight: '700' },
   place: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: spacing.sm,
+    minHeight: 44,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
     borderRadius: radii.md,

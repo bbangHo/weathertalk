@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
 import { createTagLabeler, useFeelingTags } from '@/feeling/labels';
-import { colors, radii, spacing } from '@/theme';
+import { BUBBLE_TAIL_RADIUS, colors, radii, shadows, spacing } from '@/theme';
 
 import { kstDateTimeText, relativeTimeText, sensitivityText } from '../format';
 import type { AttachedFeelingRecord, PostImage, PostSummary } from '../types';
@@ -80,7 +80,8 @@ export function LikeButton({
       accessibilityState={{ selected: liked, disabled: pending || post.mine === true }}
       disabled={pending}
       onPress={onPress}
-      hitSlop={8}
+      // 글자 높이 24 + 위아래 12 = 터치 영역 48
+      hitSlop={12}
       style={styles.like}
       testID={`like-${post.postId}`}
     >
@@ -113,16 +114,24 @@ export function PostCard({
   onLike,
   likePending,
   showNeighborhood = false,
+  bubble = false,
 }: {
   post: PostSummary;
   onOpen: () => void;
   onLike?: () => void;
   likePending?: boolean;
   showNeighborhood?: boolean;
+  /** 말풍선 모양(홈 인기글): 왼쪽 아래 모서리만 좁힌다 */
+  bubble?: boolean;
 }) {
   return (
-    <View style={styles.card} testID={`post-card-${post.postId}`}>
-      <Pressable accessibilityRole="button" onPress={onOpen} style={styles.cardBody} testID={`open-post-${post.postId}`}>
+    <View style={[styles.card, bubble && styles.bubble]} testID={`post-card-${post.postId}`}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onOpen}
+        style={styles.cardBody}
+        testID={`open-post-${post.postId}`}
+      >
         {showNeighborhood ? (
           <AppText variant="caption" tone="secondary">
             {post.neighborhood.shortName}
@@ -163,6 +172,16 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.sm,
   },
+  // 홈 인기글 말풍선(시안 A′): 흰 판, 꼬리(왼쪽 아래)만 좁은 모서리
+  bubble: {
+    flex: 1,
+    borderRadius: radii.bubble,
+    borderBottomLeftRadius: BUBBLE_TAIL_RADIUS,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    gap: spacing.xs,
+    ...shadows.card,
+  },
   cardBody: { gap: spacing.sm },
   authorLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs },
   thumbs: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
@@ -172,7 +191,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     borderRadius: radii.md,
     padding: spacing.sm,
-    gap: 2,
+    gap: spacing.xs,
   },
   counts: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   like: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

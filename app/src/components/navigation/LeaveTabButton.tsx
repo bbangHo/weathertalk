@@ -96,7 +96,7 @@ export function LeaveTabButton({ wide = false }: { wide?: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  tabButton: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  tabButton: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   tabLabel: { color: colors.textSecondary },
   wideButton: {
     flexDirection: 'row',
@@ -151,5 +151,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  choiceText: { flex: 1, gap: 2 },
+  choiceText: { flex: 1, gap: spacing.xs },
 });

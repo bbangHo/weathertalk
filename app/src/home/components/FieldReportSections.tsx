@@ -1,10 +1,18 @@
 // SCR-01 3번 예보 vs 주민 차이 배지 · 6번 현장 제보 현황 (07 SCR-01, §1.2, §1.5, §7.3, 03 FR-WEA-05·12, BR-WEA-19)
 // 배지는 weather가 표시하라고 한 축(badge=true)만, 받은 축·값·근거 시각 그대로 보여준다. 다수 의견도 weather 값이다.
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, SectionState } from '@/components/ui';
-import { AXES, AXIS_LABEL, divergenceBasisText, divergenceText, KIND_LABEL, NOT_CURRENT_REPORT } from '@/fieldReport/labels';
+import {
+  AXES,
+  AXIS_LABEL,
+  divergenceBasisText,
+  divergenceText,
+  KIND_LABEL,
+  NOT_CURRENT_REPORT,
+} from '@/fieldReport/labels';
 import type { AxisStatus, FieldReportStatus } from '@/fieldReport/types';
 import type { ViewingKind } from '@/neighborhood/viewingStore';
 import { routes } from '@/navigation/routes';
@@ -36,13 +44,13 @@ export function DivergenceBadges({ home, onRetry }: { home: HomeView; onRetry: R
     <View style={styles.badges} testID="divergence-badges">
       {badges.map((axis) => (
         <View key={axis.axis} style={styles.badge} testID={`divergence-${axis.axis}`} accessibilityRole="summary">
-          <AppText variant="caption" style={styles.badgeLabel}>
-            예보 vs 주민
-          </AppText>
-          <AppText>{divergenceText(axis)}</AppText>
-          <AppText variant="caption" tone="secondary">
-            {divergenceBasisText(axis)}
-          </AppText>
+          <View style={styles.dot} />
+          <View style={styles.badgeText}>
+            <AppText style={styles.badgeLabel}>{divergenceText(axis)}</AppText>
+            <AppText variant="caption" tone="secondary">
+              {divergenceBasisText(axis)}
+            </AppText>
+          </View>
         </View>
       ))}
     </View>
@@ -87,9 +95,12 @@ export function FieldReportSection({
   viewingKind,
   emphasized,
   onRetry,
+  children,
 }: {
   home: HomeView;
   viewingKind: ViewingKind;
+  /** 카드 안 현황 아래에 붙일 내용(C+: 예보 vs 주민 차이) */
+  children?: ReactNode;
   /** 현장 제보 강수 알림으로 들어왔다(07 §7.3) — 현재 동네면 "나도 제보하기"를 강조한다 */
   emphasized: boolean;
   onRetry: Retry;
@@ -102,6 +113,7 @@ export function FieldReportSection({
       <SectionState status={uiStatus(section)} emptyMessage="아직 이 동네 현장 제보가 없어요" onRetry={onRetry}>
         {section.data ? <StatusBody status={section.data} /> : null}
       </SectionState>
+      {children}
       <Button
         title={strong ? '나도 제보하기' : '지금 날씨 제보하기'}
         variant={strong ? 'primary' : 'secondary'}
@@ -119,16 +131,13 @@ export function FieldReportSection({
 }
 
 const styles = StyleSheet.create({
+  // C+: 주황 상자 대신 현장 제보 카드 안에 빨간 점 + 한 줄
   badges: { gap: spacing.sm },
-  badgeLabel: { color: colors.warningText, fontWeight: '700' },
-  badge: {
-    backgroundColor: colors.warningSoft,
-    borderRadius: radii.lg,
-    paddingVertical: spacing.md + 2,
-    paddingHorizontal: spacing.lg,
-    gap: 2,
-  },
+  badge: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  dot: { width: 8, height: 8, borderRadius: radii.pill, backgroundColor: colors.danger, marginTop: spacing.sm },
+  badgeText: { flex: 1 },
+  badgeLabel: { color: colors.danger, fontWeight: '700' },
   body: { gap: spacing.md },
-  axis: { gap: 2 },
+  axis: { gap: spacing.xs },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
 });

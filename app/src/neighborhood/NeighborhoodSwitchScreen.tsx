@@ -233,6 +233,7 @@ function CurrentNeighborhoodRow({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: !selectable || currentId === null, selected: isViewing }}
       disabled={!selectable || currentId === null}
       onPress={() => currentId && onChoose(currentId)}
       style={[styles.row, isViewing && styles.rowViewing]}
@@ -287,6 +288,7 @@ function InterestRow(props: {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: editing || !selectable, selected: isViewing }}
       disabled={editing || !selectable}
       onPress={props.onChoose}
       style={[styles.row, isViewing && styles.rowViewing]}

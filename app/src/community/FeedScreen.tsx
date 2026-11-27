@@ -107,7 +107,7 @@ export function FeedScreen() {
     <View style={styles.header}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="동네 바꾸기"
+        accessibilityLabel={`${name.data?.eupmyeondongName ?? '동네'}, 동네 바꾸기`}
         onPress={() => router.push(routes.neighborhoodSwitch())}
         testID="feed-header"
       >
