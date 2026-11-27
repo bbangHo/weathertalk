@@ -64,7 +64,12 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false, contentStyle: stackScreenOptions.contentStyle }} />
           <Stack.Screen
             name="neighborhood-switch"
-            options={{ presentation: 'formSheet', title: '동네 전환', sheetAllowedDetents: [0.5, 1] }}
+            options={{
+              presentation: 'formSheet',
+              title: '동네 전환',
+              sheetAllowedDetents: [0.5, 1],
+              headerShown: false,
+            }}
           />
           <Stack.Screen name="neighborhood-search" options={{ presentation: 'modal', title: '동네 찾기' }} />
           {/* 작성 화면 셋은 "닫기 · 제목 · 동작" 머리를 화면이 직접 그린다(ModalHeader) */}

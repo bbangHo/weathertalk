@@ -37,6 +37,10 @@ describe('관심 동네 목록 규칙', () => {
     expect(removeInterestId(['a', 'b'], 'x')).toEqual(['a', 'b']);
     expect(moveInterestId(['a', 'b', 'c'], 'c', -1)).toEqual(['a', 'c', 'b']);
     expect(moveInterestId(['a', 'b', 'c'], 'a', -1)).toEqual(['a', 'b', 'c']);
+    // 끌어서 두 칸 옮기기
+    expect(moveInterestId(['a', 'b', 'c'], 'a', 2)).toEqual(['b', 'c', 'a']);
+    expect(moveInterestId(['a', 'b', 'c'], 'c', -2)).toEqual(['c', 'a', 'b']);
+    expect(moveInterestId(['a', 'b', 'c'], 'b', 2)).toEqual(['a', 'b', 'c']);
   });
   it('깨진 저장값은 규칙에 맞게 정리', () => {
     expect(normalizeInterestIds(['a', 'a', 3, '', 'b'], 5)).toEqual(['a', 'b']);

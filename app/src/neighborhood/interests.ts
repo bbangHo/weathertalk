@@ -117,7 +117,7 @@ export function createInterestActions(deps: {
       );
     },
 
-    async move(neighborhoodId: string, delta: -1 | 1): Promise<InterestChangeResult> {
+    async move(neighborhoodId: string, delta: number): Promise<InterestChangeResult> {
       const previous = await load();
       if (!Array.isArray(previous)) {
         return previous;

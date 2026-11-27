@@ -2,8 +2,8 @@
 // 회원은 서버 관심 동네, 비회원은 기기 저장. 저장 실패 시 목록을 되돌리고 알린다.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Linking, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { api } from '@/api';
 import { AppText, Button, SectionState } from '@/components/ui';
@@ -13,7 +13,7 @@ import { adoptNeighborhood, judgeCurrentNeighborhood } from '@/location/judgeCur
 import { canOfferLocationPreprompt, clearLocationDeclined, recordLocationDeclined } from '@/location/prepromptHistory';
 import { routes } from '@/navigation/routes';
 import { sessionStore } from '@/session/sessionStore';
-import { colors, radii, spacing } from '@/theme';
+import { colors, radii, shadows, spacing } from '@/theme';
 
 import type { LocationPermission } from '@/entry/entryDecision';
 
@@ -57,8 +57,23 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
     }
   };
 
+  const [dragging, setDragging] = useState(false);
+
+  // A′: 시트 제목(전환) · 현재 동네 · 관심 동네 묶음(끌어서 순서, 왼쪽으로 밀어 지우기) · 동네 추가
   return (
-    <ScrollView style={styles.root} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.root} contentContainerStyle={styles.content} scrollEnabled={!dragging}>
+      {mode === 'switch' ? (
+        <View style={styles.titleRow}>
+          <AppText variant="title" style={styles.flex}>
+            어느 동네를 볼까요?
+          </AppText>
+          {list.length > 0 ? <EditToggle editing={editing} onPress={() => setEditing((v) => !v)} /> : null}
+        </View>
+      ) : null}
+
+      <AppText variant="caption" tone="secondary" style={styles.sectionTitle}>
+        현재 동네
+      </AppText>
       <CurrentNeighborhoodRow
         selectable={mode === 'switch'}
         isViewing={viewingId !== null && viewingId === viewing.current?.neighborhoodId}
@@ -69,12 +84,10 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
 
       <View style={styles.sectionHeader}>
         <AppText variant="caption" tone="secondary" style={styles.sectionTitle}>
-          관심 동네
+          {mode === 'manage' ? `관심 동네 ${list.length} / ${interests.max}` : `관심 동네 ${list.length}`}
         </AppText>
-        {list.length > 0 ? (
-          <Pressable accessibilityRole="button" onPress={() => setEditing((v) => !v)} testID="interest-edit-toggle">
-            <AppText tone="primary">{editing ? '완료' : '편집'}</AppText>
-          </Pressable>
+        {mode === 'manage' && list.length > 0 ? (
+          <EditToggle editing={editing} onPress={() => setEditing((v) => !v)} />
         ) : null}
       </View>
 
@@ -93,35 +106,63 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
       ) : interests.query.isPending ? null : list.length === 0 ? (
         <SectionState status="empty" emptyMessage="자주 보는 동네를 추가해 보세요" />
       ) : (
-        list.map((item, index) => (
-          <InterestRow
-            key={item.id}
-            neighborhood={item}
-            isViewing={item.id === viewingId}
-            editing={editing}
-            selectable={mode === 'switch'}
-            first={index === 0}
-            last={index === list.length - 1}
-            onChoose={() => choose(item.id)}
-            onRemove={() => run(() => interests.actions.remove(item.id))}
-            onMove={(delta) => run(() => interests.actions.move(item.id, delta))}
-          />
-        ))
+        <View style={styles.group}>
+          {list.map((item, index) => (
+            <InterestRow
+              key={item.id}
+              neighborhood={item}
+              index={index}
+              count={list.length}
+              isViewing={item.id === viewingId}
+              editing={editing}
+              selectable={mode === 'switch'}
+              onChoose={() => choose(item.id)}
+              onRemove={() => run(() => interests.actions.remove(item.id))}
+              onMove={(delta) => run(() => interests.actions.move(item.id, delta))}
+              onDragging={setDragging}
+            />
+          ))}
+        </View>
       )}
+      {editing && list.length > 0 ? (
+        <AppText variant="caption" tone="secondary" style={styles.sectionTitle}>
+          끌어서 순서를 바꿔요. 왼쪽으로 밀면 지울 수 있어요.
+        </AppText>
+      ) : null}
 
-      <Button
-        title="동네 추가"
-        variant="secondary"
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: full || interests.query.isError }}
         disabled={full || interests.query.isError}
         onPress={() => router.push(routes.neighborhoodSearch())}
+        style={({ pressed }) => [
+          styles.add,
+          (full || interests.query.isError) && styles.addOff,
+          pressed && styles.addPressed,
+        ]}
         testID="interest-add"
-      />
+      >
+        <Ionicons name="add" size={20} color={colors.primaryText} />
+        <AppText variant="button" style={styles.addText}>
+          동네 추가
+        </AppText>
+      </Pressable>
       {full ? (
         <AppText variant="caption" tone="secondary" testID="interest-full">
           {`관심 동네는 ${interests.max}개까지 추가할 수 있어요. 다른 동네를 지우면 추가할 수 있어요.`}
         </AppText>
       ) : null}
     </ScrollView>
+  );
+}
+
+function EditToggle({ editing, onPress }: { editing: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" hitSlop={8} onPress={onPress} testID="interest-edit-toggle">
+      <AppText variant="button" style={styles.editText}>
+        {editing ? '완료' : '편집'}
+      </AppText>
+    </Pressable>
   );
 }
 
@@ -253,9 +294,6 @@ function CurrentNeighborhoodRow({
           <Ionicons name="navigate" size={20} color={colors.primary} />
         </View>
         <View style={styles.rowText}>
-          <AppText variant="caption" tone="secondary">
-            현재 동네
-          </AppText>
           <AppText variant="button">{currentId === null ? '아직 찾지 못했어요' : (name ?? '불러오는 중')}</AppText>
           {isViewing ? (
             <AppText variant="caption" style={styles.viewingText}>
@@ -292,69 +330,183 @@ function SearchedViewingRow({ neighborhoodId }: { neighborhoodId: string }) {
   );
 }
 
+/** 왼쪽으로 밀었을 때 드러나는 삭제 칸 너비 */
+const DELETE_WIDTH = 88;
+const REVEAL = { inputRange: [-DELETE_WIDTH, -1, 0], outputRange: [1, 1, 0] };
+
 function InterestRow(props: {
   neighborhood: NeighborhoodSummary;
+  index: number;
+  count: number;
   isViewing: boolean;
   editing: boolean;
   selectable: boolean;
-  first: boolean;
-  last: boolean;
   onChoose: () => void;
   onRemove: () => Promise<unknown>;
-  onMove: (delta: -1 | 1) => Promise<unknown>;
+  onMove: (delta: number) => Promise<unknown>;
+  onDragging: (dragging: boolean) => void;
 }) {
-  const { neighborhood, isViewing, editing, selectable, first, last } = props;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: editing || !selectable, selected: isViewing }}
-      disabled={editing || !selectable}
-      onPress={props.onChoose}
-      style={[styles.row, isViewing && styles.rowViewing]}
-      testID={`interest-row-${neighborhood.id}`}
-    >
-      <View style={styles.head}>
-        <View style={styles.iconTile}>
-          <Ionicons name="location" size={20} color={colors.textSecondary} />
-        </View>
-        <View style={styles.rowText}>
-          <AppText variant="button">{neighborhood.eupmyeondongName}</AppText>
-          <AppText variant="caption" tone="secondary">
-            {`${neighborhood.sidoName} ${neighborhood.sigunguName}`}
+  const { neighborhood, index, count, isViewing, editing, selectable } = props;
+  const height = useRef(64);
+  const [dragY] = useState(() => new Animated.Value(0));
+  const [swipeX] = useState(() => new Animated.Value(0));
+  const [lifted, setLifted] = useState(false);
+  // 손 동작 처리기는 한 번 만들고, 그 안에서 최신 줄 정보(순서·개수·콜백)를 읽는다
+  const latest = useRef(props);
+  useEffect(() => {
+    latest.current = props;
+  });
+
+  // 편집을 끄면 밀어 둔 줄을 닫는다
+  useEffect(() => {
+    if (!editing) {
+      swipeX.setValue(0);
+    }
+  }, [editing, swipeX]);
+
+  // 손잡이(≡)를 위아래로 끌면 놓은 자리로 옮긴다. 웹은 마우스로 같은 동작을 한다.
+  const drag = useMemo(
+    () =>
+      // eslint-disable-next-line react-hooks/refs -- ref는 손 동작이 일어날 때만 읽는다(렌더 중에 읽지 않음)
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: () => {
+          setLifted(true);
+          latest.current.onDragging(true);
+        },
+        onPanResponderMove: (_event, gesture) => dragY.setValue(gesture.dy),
+        onPanResponderRelease: (_event, gesture) => {
+          const { index: from, count: total } = latest.current;
+          const delta = Math.max(-from, Math.min(total - 1 - from, Math.round(gesture.dy / height.current)));
+          dragY.setValue(0);
+          setLifted(false);
+          latest.current.onDragging(false);
+          if (delta !== 0) {
+            latest.current.onMove(delta);
+          }
+        },
+        onPanResponderTerminate: () => {
+          dragY.setValue(0);
+          setLifted(false);
+          latest.current.onDragging(false);
+        },
+      }),
+    [dragY],
+  );
+
+  // 줄을 왼쪽으로 밀면 삭제 칸이 드러난다(절반 넘게 밀면 열린 채로 멈춘다).
+  const swipe = useMemo(
+    () =>
+      // eslint-disable-next-line react-hooks/refs -- ref는 손 동작이 일어날 때만 읽는다(렌더 중에 읽지 않음)
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_event, gesture) =>
+          latest.current.editing && Math.abs(gesture.dx) > 8 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
+        onPanResponderMove: (_event, gesture) => swipeX.setValue(Math.max(-DELETE_WIDTH, Math.min(0, gesture.dx))),
+        onPanResponderRelease: (_event, gesture) => {
+          Animated.spring(swipeX, {
+            toValue: gesture.dx < -DELETE_WIDTH / 2 ? -DELETE_WIDTH : 0,
+            useNativeDriver: false,
+          }).start();
+        },
+      }),
+    [swipeX],
+  );
+
+  const body = (
+    <View style={styles.head}>
+      <View style={[styles.iconTile, styles.iconTileAccent]}>
+        <Ionicons name="location" size={20} color={colors.primary} />
+      </View>
+      <View style={styles.rowText}>
+        <AppText variant="button">{neighborhood.eupmyeondongName}</AppText>
+        <AppText variant="caption" tone="secondary">
+          {`${neighborhood.sidoName} ${neighborhood.sigunguName}`}
+        </AppText>
+        {isViewing ? (
+          <AppText variant="caption" style={styles.viewingText}>
+            보는 중
           </AppText>
-          {isViewing ? (
-            <AppText variant="caption" style={styles.viewingText}>
-              보는 중
-            </AppText>
-          ) : null}
-        </View>
-        {isViewing ? <Ionicons name="checkmark" size={22} color={colors.primary} /> : null}
+        ) : null}
       </View>
       {editing ? (
-        <View style={styles.editButtons}>
-          <Button
-            title="↑"
-            variant="secondary"
-            disabled={first}
-            onPress={() => props.onMove(-1)}
-            testID={`interest-up-${neighborhood.id}`}
-          />
-          <Button
-            title="↓"
-            variant="secondary"
-            disabled={last}
-            onPress={() => props.onMove(1)}
-            testID={`interest-down-${neighborhood.id}`}
-          />
-          <Button
-            title="삭제"
-            variant="secondary"
-            onPress={props.onRemove}
-            testID={`interest-remove-${neighborhood.id}`}
-          />
+        <View
+          {...drag.panHandlers}
+          accessibilityLabel="끌어서 순서 바꾸기"
+          style={styles.handle}
+          testID={`interest-handle-${neighborhood.id}`}
+        >
+          <Ionicons name="reorder-three" size={24} color={colors.textDisabled} />
         </View>
+      ) : isViewing ? (
+        <Ionicons name="checkmark" size={22} color={colors.primary} />
       ) : null}
-    </Pressable>
+    </View>
+  );
+
+  return (
+    <Animated.View
+      onLayout={(event) => (height.current = event.nativeEvent.layout.height)}
+      style={[
+        styles.interest,
+        index > 0 && styles.interestDivider,
+        lifted && styles.lifted,
+        { transform: [{ translateY: dragY }] },
+      ]}
+    >
+      {editing ? (
+        // 밀기 전에는 숨겨 둥근 모서리 틈으로 빨강이 비치지 않게 한다
+        <Animated.View style={[styles.delete, { opacity: swipeX.interpolate(REVEAL) }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${neighborhood.eupmyeondongName} 지우기`}
+            onPress={() => props.onRemove()}
+            style={styles.deleteButton}
+            testID={`interest-remove-${neighborhood.id}`}
+          >
+            <AppText variant="button" tone="onPrimary">
+              삭제
+            </AppText>
+          </Pressable>
+        </Animated.View>
+      ) : null}
+      {editing ? (
+        // 화면 읽기·키보드: 끌기 대신 위로·아래로·지우기 동작으로 같은 일을 한다
+        <Animated.View
+          {...swipe.panHandlers}
+          accessible
+          accessibilityLabel={neighborhood.eupmyeondongName}
+          accessibilityActions={[
+            ...(index > 0 ? [{ name: 'moveUp', label: '위로' }] : []),
+            ...(index < count - 1 ? [{ name: 'moveDown', label: '아래로' }] : []),
+            { name: 'delete', label: '지우기' },
+          ]}
+          onAccessibilityAction={(event) => {
+            const action = event.nativeEvent.actionName;
+            if (action === 'delete') {
+              props.onRemove();
+            } else {
+              props.onMove(action === 'moveUp' ? -1 : 1);
+            }
+          }}
+          style={[styles.interestBody, { transform: [{ translateX: swipeX }] }]}
+          testID={`interest-row-${neighborhood.id}`}
+        >
+          {body}
+        </Animated.View>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !selectable, selected: isViewing }}
+          disabled={!selectable}
+          onPress={props.onChoose}
+          style={styles.interestBody}
+          testID={`interest-row-${neighborhood.id}`}
+        >
+          {body}
+        </Pressable>
+      )}
+    </Animated.View>
   );
 }
 
@@ -371,6 +523,37 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   rowViewing: {},
+  flex: { flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
+  editText: { color: colors.primaryText },
+  // 관심 동네 묶음: 흰 판 하나에 줄을 잇고, 구분선은 아이콘 오른쪽부터
+  group: { backgroundColor: colors.surface, borderRadius: radii.lg, overflow: 'hidden' },
+  interest: { backgroundColor: colors.surface },
+  interestDivider: { borderTopWidth: 1, borderTopColor: colors.border },
+  interestBody: { backgroundColor: colors.surface, padding: spacing.lg },
+  lifted: { zIndex: 1, ...shadows.tabBar },
+  handle: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  delete: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    width: DELETE_WIDTH,
+    backgroundColor: colors.danger,
+  },
+  deleteButton: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  add: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    minHeight: 54,
+    borderRadius: radii.button,
+    backgroundColor: colors.primarySoft,
+  },
+  addOff: { opacity: 0.45 },
+  addPressed: { opacity: 0.7 },
+  addText: { color: colors.primaryText },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   iconTile: {
     width: 36,
