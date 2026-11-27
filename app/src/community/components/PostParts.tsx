@@ -1,4 +1,5 @@
 // 게시글 표시 조각 (07 SCR-06 카드 항목, SCR-07, SCR-13). 이미지 캐시 키는 imageId(사전 서명 주소는 조회마다 바뀜, owner-todos §6).
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -55,10 +56,13 @@ export function AttachedFeelingView({ record }: { record: AttachedFeelingRecord 
   const parts = [label(record.temperature), label(record.humidity), label(record.wind)].filter(Boolean);
   return (
     <View style={styles.feeling} testID="attached-feeling">
-      <AppText variant="caption" tone="secondary">
-        {`체감 기록 · ${sensitivityText(record.temperatureSensitivity)} · ${kstDateTimeText(record.recordedAt)}`}
-      </AppText>
-      <AppText>{parts.join(' · ')}</AppText>
+      <Ionicons name="thermometer-outline" size={18} color={colors.primaryText} />
+      <View style={styles.feelingText}>
+        <AppText variant="caption" tone="secondary">
+          {`체감 기록 · ${sensitivityText(record.temperatureSensitivity)} · ${kstDateTimeText(record.recordedAt)}`}
+        </AppText>
+        <AppText style={styles.feelingParts}>{parts.join(' · ')}</AppText>
+      </View>
     </View>
   );
 }
@@ -67,10 +71,13 @@ export function LikeButton({
   post,
   pending,
   onPress,
+  icon = false,
 }: {
   post: PostSummary;
   pending: boolean;
   onPress: () => void;
+  /** A′ 하트 아이콘으로 그릴지(피드·상세). 홈 말풍선은 글자 하트 */
+  icon?: boolean;
 }) {
   const liked = post.likedByViewer === true;
   return (
@@ -85,7 +92,15 @@ export function LikeButton({
       style={styles.like}
       testID={`like-${post.postId}`}
     >
-      <AppText tone={liked ? 'danger' : 'secondary'}>{liked ? '♥' : '♡'}</AppText>
+      {icon ? (
+        <Ionicons
+          name={liked ? 'heart' : 'heart-outline'}
+          size={20}
+          color={liked ? colors.danger : colors.textSecondary}
+        />
+      ) : (
+        <AppText tone={liked ? 'danger' : 'secondary'}>{liked ? '♥' : '♡'}</AppText>
+      )}
       <AppText variant="caption" tone="secondary" testID={`like-count-${post.postId}`}>
         {String(post.likeCount)}
       </AppText>
@@ -93,7 +108,27 @@ export function LikeButton({
   );
 }
 
-export function AuthorLine({ post }: { post: PostSummary }) {
+export function AuthorLine({ post, avatar = false }: { post: PostSummary; avatar?: boolean }) {
+  if (avatar) {
+    return (
+      <View style={styles.authorRow}>
+        <View style={styles.avatar}>
+          <Ionicons name="person-outline" size={18} color={colors.textSecondary} />
+        </View>
+        <View style={styles.authorText}>
+          <AppText variant="button">{post.author.nickname}</AppText>
+          <View style={styles.authorLine}>
+            <AppText variant="caption" tone="secondary">
+              {sensitivityText(post.author.temperatureSensitivity)}
+            </AppText>
+            <AppText variant="caption" tone="secondary">
+              {`· ${relativeTimeText(post.createdAt)}${post.edited ? ' · 수정됨' : ''}`}
+            </AppText>
+          </View>
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={styles.authorLine}>
       <AppText variant="button">{post.author.nickname}</AppText>
@@ -137,7 +172,7 @@ export function PostCard({
             {post.neighborhood.shortName}
           </AppText>
         ) : null}
-        <AuthorLine post={post} />
+        <AuthorLine post={post} avatar={!bubble} />
         <AppText numberOfLines={3}>{post.body}</AppText>
         {post.images.length > 0 ? (
           <View style={styles.thumbs}>
@@ -153,24 +188,34 @@ export function PostCard({
       </Pressable>
       <View style={styles.counts}>
         {onLike ? (
-          <LikeButton post={post} pending={Boolean(likePending)} onPress={onLike} />
+          <LikeButton post={post} pending={Boolean(likePending)} onPress={onLike} icon={!bubble} />
         ) : (
           <AppText variant="caption" tone="secondary">{`♡ ${post.likeCount}`}</AppText>
         )}
-        <AppText variant="caption" tone="secondary" testID={`comment-count-${post.postId}`}>
-          {`댓글 ${post.commentCount}`}
-        </AppText>
+        {bubble ? (
+          <AppText variant="caption" tone="secondary" testID={`comment-count-${post.postId}`}>
+            {`댓글 ${post.commentCount}`}
+          </AppText>
+        ) : (
+          <View style={styles.like} accessible accessibilityLabel={`댓글 ${post.commentCount}`}>
+            <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.textSecondary} />
+            <AppText variant="caption" tone="secondary" testID={`comment-count-${post.postId}`}>
+              {String(post.commentCount)}
+            </AppText>
+          </View>
+        )}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // A′ 글 카드: 흰 판, 모서리 24, 안쪽 20
   card: {
     backgroundColor: colors.surface,
     borderRadius: radii.lg,
-    padding: spacing.lg,
-    gap: spacing.sm,
+    padding: spacing.card,
+    gap: spacing.md,
   },
   // 홈 인기글 말풍선(시안 A′): 흰 판, 꼬리(왼쪽 아래)만 좁은 모서리
   bubble: {
@@ -187,12 +232,28 @@ const styles = StyleSheet.create({
   thumbs: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   image: { borderRadius: radii.sm, backgroundColor: colors.disabledBackground },
   noImage: { alignItems: 'center', justifyContent: 'center', padding: spacing.xs },
-  feeling: {
+  authorRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: colors.background,
-    borderRadius: radii.md,
-    padding: spacing.sm,
-    gap: spacing.xs,
   },
+  authorText: { flex: 1 },
+  // A′ 첨부 체감: 연파랑 판에 파랑 글자
+  feeling: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radii.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+  },
+  feelingText: { flex: 1 },
+  feelingParts: { color: colors.primaryText, fontWeight: '700' },
   counts: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   like: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
 });

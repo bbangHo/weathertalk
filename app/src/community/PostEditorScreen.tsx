@@ -3,6 +3,7 @@
 // - 수정은 원래 동네 그대로이며 위치가 필요 없다. 체감 기록은 해제만 할 수 있다.
 // - 본문 필수 1~max자(서버와 같은 값). 사진은 최대 max장, 모두 JPEG로 바꿔 올린다.
 // - 비회원도 들어와 쓸 수 있고, 올릴 때 초안을 남기고 가입 시트를 연다. 닫을 때는 "초안 남기기"를 묻는다.
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useNavigation } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -48,7 +49,13 @@ let imageSeq = 0;
 const nextKey = () => `img-${++imageSeq}`;
 
 function toEditorImages(draft: PostDraft['images']): EditorImage[] {
-  return draft.map((image) => ({ key: nextKey(), localUri: image.localUri, imageId: image.imageId, url: null, error: null }));
+  return draft.map((image) => ({
+    key: nextKey(),
+    localUri: image.localUri,
+    imageId: image.imageId,
+    url: null,
+    error: null,
+  }));
 }
 
 function errorText(error: unknown, fallback: string): string {
@@ -93,7 +100,13 @@ function Editor({ mode }: { mode: Mode }) {
   const [body, setBody] = useState(editPost?.body ?? '');
   const [images, setImages] = useState<EditorImage[]>(
     editPost
-      ? editPost.images.map((image) => ({ key: nextKey(), localUri: null, imageId: image.imageId, url: image.url, error: null }))
+      ? editPost.images.map((image) => ({
+          key: nextKey(),
+          localUri: null,
+          imageId: image.imageId,
+          url: image.url,
+          error: null,
+        }))
       : [],
   );
   const [feelingRecordId, setFeelingRecordId] = useState<string | null>(
@@ -262,7 +275,11 @@ function Editor({ mode }: { mode: Mode }) {
         result[index] = { ...image, imageId: uploaded.imageId, url: uploaded.url, error: null };
         setImages([...result]);
         // 올린 이미지 ID를 초안에 남겨 중간에 끊겨도 다시 올리지 않게 한다.
-        await saveDraft({ body, images: result.map((i) => ({ localUri: i.localUri, imageId: i.imageId })), feelingRecordId });
+        await saveDraft({
+          body,
+          images: result.map((i) => ({ localUri: i.localUri, imageId: i.imageId })),
+          feelingRecordId,
+        });
       } catch (cause) {
         if (cause instanceof ImageUploadError) {
           result[index] = { ...image, error: cause.message };
@@ -360,9 +377,12 @@ function Editor({ mode }: { mode: Mode }) {
         <AppText variant="caption" tone="secondary">
           {isEdit ? '글 고치기' : '글은 지금 있는 동네(현재 동네)에 올라가요'}
         </AppText>
-        <AppText variant="heading" testID="editor-neighborhood">
-          {neighborhoodLine}
-        </AppText>
+        <View style={styles.where}>
+          <Ionicons name="location" size={16} color={colors.primaryText} />
+          <AppText variant="button" style={styles.whereText} testID="editor-neighborhood">
+            {neighborhoodLine}
+          </AppText>
+        </View>
         {notice ? (
           <AppText tone="primary" testID="editor-notice">
             {notice}
@@ -389,14 +409,19 @@ function Editor({ mode }: { mode: Mode }) {
       >{`${check.remaining}자 남음`}</AppText>
 
       <View style={styles.block}>
-        <AppText variant="heading">{`사진 ${images.length}/${params.maxPostImages}`}</AppText>
+        <AppText variant="caption" tone="secondary" style={styles.label}>
+          {`사진 ${images.length}/${params.maxPostImages}`}
+        </AppText>
         <View style={styles.images}>
           {images.map((image, index) => (
             <View key={image.key} style={styles.imageBox} testID={`editor-image-${index}`}>
               {image.localUri ? (
                 <Image source={{ uri: image.localUri }} style={styles.thumb} accessibilityLabel="고른 사진" />
               ) : image.imageId ? (
-                <PostImageView image={{ imageId: image.imageId, url: image.url, width: null, height: null }} size={88} />
+                <PostImageView
+                  image={{ imageId: image.imageId, url: image.url, width: null, height: null }}
+                  size={88}
+                />
               ) : null}
               {image.error ? (
                 <AppText variant="caption" tone="danger" testID={`editor-image-error-${index}`}>
@@ -431,14 +456,24 @@ function Editor({ mode }: { mode: Mode }) {
           attached && !detach ? (
             <>
               <AttachedFeelingView record={attached} />
-              <Button title="체감 기록 떼기" variant="secondary" onPress={() => setDetach(true)} testID="editor-detach" />
+              <Button
+                title="체감 기록 떼기"
+                variant="secondary"
+                onPress={() => setDetach(true)}
+                testID="editor-detach"
+              />
             </>
           ) : attached ? (
             <AppText tone="secondary">체감 기록을 떼고 저장해요</AppText>
           ) : null
         ) : feelingRecordId ? (
           <>
-            <AppText testID="editor-feeling-attached">방금 남긴 체감 기록을 함께 올려요</AppText>
+            <View style={styles.attached}>
+              <Ionicons name="thermometer-outline" size={18} color={colors.primaryText} />
+              <AppText style={styles.attachedText} testID="editor-feeling-attached">
+                방금 남긴 체감 기록을 함께 올려요
+              </AppText>
+            </View>
             <Button
               title="체감 기록 떼기"
               variant="secondary"
@@ -483,18 +518,29 @@ function Editor({ mode }: { mode: Mode }) {
 const styles = StyleSheet.create({
   loading: { marginTop: spacing.xl },
   block: { gap: spacing.sm },
+  where: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  whereText: { flex: 1, color: colors.primaryText },
+  label: { fontWeight: '700', paddingHorizontal: spacing.sm },
+  // A′: 테두리 없는 흰 판
   input: {
-    minHeight: 160,
+    minHeight: 200,
     textAlignVertical: 'top',
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.md,
+    borderRadius: radii.lg,
     backgroundColor: colors.surface,
-    padding: spacing.md,
+    padding: spacing.card,
     color: colors.textPrimary,
     fontSize: 15,
   },
   images: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   imageBox: { width: 88, gap: 2 },
-  thumb: { width: 88, height: 88, borderRadius: radii.sm, backgroundColor: colors.disabledBackground },
+  thumb: { width: 88, height: 88, borderRadius: radii.md, backgroundColor: colors.disabledBackground },
+  attached: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radii.md,
+    padding: spacing.md,
+  },
+  attachedText: { flex: 1, color: colors.primaryText, fontWeight: '700' },
 });
