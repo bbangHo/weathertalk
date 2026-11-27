@@ -1,6 +1,7 @@
 // SCR-10 가입 (07 SCR-10, §3 흐름·규칙 1~3, §4 규칙 4, §6.2, 01 FR-MEM-02·03·12)
 // 제공자 버튼은 providerLogin(스토어 앱: A5에서 붙인다, 지금은 "준비 중" / 앱인토스: 토스 식별키). 개발 빌드에서만 개발 전용 로그인을 보여준다.
 // 가입 중 푸시 권한을 묻지 않는다(§3 규칙 3).
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
@@ -16,7 +17,7 @@ import { openExternalLink } from '@/platform/openExternalLink';
 import { restoreAfterSignup } from '@/pending/restore';
 import { queryKeys } from '@/query/queryKeys';
 import { generalStore, type TemperatureSensitivity } from '@/storage';
-import { colors, radii, spacing } from '@/theme';
+import { colors, radii, shadows, spacing } from '@/theme';
 
 import {
   completeSignup,
@@ -213,9 +214,11 @@ export function SignupScreen({
 
       {state.step === 'done' ? (
         <View style={styles.block} testID="signup-done">
-          <AppText variant="title">가입했어요</AppText>
+          <AppText variant="display">가입했어요</AppText>
           <AppText>{`닉네임은 '${state.nickname}'이에요. 마이페이지에서 바꿀 수 있어요.`}</AppText>
-          {discardedNotice(state.discarded) ? <AppText tone="secondary">{discardedNotice(state.discarded)}</AppText> : null}
+          {discardedNotice(state.discarded) ? (
+            <AppText tone="secondary">{discardedNotice(state.discarded)}</AppText>
+          ) : null}
           <Button title="확인" onPress={() => dispatch({ type: 'ACK' })} testID="signup-ack" />
         </View>
       ) : null}
@@ -249,7 +252,7 @@ function ProviderStep({
   const [devId, setDevId] = useState('');
   return (
     <View style={styles.block}>
-      <AppText variant="title">가입하고 남겨 보세요</AppText>
+      <AppText variant="display">가입하고 남겨 보세요</AppText>
       <AppText tone="secondary">로그인하면 체감 기록·피드백·글을 남길 수 있어요. 닉네임은 자동으로 정해져요.</AppText>
       {providerButtons.map(({ key, title, login }) =>
         login ? (
@@ -290,7 +293,17 @@ function ProviderStep({
   );
 }
 
-function Check({ checked, label, onPress, testID }: { checked: boolean; label: string; onPress: () => void; testID?: string }) {
+function Check({
+  checked,
+  label,
+  onPress,
+  testID,
+}: {
+  checked: boolean;
+  label: string;
+  onPress: () => void;
+  testID?: string;
+}) {
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -299,7 +312,11 @@ function Check({ checked, label, onPress, testID }: { checked: boolean; label: s
       style={styles.checkRow}
       testID={testID}
     >
-      <AppText tone={checked ? 'primary' : 'secondary'}>{checked ? '☑' : '☐'}</AppText>
+      <Ionicons
+        name={checked ? 'checkmark-circle' : 'ellipse-outline'}
+        size={24}
+        color={checked ? colors.primary : colors.textDisabled}
+      />
       <AppText style={styles.flex}>{label}</AppText>
     </Pressable>
   );
@@ -327,8 +344,13 @@ function TermsList({
               testID={`terms-${item.kind}`}
             />
             {item.contentUrl ? (
-              <Pressable accessibilityRole="link" onPress={() => openExternalLink(item.contentUrl!).catch(() => undefined)}>
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => openExternalLink(item.contentUrl!).catch(() => undefined)}
+                style={styles.view}
+              >
                 <AppText tone="secondary">보기</AppText>
+                <Ionicons name="chevron-forward" size={16} color={colors.textDisabled} />
               </Pressable>
             ) : null}
           </View>
@@ -372,14 +394,17 @@ function TermsStep({
   const all = terms.length > 0 && terms.every((item) => agreed.has(termsKey(item)));
   return (
     <View style={styles.block} testID="signup-terms">
-      <AppText variant="title">{title}</AppText>
-      <Check
-        checked={all}
-        label="전체 동의"
-        onPress={() => setAgreed(all ? new Set() : new Set(terms.map(termsKey)))}
-        testID="terms-all"
-      />
-      <TermsList terms={terms} agreed={agreed} onToggle={toggle} />
+      <AppText variant="display">{title}</AppText>
+      <View style={styles.group}>
+        <Check
+          checked={all}
+          label="전체 동의"
+          onPress={() => setAgreed(all ? new Set() : new Set(terms.map(termsKey)))}
+          testID="terms-all"
+        />
+        <View style={styles.separator} />
+        <TermsList terms={terms} agreed={agreed} onToggle={toggle} />
+      </View>
       {error ? (
         <AppText tone="danger" accessibilityRole="alert">
           {error}
@@ -420,23 +445,31 @@ function SensitivityStep({
   }, []);
   return (
     <View style={styles.block} testID="signup-sensitivity">
-      <AppText variant="title">나는 어느 쪽인가요?</AppText>
+      <AppText variant="display">나는 어느 쪽인가요?</AppText>
       <AppText tone="secondary">같은 날씨도 사람마다 다르게 느껴요. 나와 비슷한 사람들의 체감을 보여드려요.</AppText>
-      {SENSITIVITY_ORDER.map((value) => (
-        <Pressable
-          key={value}
-          accessibilityRole="radio"
-          accessibilityState={{ selected: selected === value }}
-          onPress={() => {
-            touched.current = true;
-            setSelected(value);
-          }}
-          style={[styles.choice, selected === value && styles.choiceSelected]}
-          testID={`sensitivity-${value}`}
-        >
-          <AppText>{SENSITIVITY_LABEL[value]}</AppText>
-        </Pressable>
-      ))}
+      <View style={styles.segment}>
+        {SENSITIVITY_ORDER.map((value) => (
+          <Pressable
+            key={value}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: selected === value }}
+            onPress={() => {
+              touched.current = true;
+              setSelected(value);
+            }}
+            style={[styles.choice, selected === value && styles.choiceSelected]}
+            testID={`sensitivity-${value}`}
+          >
+            <AppText
+              variant="caption"
+              tone={selected === value ? 'primary' : 'secondary'}
+              style={selected === value && styles.choiceSelectedText}
+            >
+              {SENSITIVITY_LABEL[value]}
+            </AppText>
+          </Pressable>
+        ))}
+      </View>
       {error ? (
         <AppText tone="danger" accessibilityRole="alert" testID="signup-error">
           {error}
@@ -512,14 +545,34 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     color: colors.textPrimary,
   },
-  checkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1, paddingVertical: spacing.xs },
-  termRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  flex: { flex: 1 },
-  choice: {
-    padding: spacing.md,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+  // A′: 약관은 흰 묶음 판 안에 줄로
+  group: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xs,
   },
-  choiceSelected: { borderColor: colors.primary, borderWidth: 2 },
+  separator: { height: 1, backgroundColor: colors.border, marginLeft: spacing.xxl + spacing.xs },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1, minHeight: 52 },
+  termRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  view: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+  flex: { flex: 1 },
+  // A′ 세그먼트: 회색 판 안에서 고른 칸만 흰 바탕
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radii.md,
+    padding: spacing.xs,
+    gap: spacing.xs,
+  },
+  choice: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.xs,
+  },
+  choiceSelected: { backgroundColor: colors.surface, ...shadows.card },
+  choiceSelectedText: { fontWeight: '700' },
 });

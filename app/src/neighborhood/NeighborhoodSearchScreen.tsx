@@ -2,11 +2,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
-import { AppText, Button, SectionState } from '@/components/ui';
+import { AppText, Button, ListGroup, ListRow, SectionState } from '@/components/ui';
 import { getAppParams } from '@/config/appParams';
 import { routes } from '@/navigation/routes';
 import { queryKeys } from '@/query/queryKeys';
@@ -71,18 +72,21 @@ export function NeighborhoodSearchScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['left', 'right', 'bottom']}>
-      <TextInput
-        style={styles.input}
-        value={text}
-        onChangeText={setText}
-        placeholder="동네 이름 (예: 역삼1동)"
-        placeholderTextColor={colors.textDisabled}
-        autoFocus
-        autoCorrect={false}
-        returnKeyType="search"
-        accessibilityLabel="동네 이름 검색"
-        testID="neighborhood-search-input"
-      />
+      <View style={styles.inputBox}>
+        <Ionicons name="search" size={20} color={colors.textSecondary} />
+        <TextInput
+          style={styles.input}
+          value={text}
+          onChangeText={setText}
+          placeholder="동네 이름 (예: 역삼1동)"
+          placeholderTextColor={colors.textDisabled}
+          autoFocus
+          autoCorrect={false}
+          returnKeyType="search"
+          accessibilityLabel="동네 이름 검색"
+          testID="neighborhood-search-input"
+        />
+      </View>
       {fromOnboarding ? (
         <AppText variant="caption" tone="secondary">
           고른 동네의 날씨를 볼 수 있어요. 체감 기록·글쓰기는 위치로 확인한 현재 동네에서만 할 수 있어요.
@@ -97,23 +101,23 @@ export function NeighborhoodSearchScreen() {
       ) : search.data.length === 0 ? (
         <SectionState status="empty" emptyMessage="찾는 동네가 없어요. 읍면동 이름으로 검색해 보세요" />
       ) : (
-        <FlatList
-          data={search.data}
-          keyExtractor={(item) => item.id}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.list}
-          renderItem={({ item }) => (
-            <View style={styles.result}>
-              <Pressable accessibilityRole="button" onPress={() => select(item)} testID={`search-result-${item.id}`}>
-                <AppText variant="button">{item.eupmyeondongName}</AppText>
-                <AppText variant="caption" tone="secondary">
-                  {`${item.sidoName} ${item.sigunguName} ${item.eupmyeondongName}`}
-                </AppText>
-              </Pressable>
-              {selected?.id === item.id ? <ResultActions neighborhood={item} /> : null}
-            </View>
-          )}
-        />
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
+          <ListGroup iconInset>
+            {search.data.map((item) => (
+              <View key={item.id}>
+                <ListRow
+                  icon="location"
+                  accent={selected?.id === item.id}
+                  title={item.eupmyeondongName}
+                  subtitle={`${item.sidoName} ${item.sigunguName} ${item.eupmyeondongName}`}
+                  onPress={() => select(item)}
+                  testID={`search-result-${item.id}`}
+                />
+                {selected?.id === item.id ? <ResultActions neighborhood={item} /> : null}
+              </View>
+            ))}
+          </ListGroup>
+        </ScrollView>
       )}
     </SafeAreaView>
   );
@@ -180,22 +184,16 @@ function OnboardingAddPrompt({ neighborhood }: { neighborhood: NeighborhoodSumma
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background, padding: spacing.lg, gap: spacing.md },
   prompt: { justifyContent: 'center' },
-  input: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+  // A′: 테두리 없는 회색 검색칸 + 돋보기
+  inputBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surfaceMuted,
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    fontSize: 16,
-    color: colors.textPrimary,
   },
-  list: { gap: spacing.sm },
-  result: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  actions: { gap: spacing.sm },
+  input: { flex: 1, paddingVertical: spacing.md, fontSize: 16, color: colors.textPrimary },
+  list: { paddingBottom: spacing.xl },
+  actions: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
 });

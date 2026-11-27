@@ -82,8 +82,9 @@ export function Button({ title, onPress, variant = 'primary', disabled, pending,
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 48,
-    borderRadius: radii.md,
+    // A′: 높이 54 · 모서리 16
+    minHeight: 54,
+    borderRadius: radii.button,
     paddingHorizontal: spacing.lg,
     justifyContent: 'center',
     alignItems: 'center',
