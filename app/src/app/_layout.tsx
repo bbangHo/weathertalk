@@ -26,6 +26,9 @@ const wideScreenOptions = {
   contentStyle: { ...stackScreenOptions.contentStyle, width: '100%', maxWidth: 720, alignSelf: 'center' },
 } as const;
 
+/** 작성 화면(글쓰기·체감 기록·현장 제보): 아래에서 올라오고 머리는 화면이 그린다 */
+const ownHeaderModal = { presentation: 'modal', headerShown: false } as const;
+
 /** 화면을 그리다 오류가 나면 흰 화면 대신 한국어 안내와 다시 시도를 보여 준다(expo-router 기본 화면은 영어). */
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   return (
@@ -64,9 +67,10 @@ export default function RootLayout() {
             options={{ presentation: 'formSheet', title: '동네 전환', sheetAllowedDetents: [0.5, 1] }}
           />
           <Stack.Screen name="neighborhood-search" options={{ presentation: 'modal', title: '동네 찾기' }} />
-          <Stack.Screen name="feeling-record" options={{ presentation: 'modal', title: '체감 기록' }} />
-          <Stack.Screen name="field-report" options={{ presentation: 'modal', title: '현장 제보' }} />
-          <Stack.Screen name="post-editor" options={{ presentation: 'modal', title: '글쓰기' }} />
+          {/* 작성 화면 셋은 "닫기 · 제목 · 동작" 머리를 화면이 직접 그린다(ModalHeader) */}
+          <Stack.Screen name="feeling-record" options={{ ...ownHeaderModal, title: '체감 기록' }} />
+          <Stack.Screen name="field-report" options={{ ...ownHeaderModal, title: '현장 제보' }} />
+          <Stack.Screen name="post-editor" options={{ ...ownHeaderModal, title: '글쓰기' }} />
           {/* A′: 가입은 보던 화면 위에 뜨는 시트. 시트 모양은 화면이 직접 그린다 */}
           <Stack.Screen
             name="signup"

@@ -162,7 +162,8 @@ it('댓글 작성이 실패하면 입력을 유지하고, 다시 시도는 같�
   fireEvent.press(screen.getByTestId('comment-submit'));
   expect(await screen.findByTestId('comment-error')).toBeTruthy();
   expect(screen.getByTestId('comment-input').props.value).toBe('첫 댓글');
-  expect(screen.getByText('다시 시도')).toBeTruthy();
+  // 보내기는 둥근 화살표 버튼(접근성 라벨 "댓글 남기기"), 실패 사유는 입력칸 위에 보인다
+  expect(screen.getByLabelText('댓글 남기기')).toBeTruthy();
 
   fail = false;
   fireEvent.press(screen.getByTestId('comment-submit'));

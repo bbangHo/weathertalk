@@ -3,6 +3,7 @@
 // - 회원은 글의 동네와 관계없이 댓글·답글·좋아요를 할 수 있고 위치 판정이 필요 없다(BR-COM-02).
 // - 비회원이 댓글을 쓰면 입력을 보류 행동으로 남기고 가입 시트를 연다(입력창은 그대로).
 // - 없는(삭제된) 글이면 "삭제된 글이에요"를 보여주고 이전 화면으로 돌아간다.
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
@@ -476,9 +477,7 @@ const CommentComposer = forwardRef<
           placeholderTextColor={colors.textDisabled}
           testID="comment-input"
         />
-        <View style={styles.send}>
-          <Button title={error ? '다시 시도' : '남기기'} onPress={submit} disabled={!trimmed} testID="comment-submit" />
-        </View>
+        <SendButton onPress={submit} disabled={!trimmed} />
       </View>
     </View>
   );
@@ -536,6 +535,40 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     color: colors.textPrimary,
   },
-  send: { width: 96 },
+  send: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primary,
+  },
+  sendOff: { backgroundColor: colors.surfaceMuted },
   viewer: { flex: 1, backgroundColor: colors.viewerBackdrop, justifyContent: 'center', padding: spacing.md },
 });
+
+/** 댓글 보내기: 둥근 위쪽 화살표. 보내는 동안은 다시 누를 수 없다(같은 요청 식별자는 submit이 지킨다) */
+function SendButton({ onPress, disabled }: { onPress: () => Promise<void>; disabled: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const off = disabled || busy;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="댓글 남기기"
+      accessibilityState={{ disabled: off, busy }}
+      disabled={off}
+      onPress={() => {
+        setBusy(true);
+        onPress().finally(() => setBusy(false));
+      }}
+      style={[styles.send, off && styles.sendOff]}
+      testID="comment-submit"
+    >
+      {busy ? (
+        <ActivityIndicator color={colors.onPrimary} />
+      ) : (
+        <Ionicons name="arrow-up" size={22} color={off ? colors.textDisabled : colors.onPrimary} />
+      )}
+    </Pressable>
+  );
+}
