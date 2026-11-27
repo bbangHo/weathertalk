@@ -56,38 +56,45 @@ export function LeaveTabButton({ wide = false }: { wide?: boolean }) {
           >
             {wide ? null : <View style={styles.handle} />}
             <View style={styles.sheetHeader}>
-              <AppText variant="heading">무엇을 남길까요?</AppText>
+              <AppText variant="title">무엇을 남길까요?</AppText>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="시트 닫기"
                 hitSlop={8}
                 onPress={() => setOpen(false)}
+                style={styles.close}
               >
-                <Ionicons name="close" size={TAB_ICON_SIZE} color={colors.textSecondary} />
+                <Ionicons name="close" size={20} color={colors.textSecondary} />
               </Pressable>
             </View>
-            {CHOICES.map((choice) => (
-              <Pressable
-                key={choice.label}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.choice, pressed && styles.choicePressed]}
-                onPress={() => {
-                  setOpen(false);
-                  router.push(choice.href);
-                }}
-              >
-                <View style={styles.choiceIcon}>
-                  <Ionicons name={choice.icon} size={22} color={colors.primary} />
-                </View>
-                <View style={styles.choiceText}>
-                  <AppText variant="button">{choice.label}</AppText>
-                  <AppText variant="caption" tone="secondary">
-                    {choice.description}
-                  </AppText>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.textDisabled} />
-              </Pressable>
-            ))}
+            <View style={styles.choices}>
+              {CHOICES.map((choice, index) => (
+                <Pressable
+                  key={choice.label}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.choice,
+                    index > 0 && styles.choiceDivider,
+                    pressed && styles.choicePressed,
+                  ]}
+                  onPress={() => {
+                    setOpen(false);
+                    router.push(choice.href);
+                  }}
+                >
+                  <View style={styles.choiceIcon}>
+                    <Ionicons name={choice.icon} size={22} color={colors.primary} />
+                  </View>
+                  <View style={styles.choiceText}>
+                    <AppText variant="button">{choice.label}</AppText>
+                    <AppText variant="caption" tone="secondary">
+                      {choice.description}
+                    </AppText>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.textDisabled} />
+                </Pressable>
+              ))}
+            </View>
           </View>
         </View>
       </Modal>
@@ -111,13 +118,14 @@ const styles = StyleSheet.create({
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   modalRootWide: { justifyContent: 'center', alignItems: 'center' },
   backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.scrim },
+  // A′ 시트: 회색 바탕 위 흰 묶음 목록, 위 모서리 28
   sheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radii.lg,
-    borderTopRightRadius: radii.lg,
+    backgroundColor: colors.background,
+    borderTopLeftRadius: radii.xl,
+    borderTopRightRadius: radii.xl,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    gap: spacing.sm,
+    gap: spacing.md,
   },
   sheetWide: { width: 440, borderRadius: radii.lg, paddingTop: spacing.lg, paddingBottom: spacing.lg },
   handle: {
@@ -125,7 +133,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 4,
     borderRadius: radii.pill,
-    backgroundColor: colors.border,
+    backgroundColor: colors.textDisabled,
     marginBottom: spacing.xs,
   },
   sheetHeader: {
@@ -134,19 +142,27 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: spacing.xs,
   },
+  close: {
+    width: 32,
+    height: 32,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceMuted,
+  },
+  choices: { backgroundColor: colors.surface, borderRadius: radii.lg, overflow: 'hidden' },
   choice: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    padding: spacing.md,
-    borderRadius: radii.md,
-    backgroundColor: colors.background,
+    padding: spacing.lg,
   },
-  choicePressed: { backgroundColor: colors.surfaceMuted },
+  choiceDivider: { borderTopWidth: 1, borderTopColor: colors.border },
+  choicePressed: { backgroundColor: colors.background },
   choiceIcon: {
     width: 40,
     height: 40,
-    borderRadius: radii.pill,
+    borderRadius: radii.md,
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',

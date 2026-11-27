@@ -2,6 +2,7 @@
 // - 보는 동네와 무관하게 현재 동네에 기록한다. 판정이 app.write-location-max-age보다 오래됐으면 저장 전에 재판정한다.
 // - 아무 태그도 미리 선택하지 않는다(BR-FEL-03). 선택지·문구는 서버 태그 정의를 쓴다.
 // - 비회원은 저장 때 가입 유도(선택 보존). 실패하면 선택 유지 + 같은 요청 식별자로 다시 시도.
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -139,9 +140,12 @@ export function FeelingRecordScreen() {
         <AppText variant="caption" tone="secondary">
           기록은 지금 있는 동네(현재 동네)에 남아요
         </AppText>
-        <AppText variant="heading" testID="record-neighborhood">
-          {currentId ? (currentName.data?.fullName ?? '현재 동네') : '저장할 때 현재 동네를 확인해요'}
-        </AppText>
+        <View style={styles.where}>
+          <Ionicons name="location" size={16} color={colors.primaryText} />
+          <AppText variant="button" style={styles.whereText} testID="record-neighborhood">
+            {currentId ? (currentName.data?.fullName ?? '현재 동네') : '저장할 때 현재 동네를 확인해요'}
+          </AppText>
+        </View>
         {hasRecent ? <AppText tone="secondary">이전 기록을 바꿔요</AppText> : null}
         {notice ? (
           <AppText tone="primary" testID="record-notice">
@@ -214,7 +218,7 @@ function TagGroup({
 }) {
   const ordered = [...tags].sort((a, b) => a.level - b.level);
   return (
-    <View style={styles.block}>
+    <View style={styles.card}>
       <AppText variant="heading">{title}</AppText>
       <View style={styles.tags}>
         {ordered.map((tag) => {
@@ -229,7 +233,9 @@ function TagGroup({
               style={[styles.tag, active && styles.tagActive]}
               testID={`${testPrefix}-${tag.name}`}
             >
-              <AppText tone={active ? 'onPrimary' : 'primary'}>{tag.label}</AppText>
+              <AppText tone={active ? 'onPrimary' : 'primary'} style={active && styles.tagTextActive}>
+                {tag.label}
+              </AppText>
             </Pressable>
           );
         })}
@@ -240,14 +246,18 @@ function TagGroup({
 
 const styles = StyleSheet.create({
   block: { gap: spacing.sm },
+  where: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  whereText: { flex: 1, color: colors.primaryText },
+  // A′: 축마다 흰 카드, 안에는 테두리 없는 회색 칩(고르면 파랑)
+  card: { backgroundColor: colors.surface, borderRadius: radii.lg, padding: spacing.card, gap: spacing.md },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tag: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
     borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceMuted,
   },
-  tagActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  tagActive: { backgroundColor: colors.primary },
+  tagTextActive: { fontWeight: '700' },
 });

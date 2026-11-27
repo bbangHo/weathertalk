@@ -2,8 +2,9 @@
 // - 보는 동네와 무관하게 현재 동네에 제보한다(SCR-04와 같은 규칙: 판정이 오래됐으면 재판정, 판정 불가면 막음).
 // - 축마다 따로 제보한다. 본인 유효 제보는 선택 상태로 보이고, 서버가 준 취소 기한 안에서만 "제보 취소"를 보여준다.
 // - 비회원은 제보 때 가입 유도(선택 보존, 자동 제출 없음). 실패는 선택을 유지하고 같은 요청 식별자로 다시 시도한다.
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { type ComponentProps, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { api } from '@/api';
@@ -31,7 +32,14 @@ import {
   nextCancelDeadline,
   REPORT_LOCATION_UNAVAILABLE,
 } from './labels';
-import type { AxisStatus, FieldReport, FieldReportAxis, FieldReportKind, FieldReportResult, FieldReportStatus } from './types';
+import type {
+  AxisStatus,
+  FieldReport,
+  FieldReportAxis,
+  FieldReportKind,
+  FieldReportResult,
+  FieldReportStatus,
+} from './types';
 
 export const FIELD_REPORT_ROUTE = '/field-report';
 const CANCEL_WINDOW_PASSED = 'FIELD_REPORT_CANCEL_WINDOW_PASSED';
@@ -78,9 +86,9 @@ export function FieldReportScreen() {
   const [expired, setExpired] = useState<ReadonlySet<string>>(new Set());
   const [now, setNow] = useState(() => Date.now());
   // 축마다 한 행동에 요청 식별자 하나: 같은 종류의 다시 시도는 같은 식별자, 종류가 바뀌거나 성공하면 새 식별자.
-  const keys = useRef<Partial<Record<FieldReportAxis, { kind: FieldReportKind; holder: ReturnType<typeof createIdempotencyKeyHolder> }>>>(
-    {},
-  );
+  const keys = useRef<
+    Partial<Record<FieldReportAxis, { kind: FieldReportKind; holder: ReturnType<typeof createIdempotencyKeyHolder> }>>
+  >({});
 
   const myReports = status.data?.myReports ?? [];
 
@@ -159,7 +167,11 @@ export function FieldReportScreen() {
         return;
       }
       // 하루 한도·현재 동네 불일치 등 weather·neighborhood가 준 사유를 그대로 보여준다.
-      setAxis(setErrors, axis, isApiError(cause) && cause.detail ? cause.detail : '제보하지 못했어요. 다시 시도해 주세요.');
+      setAxis(
+        setErrors,
+        axis,
+        isApiError(cause) && cause.detail ? cause.detail : '제보하지 못했어요. 다시 시도해 주세요.',
+      );
     }
   }
 
@@ -176,7 +188,11 @@ export function FieldReportScreen() {
         setAxis(setErrors, report.axis, CANCEL_WINDOW_PASSED_MESSAGE);
         return;
       }
-      setAxis(setErrors, report.axis, isApiError(cause) && cause.detail ? cause.detail : '취소하지 못했어요. 다시 시도해 주세요.');
+      setAxis(
+        setErrors,
+        report.axis,
+        isApiError(cause) && cause.detail ? cause.detail : '취소하지 못했어요. 다시 시도해 주세요.',
+      );
     }
   }
 
@@ -186,9 +202,12 @@ export function FieldReportScreen() {
         <AppText variant="caption" tone="secondary">
           제보는 지금 있는 동네(현재 동네)에 남아요
         </AppText>
-        <AppText variant="heading" testID="report-neighborhood">
-          {currentId ? (currentName.data?.fullName ?? '현재 동네') : '제보할 때 현재 동네를 확인해요'}
-        </AppText>
+        <View style={styles.where}>
+          <Ionicons name="location" size={16} color={colors.primaryText} />
+          <AppText variant="button" style={styles.whereText} testID="report-neighborhood">
+            {currentId ? (currentName.data?.fullName ?? '현재 동네') : '제보할 때 현재 동네를 확인해요'}
+          </AppText>
+        </View>
         {notice ? (
           <AppText tone="primary" testID="report-notice">
             {notice}
@@ -278,7 +297,10 @@ function AxisBlock({
               style={[styles.kind, active && styles.kindActive]}
               testID={`kind-${kind}`}
             >
-              <AppText tone={active ? 'onPrimary' : 'primary'}>{KIND_LABEL[kind]}</AppText>
+              <Ionicons name={KIND_ICON[kind].name} size={32} color={KIND_ICON[kind].color} />
+              <AppText variant="button" style={active && styles.kindTextActive}>
+                {KIND_LABEL[kind]}
+              </AppText>
             </Pressable>
           );
         })}
@@ -293,7 +315,12 @@ function AxisBlock({
           {done}
         </AppText>
       ) : null}
-      <Button title={error && canSubmit ? '다시 시도' : '제보하기'} disabled={!canSubmit} onPress={onSubmit} testID={`submit-${axis}`} />
+      <Button
+        title={error && canSubmit ? '다시 시도' : '제보하기'}
+        disabled={!canSubmit}
+        onPress={onSubmit}
+        testID={`submit-${axis}`}
+      />
       {cancelable ? (
         <Button title="제보 취소" variant="secondary" onPress={onCancel} testID={`cancel-${axis}`} />
       ) : null}
@@ -301,22 +328,41 @@ function AxisBlock({
   );
 }
 
+/** 제보 종류 타일 아이콘(날씨 아이콘 색을 그대로 쓴다) */
+const KIND_ICON: Record<FieldReportKind, { name: ComponentProps<typeof Ionicons>['name']; color: string }> = {
+  RAIN: { name: 'rainy', color: colors.weatherRain },
+  SNOW: { name: 'snow', color: colors.weatherSnow },
+  OVERCAST: { name: 'cloudy', color: colors.weatherCloud },
+  CLEAR: { name: 'sunny', color: colors.weatherSun },
+  DUST_BAD: { name: 'cloud', color: colors.textSecondary },
+  AIR_CLEAN: { name: 'leaf-outline', color: colors.success },
+};
+
 const styles = StyleSheet.create({
   block: { gap: spacing.sm },
+  where: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  whereText: { flex: 1, color: colors.primaryText },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radii.lg,
-    padding: spacing.lg,
-    gap: spacing.sm,
+    padding: spacing.card,
+    gap: spacing.md,
   },
+  // A′: 2열 큰 타일. 고른 타일은 연파랑 바탕 + 파랑 테두리
   kinds: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   kind: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
+    flexBasis: '45%',
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    minHeight: 96,
+    padding: spacing.md,
+    borderRadius: radii.lg,
+    borderWidth: 2,
+    borderColor: colors.background,
     backgroundColor: colors.background,
   },
-  kindActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  kindActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  kindTextActive: { color: colors.primaryText },
 });

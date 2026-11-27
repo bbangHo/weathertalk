@@ -1,5 +1,6 @@
 // SCR-02 동네 전환 시트 / 관심 동네 관리 (07 SCR-02, §2 규칙 3, §4 규칙 2, §6.1)
 // 회원은 서버 관심 동네, 비회원은 기기 저장. 저장 실패 시 목록을 되돌리고 알린다.
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -9,11 +10,7 @@ import { AppText, Button, SectionState } from '@/components/ui';
 import { getLocationPermission, requestLocationPermission } from '@/location/deviceLocation';
 import { confirmNeighborhood } from '@/location/confirmNeighborhood';
 import { adoptNeighborhood, judgeCurrentNeighborhood } from '@/location/judgeCurrentNeighborhood';
-import {
-  canOfferLocationPreprompt,
-  clearLocationDeclined,
-  recordLocationDeclined,
-} from '@/location/prepromptHistory';
+import { canOfferLocationPreprompt, clearLocationDeclined, recordLocationDeclined } from '@/location/prepromptHistory';
 import { routes } from '@/navigation/routes';
 import { sessionStore } from '@/session/sessionStore';
 import { colors, radii, spacing } from '@/theme';
@@ -71,7 +68,9 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
       {viewingIsSearched && mode === 'switch' ? <SearchedViewingRow neighborhoodId={viewingId} /> : null}
 
       <View style={styles.sectionHeader}>
-        <AppText variant="heading">관심 동네</AppText>
+        <AppText variant="caption" tone="secondary" style={styles.sectionTitle}>
+          관심 동네
+        </AppText>
         {list.length > 0 ? (
           <Pressable accessibilityRole="button" onPress={() => setEditing((v) => !v)} testID="interest-edit-toggle">
             <AppText tone="primary">{editing ? '완료' : '편집'}</AppText>
@@ -86,7 +85,11 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
       ) : null}
 
       {interests.query.isError ? (
-        <SectionState status="failed" failedMessage="관심 동네를 불러오지 못했어요" onRetry={() => interests.query.refetch()} />
+        <SectionState
+          status="failed"
+          failedMessage="관심 동네를 불러오지 못했어요"
+          onRetry={() => interests.query.refetch()}
+        />
       ) : interests.query.isPending ? null : list.length === 0 ? (
         <SectionState status="empty" emptyMessage="자주 보는 동네를 추가해 보세요" />
       ) : (
@@ -166,7 +169,9 @@ function CurrentNeighborhoodRow({
     }
     // 판정은 기기 안에서 끝났다. 확인한 뒤에만 현재·보는 동네를 바꾸고, 회원이면 동네 ID로 서버도 맞춘다(ADR 0009).
     const { id, eupmyeondongName } = result.neighborhood;
-    if (!(await confirmNeighborhood(`지금 위치는 ${eupmyeondongName}이에요`, '이 동네로 할까요?', '이 동네로 할게요'))) {
+    if (
+      !(await confirmNeighborhood(`지금 위치는 ${eupmyeondongName}이에요`, '이 동네로 할까요?', '이 동네로 할게요'))
+    ) {
       return;
     }
     const member = sessionStore.getState().status === 'member' ? { api } : null;
@@ -224,7 +229,11 @@ function CurrentNeighborhoodRow({
         ) : (
           <Button title="설정 열기" variant="secondary" onPress={() => Linking.openSettings()} />
         )}
-        {message ? <AppText variant="caption" tone="danger">{message}</AppText> : null}
+        {message ? (
+          <AppText variant="caption" tone="danger">
+            {message}
+          </AppText>
+        ) : null}
       </View>
     );
   }
@@ -239,17 +248,27 @@ function CurrentNeighborhoodRow({
       style={[styles.row, isViewing && styles.rowViewing]}
       testID="current-row"
     >
-      <View style={styles.rowText}>
-        <AppText variant="caption" tone="secondary">
-          📍 현재 동네
-        </AppText>
-        <AppText variant="button">{currentId === null ? '아직 찾지 못했어요' : (name ?? '불러오는 중')}</AppText>
-        {isViewing ? (
-          <AppText variant="caption" tone="primary">
-            보는 중
+      <View style={styles.head}>
+        <View style={[styles.iconTile, styles.iconTileAccent]}>
+          <Ionicons name="navigate" size={20} color={colors.primary} />
+        </View>
+        <View style={styles.rowText}>
+          <AppText variant="caption" tone="secondary">
+            현재 동네
           </AppText>
-        ) : null}
-        {message ? <AppText variant="caption" tone="danger">{message}</AppText> : null}
+          <AppText variant="button">{currentId === null ? '아직 찾지 못했어요' : (name ?? '불러오는 중')}</AppText>
+          {isViewing ? (
+            <AppText variant="caption" style={styles.viewingText}>
+              보는 중
+            </AppText>
+          ) : null}
+          {message ? (
+            <AppText variant="caption" tone="danger">
+              {message}
+            </AppText>
+          ) : null}
+        </View>
+        {isViewing ? <Ionicons name="checkmark" size={22} color={colors.primary} /> : null}
       </View>
       {currentId === null ? <Button title="다시 찾기" variant="secondary" onPress={judge} /> : null}
     </Pressable>
@@ -294,22 +313,45 @@ function InterestRow(props: {
       style={[styles.row, isViewing && styles.rowViewing]}
       testID={`interest-row-${neighborhood.id}`}
     >
-      <View style={styles.rowText}>
-        <AppText variant="button">{neighborhood.eupmyeondongName}</AppText>
-        <AppText variant="caption" tone="secondary">
-          {`${neighborhood.sidoName} ${neighborhood.sigunguName}`}
-        </AppText>
-        {isViewing ? (
-          <AppText variant="caption" tone="primary">
-            보는 중
+      <View style={styles.head}>
+        <View style={styles.iconTile}>
+          <Ionicons name="location" size={20} color={colors.textSecondary} />
+        </View>
+        <View style={styles.rowText}>
+          <AppText variant="button">{neighborhood.eupmyeondongName}</AppText>
+          <AppText variant="caption" tone="secondary">
+            {`${neighborhood.sidoName} ${neighborhood.sigunguName}`}
           </AppText>
-        ) : null}
+          {isViewing ? (
+            <AppText variant="caption" style={styles.viewingText}>
+              보는 중
+            </AppText>
+          ) : null}
+        </View>
+        {isViewing ? <Ionicons name="checkmark" size={22} color={colors.primary} /> : null}
       </View>
       {editing ? (
         <View style={styles.editButtons}>
-          <Button title="↑" variant="secondary" disabled={first} onPress={() => props.onMove(-1)} testID={`interest-up-${neighborhood.id}`} />
-          <Button title="↓" variant="secondary" disabled={last} onPress={() => props.onMove(1)} testID={`interest-down-${neighborhood.id}`} />
-          <Button title="삭제" variant="secondary" onPress={props.onRemove} testID={`interest-remove-${neighborhood.id}`} />
+          <Button
+            title="↑"
+            variant="secondary"
+            disabled={first}
+            onPress={() => props.onMove(-1)}
+            testID={`interest-up-${neighborhood.id}`}
+          />
+          <Button
+            title="↓"
+            variant="secondary"
+            disabled={last}
+            onPress={() => props.onMove(1)}
+            testID={`interest-down-${neighborhood.id}`}
+          />
+          <Button
+            title="삭제"
+            variant="secondary"
+            onPress={props.onRemove}
+            testID={`interest-remove-${neighborhood.id}`}
+          />
         </View>
       ) : null}
     </Pressable>
@@ -320,14 +362,27 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.md },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.sm },
+  sectionTitle: { fontWeight: '700', paddingHorizontal: spacing.sm },
+  // A′: 흰 판 줄, 왼쪽 아이콘 칸, 보는 동네는 오른쪽 체크
   row: {
     backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    gap: spacing.sm,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+    gap: spacing.md,
   },
-  rowViewing: { borderColor: colors.primary },
-  rowText: { gap: 2 },
+  rowViewing: {},
+  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  iconTile: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.background,
+  },
+  iconTileAccent: { backgroundColor: colors.primarySoft },
+  rowText: { flex: 1, gap: 2 },
+  viewingText: { color: colors.primaryText },
   preprompt: { gap: spacing.sm },
   editButtons: { flexDirection: 'row', gap: spacing.sm },
 });
