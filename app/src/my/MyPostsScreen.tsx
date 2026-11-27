@@ -57,19 +57,30 @@ export function MyPostsScreen() {
       contentContainerStyle={styles.content}
       data={items}
       keyExtractor={(item) => item.postId}
-      renderItem={({ item }) => <MyPostRow post={item} onOpen={() => router.push(routes.postDetail(item.postId))} />}
+      renderItem={({ item }) => (
+        <MyPostRow card post={item} onOpen={() => router.push(routes.postDetail(item.postId))} />
+      )}
       onEndReachedThreshold={0.5}
       onEndReached={() => {
         if (posts.hasNextPage && !posts.isFetchingNextPage && !posts.isError) {
           posts.fetchNextPage().catch(() => undefined);
         }
       }}
-      refreshControl={<RefreshControl refreshing={posts.isRefetching && !posts.isFetchingNextPage} onRefresh={() => posts.refetch()} />}
+      refreshControl={
+        <RefreshControl
+          refreshing={posts.isRefetching && !posts.isFetchingNextPage}
+          onRefresh={() => posts.refetch()}
+        />
+      }
       ListFooterComponent={
         posts.isFetchingNextPage ? (
           <ActivityIndicator color={colors.primary} />
         ) : posts.isError ? (
-          <SectionState status="failed" failedMessage="다음 글을 불러오지 못했어요" onRetry={() => posts.fetchNextPage()} />
+          <SectionState
+            status="failed"
+            failedMessage="다음 글을 불러오지 못했어요"
+            onRetry={() => posts.fetchNextPage()}
+          />
         ) : null
       }
     />
@@ -89,5 +100,5 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   loading: { marginTop: spacing.xl },
   padded: { padding: spacing.lg, gap: spacing.md },
-  content: { padding: spacing.lg },
+  content: { padding: spacing.lg, gap: spacing.md },
 });

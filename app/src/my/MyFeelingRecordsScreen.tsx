@@ -6,7 +6,7 @@ import { AppText, Button, Screen, SectionState } from '@/components/ui';
 import { useViewingState } from '@/neighborhood/viewingStore';
 import { routes } from '@/navigation/routes';
 import { useSession } from '@/session/useSession';
-import { colors, spacing } from '@/theme';
+import { colors, radii, spacing } from '@/theme';
 
 import { FeelingPatternView, FeelingRecordRow } from './components';
 import { useMyFeelingRecords } from './MyPageScreen';
@@ -44,15 +44,22 @@ export function MyFeelingRecordsScreen() {
           emptyAction={
             // 현재 동네를 알 때만 바로 기록하러 가게 한다(판정 불가면 기록 화면이 막는다).
             viewing.current ? (
-              <Button title="체감 기록 남기기" onPress={() => router.push(routes.feelingRecord())} testID="records-write" />
+              <Button
+                title="체감 기록 남기기"
+                onPress={() => router.push(routes.feelingRecord())}
+                testID="records-write"
+              />
             ) : null
           }
         />
       ) : (
-        <View>
-          {items.map((record) => (
-            <FeelingRecordRow key={record.id.value} record={record} />
-          ))}
+        // 각 줄 아래 구분선 중 마지막 것은 판 밖으로 밀어 가린다
+        <View style={styles.group}>
+          <View style={styles.groupInner}>
+            {items.map((record) => (
+              <FeelingRecordRow key={record.id.value} record={record} />
+            ))}
+          </View>
         </View>
       )}
       <AppText variant="caption" tone="secondary">
@@ -64,4 +71,6 @@ export function MyFeelingRecordsScreen() {
 
 const styles = StyleSheet.create({
   loading: { marginTop: spacing.xl },
+  group: { backgroundColor: colors.surface, borderRadius: radii.lg, paddingHorizontal: spacing.lg, overflow: 'hidden' },
+  groupInner: { marginBottom: -1 },
 });

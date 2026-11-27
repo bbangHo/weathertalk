@@ -1,4 +1,5 @@
 // 마이페이지·SCR-13·SCR-14 공용 표시 조각. 패턴 산출은 feeling이 하고 앱은 받은 값을 보여주기만 한다(07 SCR-14).
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
@@ -31,11 +32,16 @@ export function FeelingRecordRow({ record }: { record: MyFeelingRecordItem }) {
   const label = createTagLabeler(tags.data);
   const parts = [label(record.temperatureTag), label(record.humidityTag), label(record.windTag)].filter(Boolean);
   return (
-    <View style={styles.row} testID={`feeling-record-${record.id.value}`}>
-      <AppText variant="caption" tone="secondary">
-        {`${kstDateTimeText(record.recordedAt)} · ${record.neighborhoodName ?? '알 수 없는 동네'} · ${SOURCE_LABEL[record.source] ?? record.source}`}
-      </AppText>
-      <AppText>{parts.join(' · ')}</AppText>
+    <View style={[styles.row, styles.recordRow]} testID={`feeling-record-${record.id.value}`}>
+      <View style={styles.iconTile}>
+        <Ionicons name="thermometer-outline" size={20} color={colors.primary} />
+      </View>
+      <View style={styles.recordText}>
+        <AppText>{parts.join(' · ')}</AppText>
+        <AppText variant="caption" tone="secondary">
+          {`${kstDateTimeText(record.recordedAt)} · ${record.neighborhoodName ?? '알 수 없는 동네'} · ${SOURCE_LABEL[record.source] ?? record.source}`}
+        </AppText>
+      </View>
     </View>
   );
 }
@@ -43,13 +49,18 @@ export function FeelingRecordRow({ record }: { record: MyFeelingRecordItem }) {
 export function FeelingPatternView({ pattern }: { pattern: MyFeelingPattern }) {
   const tags = useFeelingTags();
   const label = createTagLabeler(tags.data);
-  const distribution = TEMPERATURE_ORDER.map((tag) => ({ tag, count: pattern.temperatureDistribution?.[tag] ?? 0 })).filter(
-    (item) => item.count > 0,
-  );
+  const distribution = TEMPERATURE_ORDER.map((tag) => ({
+    tag,
+    count: pattern.temperatureDistribution?.[tag] ?? 0,
+  })).filter((item) => item.count > 0);
   return (
     <View style={styles.pattern} testID="feeling-pattern">
       <AppText variant="caption" tone="secondary">{`최근 30일 기록 ${pattern.recordCount}건`}</AppText>
-      {pattern.tendencyPhrase ? <AppText testID="feeling-tendency">{pattern.tendencyPhrase}</AppText> : null}
+      {pattern.tendencyPhrase ? (
+        <AppText variant="heading" testID="feeling-tendency">
+          {pattern.tendencyPhrase}
+        </AppText>
+      ) : null}
       {distribution.length > 0 ? (
         <AppText variant="caption" tone="secondary">
           {distribution.map((item) => `${label(item.tag)} ${item.count}`).join(' · ')}
@@ -60,9 +71,14 @@ export function FeelingPatternView({ pattern }: { pattern: MyFeelingPattern }) {
 }
 
 /** 내가 쓴 글 카드(SCR-13): 동네 이름, 작성 시각, 본문 미리보기, 좋아요·댓글 수 */
-export function MyPostRow({ post, onOpen }: { post: PostSummary; onOpen: () => void }) {
+export function MyPostRow({ post, onOpen, card = false }: { post: PostSummary; onOpen: () => void; card?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onOpen} style={styles.row} testID={`my-post-${post.postId}`}>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onOpen}
+      style={card ? styles.postCard : styles.row}
+      testID={`my-post-${post.postId}`}
+    >
       <AppText variant="caption" tone="secondary">
         {`${post.neighborhood.shortName} · ${relativeTimeText(post.createdAt)}`}
       </AppText>
@@ -79,10 +95,22 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+  recordRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  recordText: { flex: 1, gap: 2 },
+  iconTile: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primarySoft,
+  },
+  // A′ 내 글 화면의 글 카드(흰 판, 모서리 24 · 안쪽 20)
+  postCard: { gap: spacing.sm, padding: spacing.card, borderRadius: radii.lg, backgroundColor: colors.surface },
   pattern: {
     gap: spacing.xs,
-    padding: spacing.md,
-    borderRadius: radii.md,
-    backgroundColor: colors.background,
+    padding: spacing.card,
+    borderRadius: radii.lg,
+    backgroundColor: colors.surface,
   },
 });
