@@ -63,11 +63,21 @@ export default function RootLayout() {
             name="neighborhood-switch"
             options={{ presentation: 'formSheet', title: '동네 전환', sheetAllowedDetents: [0.5, 1] }}
           />
-          <Stack.Screen name="neighborhood-search" options={{ presentation: 'modal', title: '동네 검색' }} />
+          <Stack.Screen name="neighborhood-search" options={{ presentation: 'modal', title: '동네 찾기' }} />
           <Stack.Screen name="feeling-record" options={{ presentation: 'modal', title: '체감 기록' }} />
           <Stack.Screen name="field-report" options={{ presentation: 'modal', title: '현장 제보' }} />
           <Stack.Screen name="post-editor" options={{ presentation: 'modal', title: '글쓰기' }} />
-          <Stack.Screen name="signup" options={{ presentation: 'modal', title: '가입' }} />
+          {/* A′: 가입은 보던 화면 위에 뜨는 시트. 시트 모양은 화면이 직접 그린다 */}
+          <Stack.Screen
+            name="signup"
+            options={{
+              presentation: 'transparentModal',
+              headerShown: false,
+              animation: 'fade',
+              title: '가입',
+              contentStyle: { backgroundColor: 'transparent' },
+            }}
+          />
           <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="preview" options={{ headerShown: false }} />
         </Stack>

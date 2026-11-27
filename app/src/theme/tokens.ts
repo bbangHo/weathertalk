@@ -52,6 +52,10 @@ export const colors = {
   // 예보 vs 주민 배너(색으로 뜻을 전하므로 불투명)
   warningSoft: '#FFF4E5',
   warningText: '#8A4B08',
+  // 로그인 수단 브랜드 색(카카오 노랑 + 검정 글자, 애플 검정)
+  kakao: '#FEE500',
+  kakaoText: '#191919',
+  apple: '#000000',
   // 시트·대화상자 뒤를 가리는 반투명 검정
   scrim: 'rgba(0, 0, 0, 0.4)',
   // 사진 크게 보기 바탕(사진에 집중하도록 거의 불투명)

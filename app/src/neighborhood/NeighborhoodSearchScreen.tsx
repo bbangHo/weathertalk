@@ -3,14 +3,19 @@ import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
 import { AppText, Button, ListGroup, ListRow, SectionState } from '@/components/ui';
 import { getAppParams } from '@/config/appParams';
+import { confirmNeighborhood } from '@/location/confirmNeighborhood';
+import { requestLocationPermission } from '@/location/deviceLocation';
+import { adoptNeighborhood, judgeCurrentNeighborhood } from '@/location/judgeCurrentNeighborhood';
+import { clearLocationDeclined, recordLocationDeclined } from '@/location/prepromptHistory';
 import { routes } from '@/navigation/routes';
 import { queryKeys } from '@/query/queryKeys';
+import { sessionStore } from '@/session/sessionStore';
 import { colors, radii, spacing } from '@/theme';
 
 import { searchNeighborhoods } from './api';
@@ -57,6 +62,35 @@ export function NeighborhoodSearchScreen() {
   // 첫 실행에서 고른 동네: 이미 보는 동네로 정했고 관심 동네 추가만 묻는 중
   const [onboardingPick, setOnboardingPick] = useState<NeighborhoodSummary | null>(null);
 
+  const [locateMessage, setLocateMessage] = useState<string | null>(null);
+  // 지금 위치로 찾기: 첫 실행 안내의 "위치로 내 동네 찾기"와 같은 순서(권한 → 기기 안 판정 → 확인 → 적용)
+  const locate = async () => {
+    setLocateMessage(null);
+    const { permission } = await requestLocationPermission();
+    if (permission !== 'granted') {
+      await recordLocationDeclined().catch(() => undefined);
+      setLocateMessage('위치를 켜지 않았어요. 동네 이름으로 찾아 주세요.');
+      return;
+    }
+    await clearLocationDeclined().catch(() => undefined);
+    const result = await judgeCurrentNeighborhood();
+    if (result.status !== 'resolved') {
+      setLocateMessage('지금 위치의 동네를 찾지 못했어요. 동네 이름으로 찾아 주세요.');
+      return;
+    }
+    const { id, eupmyeondongName } = result.neighborhood;
+    if (!(await confirmNeighborhood(`지금 위치는 ${eupmyeondongName}이에요`, '이 동네로 할까요?', '이 동네로 할게요'))) {
+      return;
+    }
+    const member = sessionStore.getState().status === 'member' ? { api } : null;
+    await adoptNeighborhood(viewingStore, id, member).catch(() => undefined);
+    if (fromOnboarding) {
+      router.replace(routes.home());
+    } else {
+      closeToTabs();
+    }
+  };
+
   const select = async (item: NeighborhoodSummary) => {
     if (fromOnboarding) {
       await viewingStore.setViewing(item.id);
@@ -86,15 +120,42 @@ export function NeighborhoodSearchScreen() {
           accessibilityLabel="동네 이름 검색"
           testID="neighborhood-search-input"
         />
+        {text ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="검색어 지우기"
+            hitSlop={8}
+            onPress={() => setText('')}
+          >
+            <Ionicons name="close" size={18} color={colors.textSecondary} />
+          </Pressable>
+        ) : null}
       </View>
+      <AppText variant="caption" tone="secondary" style={styles.hint}>
+        읍·면·동 이름으로 찾아요
+      </AppText>
+      <Pressable
+        accessibilityRole="button"
+        onPress={locate}
+        style={({ pressed }) => [styles.locate, pressed && styles.locatePressed]}
+        testID="search-locate"
+      >
+        <Ionicons name="navigate" size={18} color={colors.primaryText} />
+        <AppText variant="button" style={styles.locateText}>
+          지금 위치로 찾기
+        </AppText>
+      </Pressable>
+      {locateMessage ? (
+        <AppText variant="caption" tone="danger" accessibilityRole="alert">
+          {locateMessage}
+        </AppText>
+      ) : null}
       {fromOnboarding ? (
         <AppText variant="caption" tone="secondary">
           고른 동네의 날씨를 볼 수 있어요. 체감 기록·글쓰기는 위치로 확인한 현재 동네에서만 할 수 있어요.
         </AppText>
       ) : null}
-      {!searchable ? (
-        <AppText tone="secondary">읍면동 이름으로 검색해 보세요</AppText>
-      ) : search.isPending ? (
+      {!searchable ? null : search.isPending ? (
         <ActivityIndicator color={colors.primary} />
       ) : search.isError ? (
         <SectionState status="failed" failedMessage="검색하지 못했어요" onRetry={() => search.refetch()} />
@@ -102,14 +163,14 @@ export function NeighborhoodSearchScreen() {
         <SectionState status="empty" emptyMessage="찾는 동네가 없어요. 읍면동 이름으로 검색해 보세요" />
       ) : (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
-          <ListGroup iconInset>
+          <ListGroup iconInset title={`검색 결과 ${search.data.length}`}>
             {search.data.map((item) => (
               <View key={item.id}>
                 <ListRow
                   icon="location"
                   accent={selected?.id === item.id}
                   title={item.eupmyeondongName}
-                  subtitle={`${item.sidoName} ${item.sigunguName} ${item.eupmyeondongName}`}
+                  subtitle={`${item.sidoName} ${item.sigunguName}`}
                   onPress={() => select(item)}
                   testID={`search-result-${item.id}`}
                 />
@@ -117,6 +178,11 @@ export function NeighborhoodSearchScreen() {
               </View>
             ))}
           </ListGroup>
+          <AppText variant="caption" tone="secondary" style={styles.hint}>
+            {fromOnboarding
+              ? '동네를 누르면 그 동네 날씨를 볼 수 있어요.'
+              : '동네를 누르면 그 동네 날씨를 보거나 관심 동네로 더할 수 있어요.'}
+          </AppText>
         </ScrollView>
       )}
     </SafeAreaView>
@@ -194,6 +260,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   input: { flex: 1, paddingVertical: spacing.md, fontSize: 16, color: colors.textPrimary },
-  list: { paddingBottom: spacing.xl },
+  list: { paddingBottom: spacing.xl, gap: spacing.md },
+  hint: { paddingHorizontal: spacing.sm },
+  // 연파랑 판 버튼(보조 동작)
+  locate: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    minHeight: 48,
+    borderRadius: radii.md,
+    backgroundColor: colors.primarySoft,
+  },
+  locatePressed: { opacity: 0.7 },
+  locateText: { color: colors.primaryText },
   actions: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
 });
