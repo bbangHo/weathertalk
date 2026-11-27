@@ -5,12 +5,20 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ComponentProps, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { api } from '@/api';
 import { isApiError } from '@/api/errors';
 import { createIdempotencyKeyHolder } from '@/api/idempotency';
-import { AppText, Button, Screen, SectionState } from '@/components/ui';
+import {
+  AppText,
+  BOTTOM_BAR_SPACE,
+  BottomBar,
+  Button,
+  ModalHeader,
+  SectionState,
+  withTopic,
+} from '@/components/ui';
 import { kstTimeText } from '@/home/format';
 import { prepareWriteLocation } from '@/location/writeLocation';
 import { useNeighborhoodDetail } from '@/neighborhood/hooks';
@@ -126,10 +134,11 @@ export function FieldReportScreen() {
     await queryClient.invalidateQueries({ queryKey: queryKeys.home.all });
   }
 
-  async function submit(axis: FieldReportAxis): Promise<void> {
+  /** 한 축을 보낸다. 가입 유도·위치 확인 취소로 멈춰야 하면 false */
+  async function submit(axis: FieldReportAxis): Promise<boolean> {
     const kind = picked[axis];
     if (!kind) {
-      return;
+      return true;
     }
     // 체감 기록처럼 보는 동네와 무관하게 현재 동네에 남기므로 동네 ID는 비워 둔다(복원 때 판정만 되면 통과).
     const action: PendingAction = {
@@ -139,7 +148,7 @@ export function FieldReportScreen() {
       payload: { selections: { ...picked } },
     };
     if (!(await writeGate.requireMember(action))) {
-      return;
+      return false;
     }
     if (keys.current[axis]?.kind !== kind) {
       keys.current[axis] = { kind, holder: createIdempotencyKeyHolder() };
@@ -150,11 +159,11 @@ export function FieldReportScreen() {
     setNotice(null);
     const where = await prepareWriteLocation({ store: viewingStore });
     if (where.status === 'cancelled') {
-      return;
+      return false;
     }
     if (where.status !== 'ok') {
       setAxis(setErrors, axis, REPORT_LOCATION_UNAVAILABLE);
-      return;
+      return false;
     }
     try {
       const result = await submitFieldReport(api, kind, where.neighborhoodId, key);
@@ -164,7 +173,7 @@ export function FieldReportScreen() {
       await applyResult(result);
     } catch (cause) {
       if (await writeGate.handleWriteError(cause, action)) {
-        return;
+        return false;
       }
       // 하루 한도·현재 동네 불일치 등 weather·neighborhood가 준 사유를 그대로 보여준다.
       setAxis(
@@ -173,6 +182,7 @@ export function FieldReportScreen() {
         isApiError(cause) && cause.detail ? cause.detail : '제보하지 못했어요. 다시 시도해 주세요.',
       );
     }
+    return true;
   }
 
   async function cancel(report: FieldReport): Promise<void> {
@@ -196,93 +206,113 @@ export function FieldReportScreen() {
     }
   }
 
+  const pickedAxes = AXES.filter((axis) => picked[axis] !== undefined);
+  const pickedText = pickedAxes.map((axis) => KIND_LABEL[picked[axis]!]).join('·');
+  const retry = pickedAxes.some((axis) => errors[axis]);
+  const submitAll = async () => {
+    for (const axis of pickedAxes) {
+      if (!(await submit(axis))) {
+        return;
+      }
+    }
+  };
+  const name = currentName.data?.eupmyeondongName;
+
+  // A′: 큰 질문 제목, 축마다 2열 큰 타일, 아래 고정 버튼 하나(고른 축을 축마다 따로 보낸다)
   return (
-    <Screen>
-      <View style={styles.block}>
-        <AppText variant="caption" tone="secondary">
-          제보는 지금 있는 동네(현재 동네)에 남아요
-        </AppText>
-        <View style={styles.where}>
-          <Ionicons name="location" size={16} color={colors.primaryText} />
-          <AppText variant="button" style={styles.whereText} testID="report-neighborhood">
-            {currentId ? (currentName.data?.fullName ?? '현재 동네') : '제보할 때 현재 동네를 확인해요'}
-          </AppText>
+    <View style={styles.root}>
+      <ModalHeader title="현장 제보" />
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.block}>
+          <AppText variant="display">{`지금 ${name ? withTopic(name) : '우리 동네는'}\n어떤가요?`}</AppText>
+          <View style={styles.where}>
+            <Ionicons name="location" size={16} color={colors.primaryText} />
+            <AppText variant="caption" style={styles.whereText} testID="report-neighborhood">
+              {currentId ? '제보는 현재 동네에 남고 1시간 뒤 사라져요' : '제보할 때 현재 동네를 확인해요'}
+            </AppText>
+          </View>
+          {notice ? (
+            <AppText tone="primary" testID="report-notice">
+              {notice}
+            </AppText>
+          ) : null}
         </View>
-        {notice ? (
-          <AppText tone="primary" testID="report-notice">
-            {notice}
-          </AppText>
-        ) : null}
-      </View>
 
-      {status.isPending && currentId ? <ActivityIndicator color={colors.primary} /> : null}
-      {status.isError ? (
-        <SectionState status="failed" failedMessage="제보 현황을 불러오지 못했어요" onRetry={() => status.refetch()} />
-      ) : null}
-
-      {AXES.map((axis) => {
-        const mine = myReports.find((report) => report.axis === axis && !report.canceledAt) ?? null;
-        return (
-          <AxisBlock
-            key={axis}
-            axis={axis}
-            axisStatus={status.data?.axes.find((item) => item.axis === axis) ?? null}
-            mine={mine}
-            selected={picked[axis] ?? mine?.kind ?? null}
-            canSubmit={picked[axis] !== undefined}
-            cancelable={mine !== null && isCancelable(mine, now) && !expired.has(mine.reportId)}
-            error={errors[axis] ?? null}
-            done={done[axis] ?? null}
-            onPick={(kind) => pick(axis, kind)}
-            onSubmit={() => submit(axis)}
-            onCancel={() => (mine ? cancel(mine) : undefined)}
+        {status.isPending && currentId ? <ActivityIndicator color={colors.primary} /> : null}
+        {status.isError ? (
+          <SectionState
+            status="failed"
+            failedMessage="제보 현황을 불러오지 못했어요"
+            onRetry={() => status.refetch()}
           />
-        );
-      })}
-    </Screen>
+        ) : null}
+
+        {AXES.map((axis) => {
+          const mine = myReports.find((report) => report.axis === axis && !report.canceledAt) ?? null;
+          return (
+            <AxisSection
+              key={axis}
+              axis={axis}
+              axisStatus={status.data?.axes.find((item) => item.axis === axis) ?? null}
+              mine={mine}
+              selected={picked[axis] ?? mine?.kind ?? null}
+              cancelable={mine !== null && isCancelable(mine, now) && !expired.has(mine.reportId)}
+              error={errors[axis] ?? null}
+              done={done[axis] ?? null}
+              onPick={(kind) => pick(axis, kind)}
+              onCancel={() => (mine ? cancel(mine) : undefined)}
+            />
+          );
+        })}
+      </ScrollView>
+      <BottomBar>
+        <Button
+          title={retry ? '다시 시도' : pickedText ? `${pickedText} 제보하기` : '제보하기'}
+          disabled={pickedAxes.length === 0}
+          onPress={submitAll}
+          testID="field-report-submit"
+        />
+        <AppText variant="caption" tone="secondary" style={styles.center}>
+          제보한 뒤 10분 동안은 취소할 수 있어요
+        </AppText>
+      </BottomBar>
+    </View>
   );
 }
 
-function AxisBlock({
+function AxisSection({
   axis,
   axisStatus,
   mine,
   selected,
-  canSubmit,
   cancelable,
   error,
   done,
   onPick,
-  onSubmit,
   onCancel,
 }: {
   axis: FieldReportAxis;
   axisStatus: AxisStatus | null;
   mine: FieldReport | null;
   selected: FieldReportKind | null;
-  canSubmit: boolean;
   cancelable: boolean;
   error: string | null;
   done: string | null;
   onPick: (kind: FieldReportKind) => void;
-  onSubmit: () => Promise<void>;
   onCancel: () => Promise<void> | undefined;
 }) {
   return (
-    <View style={styles.card} testID={`axis-${axis}`}>
-      <AppText variant="heading">{AXIS_LABEL[axis]}</AppText>
+    <View style={styles.section} testID={`axis-${axis}`}>
+      <AppText variant="caption" tone="secondary" style={styles.label}>
+        {AXIS_LABEL[axis]}
+      </AppText>
       {axisStatus ? (
-        <AppText variant="caption" tone="secondary" testID={`axis-status-${axis}`}>
+        <AppText variant="caption" tone="secondary" style={styles.label} testID={`axis-status-${axis}`}>
           {axisStatus.reporterCount === 0
             ? '아직 제보가 없어요'
             : `지금 ${axisStatus.reporterCount}명 제보 · ${axisStatus.counts
                 .map((count) => `${KIND_LABEL[count.kind]} ${count.reporterCount}명`)
                 .join(', ')}`}
-        </AppText>
-      ) : null}
-      {mine ? (
-        <AppText variant="caption" testID={`my-report-${axis}`}>
-          {`내 제보: ${KIND_LABEL[mine.kind]}${kstTimeText(mine.reportedAt) ? ` (${kstTimeText(mine.reportedAt)})` : ''}`}
         </AppText>
       ) : null}
       <View style={styles.kinds}>
@@ -305,24 +335,29 @@ function AxisBlock({
           );
         })}
       </View>
+      {mine ? (
+        <View style={styles.mine}>
+          <AppText variant="caption" style={styles.flex} testID={`my-report-${axis}`}>
+            {`내 제보: ${KIND_LABEL[mine.kind]}${kstTimeText(mine.reportedAt) ? ` (${kstTimeText(mine.reportedAt)})` : ''}`}
+          </AppText>
+          {cancelable ? (
+            <Pressable accessibilityRole="button" hitSlop={8} onPress={onCancel} testID={`cancel-${axis}`}>
+              <AppText variant="caption" style={styles.cancel}>
+                제보 취소
+              </AppText>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
       {error ? (
-        <AppText tone="danger" accessibilityRole="alert" testID={`report-error-${axis}`}>
+        <AppText tone="danger" accessibilityRole="alert" style={styles.label} testID={`report-error-${axis}`}>
           {error}
         </AppText>
       ) : null}
       {done ? (
-        <AppText tone="primary" testID={`report-done-${axis}`}>
+        <AppText tone="primary" style={styles.label} testID={`report-done-${axis}`}>
           {done}
         </AppText>
-      ) : null}
-      <Button
-        title={error && canSubmit ? '다시 시도' : '제보하기'}
-        disabled={!canSubmit}
-        onPress={onSubmit}
-        testID={`submit-${axis}`}
-      />
-      {cancelable ? (
-        <Button title="제보 취소" variant="secondary" onPress={onCancel} testID={`cancel-${axis}`} />
       ) : null}
     </View>
   );
@@ -339,16 +374,16 @@ const KIND_ICON: Record<FieldReportKind, { name: ComponentProps<typeof Ionicons>
 };
 
 const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.background },
+  content: { padding: spacing.lg, paddingBottom: BOTTOM_BAR_SPACE + spacing.xl, gap: spacing.xl },
+  flex: { flex: 1 },
+  center: { textAlign: 'center' },
   block: { gap: spacing.sm },
   where: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   whereText: { flex: 1, color: colors.primaryText },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.lg,
-    padding: spacing.card,
-    gap: spacing.md,
-  },
-  // A′: 2열 큰 타일. 고른 타일은 연파랑 바탕 + 파랑 테두리
+  section: { gap: spacing.sm },
+  label: { paddingHorizontal: spacing.sm },
+  // A′: 2열 큰 흰 타일. 고른 타일은 연파랑 바탕 + 파랑 테두리
   kinds: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   kind: {
     flexBasis: '45%',
@@ -360,9 +395,11 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     borderRadius: radii.lg,
     borderWidth: 2,
-    borderColor: colors.background,
-    backgroundColor: colors.background,
+    borderColor: colors.surface,
+    backgroundColor: colors.surface,
   },
   kindActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   kindTextActive: { color: colors.primaryText },
+  mine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.sm },
+  cancel: { color: colors.danger, fontWeight: '700' },
 });

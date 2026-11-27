@@ -12,6 +12,8 @@ export const colors = {
   primaryText: '#1A4CA8',
 
   background: '#F2F4F6',
+  /** background와 같은 색의 완전 투명(아래 고정 버튼 위 흐려지는 띠의 시작) */
+  backgroundClear: 'rgba(242, 244, 246, 0)',
   surface: '#FFFFFF',
   // 흰 카드 위·회색 바탕 위 어디서나 보이는 보조 버튼 바탕
   surfaceMuted: '#E8EBEF',
