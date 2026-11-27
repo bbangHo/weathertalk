@@ -1,12 +1,11 @@
 // 하단 탭 공통 크기. 가운데 남기기 버튼도 같은 값을 써서 다른 탭과 줄을 맞춘다.
 import type { TextStyle, ViewStyle } from 'react-native';
 
-import { colors, shadows } from '@/theme';
+import { colors, shadows, typography } from '@/theme';
 
 export const TAB_ICON_SIZE = 24;
 
-// 최소 글자 크기 12
-export const tabLabelStyle: TextStyle = { fontSize: 12, lineHeight: 16, fontWeight: '600' };
+export const tabLabelStyle: TextStyle = typography.tabLabel;
 
 /** A′ 떠 있는 둥근 탭바: 반투명 흰 판, 빛 받는 테두리, 옅은 그림자(시안: 옆 20 · 높이 64 · 그림자 0/8/24) */
 export const floatingTabBarStyle: ViewStyle = {

@@ -115,7 +115,7 @@ function NeighborhoodList() {
 const styles = StyleSheet.create({
   root: {
     width: SIDE_BAR_WIDTH,
-    backgroundColor: 'rgba(255, 255, 255, 0.7)',
+    backgroundColor: colors.glassEdge,
     borderRightWidth: 1,
     borderRightColor: colors.border,
   },

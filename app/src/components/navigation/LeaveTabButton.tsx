@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
   wideLabel: { color: colors.onPrimary, fontSize: 15, fontWeight: '700' },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   modalRootWide: { justifyContent: 'center', alignItems: 'center' },
-  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.3)' },
+  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.scrim },
   sheet: {
     backgroundColor: colors.surface,
     borderTopLeftRadius: radii.lg,

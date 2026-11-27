@@ -16,7 +16,7 @@ import type { ViewingKind } from '@/neighborhood/viewingStore';
 import { useRestoredAction } from '@/pending/pendingAction';
 import { queryKeys } from '@/query/queryKeys';
 import { generalStore, type TemperatureSensitivity } from '@/storage';
-import { BUBBLE_TAIL_RADIUS, colors, radii, sensitivityColors, spacing } from '@/theme';
+import { BUBBLE_TAIL_RADIUS, colors, radii, sensitivityColors, spacing, typography } from '@/theme';
 
 import { kstTimeText } from '../format';
 import { uiStatus } from '../hourly';
@@ -528,7 +528,7 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: BUBBLE_TAIL_RADIUS,
     backgroundColor: colors.primarySoft,
   },
-  summaryTag: { fontSize: 20, lineHeight: 28, fontWeight: '700', color: colors.textPrimary },
+  summaryTag: { ...typography.lead, color: colors.textPrimary },
   question: { fontWeight: '700' },
   outfitChip: {
     paddingHorizontal: spacing.md,

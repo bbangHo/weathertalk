@@ -52,6 +52,10 @@ export const colors = {
   // 예보 vs 주민 배너(색으로 뜻을 전하므로 불투명)
   warningSoft: '#FFF4E5',
   warningText: '#8A4B08',
+  // 시트·대화상자 뒤를 가리는 반투명 검정
+  scrim: 'rgba(0, 0, 0, 0.4)',
+  // 사진 크게 보기 바탕(사진에 집중하도록 거의 불투명)
+  viewerBackdrop: 'rgba(0, 0, 0, 0.9)',
 } as const;
 
 /** 체질별 아바타 점 색(나 같은 사람 말풍선·인기글 작성자). 장식이라 글자 대비 기준은 받지 않는다 */
@@ -107,6 +111,10 @@ export const typography = {
   body: { fontSize: 15, lineHeight: 24, fontWeight: '400' },
   caption: { fontSize: 13, lineHeight: 20, fontWeight: '400' },
   button: { fontSize: 15, lineHeight: 20, fontWeight: '700' },
+  /** 말풍선 안 강조 한 줄(나 같은 사람 "조금 추워요") */
+  lead: { fontSize: 20, lineHeight: 28, fontWeight: '700' },
+  /** 하단 탭 라벨(최소 글자 크기 12) */
+  tabLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
 } as const;
 
 export type TypographyVariant = keyof typeof typography;

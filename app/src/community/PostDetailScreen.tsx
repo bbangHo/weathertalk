@@ -513,5 +513,5 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   send: { width: 96 },
-  viewer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', justifyContent: 'center', padding: spacing.md },
+  viewer: { flex: 1, backgroundColor: colors.viewerBackdrop, justifyContent: 'center', padding: spacing.md },
 });
