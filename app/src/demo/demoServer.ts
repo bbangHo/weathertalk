@@ -389,6 +389,23 @@ export function createDemoServer(now: number = Date.now()) {
   };
   let member = true;
   let interests = [...DEMO_INTEREST_IDS];
+  let notificationSettings = {
+    linkedToMember: true,
+    commentAlertEnabled: true,
+    subscriptions: [
+      {
+        id: 'demo-subscription',
+        targetType: 'FOLLOW_CURRENT',
+        neighborhoodId: null,
+        neighborhoodName: null,
+        resolvedNeighborhoodName: null,
+        dailyEnabled: false,
+        dailyTimes: [] as string[],
+        precipitationForecastEnabled: true,
+        fieldReportPrecipitationEnabled: false,
+      } as Record<string, unknown>,
+    ],
+  };
 
   // ── 커뮤니티 ──────────────────────────────────────────────
   type StoredPost = PostSummary & { comments: CommentView[]; likedBy: boolean };
@@ -819,6 +836,27 @@ export function createDemoServer(now: number = Date.now()) {
   type Body = Record<string, unknown>;
   type Route = [method: string, pattern: RegExp, handle: (m: string[], body: Body, q: URLSearchParams) => Response];
   const routes: Route[] = [
+    // 알림 설정(기기 단위). 데모 회원 기기는 현재 동네 비 소식만 켠 상태로 시작한다.
+    ['GET', /^\/api\/v1\/notification\/subscriptions$/, () => json(notificationSettings)],
+    [
+      'PUT',
+      /^\/api\/v1\/notification\/subscriptions$/,
+      (_m, body) => {
+        const others = notificationSettings.subscriptions.filter((item) => item.targetType !== body.targetType);
+        const on = Boolean(body.dailyEnabled || body.precipitationForecastEnabled || body.fieldReportPrecipitationEnabled);
+        const saved = { ...(body as object), id: 'demo-subscription', neighborhoodName: null, resolvedNeighborhoodName: null };
+        notificationSettings = { ...notificationSettings, subscriptions: on ? [...others, saved] : others };
+        return on ? json(saved) : new Response(null, { status: 204 });
+      },
+    ],
+    [
+      'PUT',
+      /^\/api\/v1\/notification\/devices\/me\/comment-alert$/,
+      (_m, body) => {
+        notificationSettings = { ...notificationSettings, commentAlertEnabled: Boolean(body.enabled) };
+        return json({ enabled: notificationSettings.commentAlertEnabled });
+      },
+    ],
     [
       'GET',
       /^\/api\/v1\/home$/,
