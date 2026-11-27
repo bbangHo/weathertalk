@@ -6,6 +6,8 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui';
+import { useNeighborhoodDetail } from '@/neighborhood/hooks';
+import { useViewingState } from '@/neighborhood/viewingStore';
 import { routes } from '@/navigation/routes';
 import { colors, radii, spacing } from '@/theme';
 
@@ -13,26 +15,42 @@ import { TAB_ICON_SIZE, tabLabelStyle } from './tabBar';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-const CHOICES: readonly { label: string; description: string; icon: IconName; href: Href }[] = [
+type Choice = { label: string; description: string; icon: IconName; color: string; tint: string; href: Href };
+
+// 시안처럼 항목마다 아이콘 색을 달리한다(체감 파랑 · 제보 주황 · 글 회색)
+const CHOICES: readonly Choice[] = [
   {
     label: '체감 기록',
     description: '지금 느끼는 날씨를 남겨요',
     icon: 'thermometer-outline',
+    color: colors.primary,
+    tint: colors.primarySoft,
     href: routes.feelingRecord(),
   },
   {
     label: '현장 제보',
     description: '비·맑음·미세먼지 같은 지금 상태를 알려요',
     icon: 'megaphone-outline',
+    color: colors.warning,
+    tint: colors.warningSoft,
     href: routes.fieldReport(),
   },
-  { label: '글쓰기', description: '우리 동네에 글을 남겨요', icon: 'create-outline', href: routes.postEditor() },
+  {
+    label: '글쓰기',
+    description: '우리 동네에 글을 남겨요',
+    icon: 'create-outline',
+    color: colors.textSecondary,
+    tint: colors.background,
+    href: routes.postEditor(),
+  },
 ];
 
 /** wide: 넓은 화면 사이드바용 파란 버튼. 선택 시트도 아래 시트 대신 가운데 창으로 연다. */
 export function LeaveTabButton({ wide = false }: { wide?: boolean }) {
   const [open, setOpen] = useState(false);
   const insets = useSafeAreaInsets();
+  const viewing = useViewingState();
+  const currentName = useNeighborhoodDetail(viewing.current?.neighborhoodId ?? null).data?.eupmyeondongName ?? null;
 
   return (
     <>
@@ -67,6 +85,9 @@ export function LeaveTabButton({ wide = false }: { wide?: boolean }) {
                 <Ionicons name="close" size={20} color={colors.textSecondary} />
               </Pressable>
             </View>
+            <AppText variant="caption" style={styles.where}>
+              {currentName ? `${currentName}(현재 동네)에 남아요` : '남길 때 현재 동네를 확인해요'}
+            </AppText>
             <View style={styles.choices}>
               {CHOICES.map((choice, index) => (
                 <Pressable
@@ -82,8 +103,8 @@ export function LeaveTabButton({ wide = false }: { wide?: boolean }) {
                     router.push(choice.href);
                   }}
                 >
-                  <View style={styles.choiceIcon}>
-                    <Ionicons name={choice.icon} size={22} color={colors.primary} />
+                  <View style={[styles.choiceIcon, { backgroundColor: choice.tint }]}>
+                    <Ionicons name={choice.icon} size={22} color={choice.color} />
                   </View>
                   <View style={styles.choiceText}>
                     <AppText variant="button">{choice.label}</AppText>
@@ -168,4 +189,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   choiceText: { flex: 1, gap: spacing.xs },
+  where: { color: colors.primaryText, marginTop: -spacing.sm },
 });
