@@ -5,7 +5,7 @@
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>%WEB_TITLE%</title>
-    <!-- 웹 빌드(앱인토스 미니앱) 전용 틀. 확대·축소 제스처를 끈다(앱인토스 출시 체크리스트: 지도 외 확대·축소 비활성화). -->
+    <!-- 모든 웹 빌드(Vercel·앱인토스)의 틀. 확대·축소를 끈다(사용자 결정 2026-11-28, 앱인토스 체크리스트: 지도 외 확대·축소 비활성화). -->
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       /* These styles make the body full-height */
@@ -23,7 +23,21 @@
         height: 100%;
         flex: 1;
       }
+      /* iOS 사파리·웹뷰는 user-scalable=no를 무시하므로 두 손가락·두 번 탭 확대도 CSS로 막는다(모든 웹 빌드) */
+      html,
+      body {
+        touch-action: pan-x pan-y;
+        -webkit-text-size-adjust: 100%;
+      }
     </style>
+    <script>
+      // iOS 사파리의 두 손가락 확대(gesture 이벤트)와 Ctrl+휠·Ctrl+±(PC 웹) 확대를 막는다.
+      document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+      document.addEventListener('wheel', function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+      document.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && ['+', '=', '-', '0'].indexOf(e.key) !== -1) e.preventDefault();
+      });
+    </script>
   </head>
 
   <body>
