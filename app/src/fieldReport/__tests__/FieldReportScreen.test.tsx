@@ -287,12 +287,13 @@ describe('제보 취소', () => {
     await viewingStore.applyJudgement('N1', new Date().toISOString());
     serve(
       fieldReportStatus({
-        myReports: [myReport('SKY_PRECIPITATION', 'RAIN', new Date(Date.now() + 1500).toISOString(), 'r-sky')],
+        myReports: [myReport('SKY_PRECIPITATION', 'RAIN', new Date(Date.now() + 5000).toISOString(), 'r-sky')],
       }),
     );
     renderWithClient(<FieldReportScreen />);
 
-    expect(await screen.findByTestId('cancel-SKY_PRECIPITATION')).toBeTruthy();
-    await waitFor(() => expect(screen.queryByTestId('cancel-SKY_PRECIPITATION')).toBeNull(), { timeout: 4000 });
+    // 실제 시간을 쓰는 테스트: 병렬 실행으로 느려져도 기한(5초) 전에 버튼을 보고, 기한 뒤 사라짐을 기다릴 여유를 둔다
+    expect(await screen.findByTestId('cancel-SKY_PRECIPITATION', {}, { timeout: 4000 })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId('cancel-SKY_PRECIPITATION')).toBeNull(), { timeout: 15000 });
   });
 });
