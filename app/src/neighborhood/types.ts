@@ -23,7 +23,12 @@ export type NeighborhoodSummary = {
   eupmyeondongName: string;
   fullName: string;
   shortName: string;
+  /** 관심 동네에 이용자가 붙인 별칭(예: 회사). 관심 동네 목록에서만 채워진다 */
+  alias?: string | null;
 };
+
+/** 백엔드 MyNeighborhoodController.InterestNeighborhoodResponse: 동네 응답 + 별칭(없으면 null) */
+export type InterestNeighborhoodResponse = NeighborhoodResponse & { alias: string | null };
 
 /** 백엔드 MyNeighborhoodController.CurrentNeighborhoodResponse. 현재 동네가 없으면 neighborhood=null(정상). */
 export type CurrentNeighborhoodResponse = {
@@ -33,7 +38,7 @@ export type CurrentNeighborhoodResponse = {
 
 /** 백엔드 MyNeighborhoodController.MergeResponse */
 export type MergeResponse = {
-  interests: NeighborhoodResponse[];
+  interests: InterestNeighborhoodResponse[];
   /** 이미 등록됨·폐지·없는 동네라 건너뛴 ID */
   skipped: string[];
   /** 최대 개수를 넘어 버린 ID */
@@ -49,4 +54,14 @@ export function toSummary(response: NeighborhoodResponse): NeighborhoodSummary {
     fullName: response.fullName,
     shortName: response.shortName,
   };
+}
+
+export function toInterest(response: InterestNeighborhoodResponse): NeighborhoodSummary {
+  return { ...toSummary(response), alias: response.alias ?? null };
+}
+
+/** 별칭 정리: 앞뒤 공백을 지우고, 비면 별칭 없음(null) */
+export function normalizeAlias(alias: string | null | undefined): string | null {
+  const trimmed = alias?.trim() ?? '';
+  return trimmed === '' ? null : trimmed;
 }

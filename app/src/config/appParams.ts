@@ -21,6 +21,8 @@ export type AppParams = {
   permissionPrepromptCooldownMs: number;
   /** neighborhood.max-interest: 관심 동네 최대 개수(회원·비회원 공통, 02 BR-NBR-08). 서버 값과 같게 둔다. */
   maxInterestNeighborhoods: number;
+  /** neighborhood.alias-max-length: 관심 동네 별칭 최대 글자 수(앞뒤 공백 제외, 코드 포인트). 서버 값과 같게 둔다. */
+  interestAliasMaxLength: number;
   /** neighborhood.search-min-length: 동네 이름 검색 최소 글자 수(02 FR-NBR-07) */
   neighborhoodSearchMinLength: number;
   /** community.max-images: 게시글 이미지 최대 장수(05 §7) */
@@ -54,6 +56,7 @@ export const DEFAULT_APP_PARAMS: Readonly<AppParams> = Object.freeze({
   maxNearestDistanceMeters: 20000,
   permissionPrepromptCooldownMs: 7 * DAY,
   maxInterestNeighborhoods: 5,
+  interestAliasMaxLength: 10,
   neighborhoodSearchMinLength: 1,
   maxPostImages: 4,
   postMinLength: 1,

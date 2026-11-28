@@ -4,12 +4,14 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import type { ApiClient } from '@/api/client';
 import { isApiError } from '@/api/errors';
+import { codePointLength } from '@/community/format';
+import { getAppParams } from '@/config/appParams';
 import { queryKeys } from '@/query/queryKeys';
 import { generalStore } from '@/storage';
 
 import { getNeighborhoods, memberInterestApi } from './api';
 import { addInterestId, InterestLimitError, moveInterestId, normalizeInterestIds, removeInterestId } from './interestList';
-import type { NeighborhoodSummary } from './types';
+import { type NeighborhoodSummary, normalizeAlias } from './types';
 
 export type InterestScope = 'member' | 'guest';
 
@@ -20,6 +22,14 @@ export const guestInterestStore = {
   async save(ids: string[]): Promise<void> {
     await generalStore.set('guestInterestNeighborhoods', ids);
   },
+  async aliases(): Promise<Record<string, string>> {
+    return (await generalStore.get('guestInterestAliases')) ?? {};
+  },
+  /** 별칭 하나 바꾸기. null이면 지운다(관심 동네를 지울 때도 같이 지운다) */
+  async saveAlias(id: string, alias: string | null): Promise<void> {
+    const { [id]: _removed, ...rest } = await guestInterestStore.aliases();
+    await generalStore.set('guestInterestAliases', alias === null ? rest : { ...rest, [id]: alias });
+  },
 };
 
 /** 관심 동네 목록(순서대로). 비회원은 기기에 남은 ID로 이름만 조회한다. */
@@ -27,7 +37,11 @@ export async function loadInterests(api: ApiClient, scope: InterestScope, max: n
   if (scope === 'member') {
     return memberInterestApi.list(api);
   }
-  return getNeighborhoods(api, await guestInterestStore.ids(max));
+  const [list, aliases] = await Promise.all([
+    getNeighborhoods(api, await guestInterestStore.ids(max)),
+    guestInterestStore.aliases(),
+  ]);
+  return list.map((item) => ({ ...item, alias: aliases[item.id] ?? null }));
 }
 
 export type InterestChangeResult = { ok: true } | { ok: false; reason: 'limit' | 'failed'; message: string };
@@ -113,8 +127,29 @@ export function createInterestActions(deps: {
             return memberInterestApi.remove(api, neighborhoodId);
           }
           await guestInterestStore.save(removeInterestId(await guestInterestStore.ids(max), neighborhoodId));
+          await guestInterestStore.saveAlias(neighborhoodId, null);
         },
       );
+    },
+
+    /** 별칭 바꾸기: 앞뒤 공백을 지우고, 비우면 지운다. 너무 길면 저장하지 않는다(서버도 같은 규칙) */
+    async rename(neighborhoodId: string, alias: string | null): Promise<InterestChangeResult> {
+      const normalized = normalizeAlias(alias);
+      const maxLength = getAppParams().interestAliasMaxLength;
+      if (normalized !== null && codePointLength(normalized) > maxLength) {
+        return { ok: false, reason: 'failed', message: `별칭은 ${maxLength}자까지 쓸 수 있어요.` };
+      }
+      const previous = await load();
+      if (!Array.isArray(previous)) {
+        return previous;
+      }
+      const next = previous.map((item) => (item.id === neighborhoodId ? { ...item, alias: normalized } : item));
+      return apply(previous, next, async () => {
+        if (scope === 'member') {
+          return memberInterestApi.rename(api, neighborhoodId, normalized);
+        }
+        await guestInterestStore.saveAlias(neighborhoodId, normalized);
+      });
     },
 
     async move(neighborhoodId: string, delta: number): Promise<InterestChangeResult> {
@@ -158,8 +193,9 @@ export async function mergeGuestInterests(api: ApiClient, max: number): Promise<
     return { status: 'nothing' };
   }
   try {
-    const result = await memberInterestApi.merge(api, ids);
-    await generalStore.remove('guestInterestNeighborhoods');
+    const aliases = await guestInterestStore.aliases();
+    const result = await memberInterestApi.merge(api, ids, aliases);
+    await generalStore.remove('guestInterestNeighborhoods', 'guestInterestAliases');
     return { status: 'merged', ...result };
   } catch (error) {
     return { status: 'failed', error };

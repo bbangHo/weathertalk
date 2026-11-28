@@ -3,10 +3,24 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Linking, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Animated,
+  KeyboardAvoidingView,
+  Linking,
+  Modal,
+  PanResponder,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { api } from '@/api';
 import { AppText, Button, SectionState } from '@/components/ui';
+import { codePointLength } from '@/community/format';
+import { getAppParams } from '@/config/appParams';
 import { getLocationPermission, requestLocationPermission } from '@/location/deviceLocation';
 import { confirmNeighborhood } from '@/location/confirmNeighborhood';
 import { adoptNeighborhood, judgeCurrentNeighborhood } from '@/location/judgeCurrentNeighborhood';
@@ -18,7 +32,7 @@ import { colors, radii, shadows, spacing } from '@/theme';
 import type { LocationPermission } from '@/entry/entryDecision';
 
 import { useInterestNeighborhoods, useNeighborhoodDetail } from './hooks';
-import type { NeighborhoodSummary } from './types';
+import { type NeighborhoodSummary, normalizeAlias } from './types';
 import { useViewingState, viewingStore } from './viewingStore';
 
 export type NeighborhoodSwitchMode = 'switch' | 'manage';
@@ -58,6 +72,7 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
   };
 
   const [dragging, setDragging] = useState(false);
+  const [renaming, setRenaming] = useState<NeighborhoodSummary | null>(null);
 
   // A′: 시트 제목(전환) · 현재 동네 · 관심 동네 묶음(끌어서 순서, 왼쪽으로 밀어 지우기) · 동네 추가
   return (
@@ -119,6 +134,7 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
               onChoose={() => choose(item.id)}
               onRemove={() => run(() => interests.actions.remove(item.id))}
               onMove={(delta) => run(() => interests.actions.move(item.id, delta))}
+              onRename={() => setRenaming(item)}
               onDragging={setDragging}
             />
           ))}
@@ -147,6 +163,16 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
           동네 추가
         </AppText>
       </Pressable>
+      {renaming ? (
+        <AliasSheet
+          neighborhood={renaming}
+          onClose={() => setRenaming(null)}
+          onSave={async (alias) => {
+            setRenaming(null);
+            await run(() => interests.actions.rename(renaming.id, alias));
+          }}
+        />
+      ) : null}
       {full ? (
         <AppText variant="caption" tone="secondary" testID="interest-full">
           {`관심 동네는 ${interests.max}개까지 추가할 수 있어요. 다른 동네를 지우면 추가할 수 있어요.`}
@@ -330,6 +356,69 @@ function SearchedViewingRow({ neighborhoodId }: { neighborhoodId: string }) {
   );
 }
 
+/** 별칭 입력 시트: 앞뒤 공백은 저장할 때 지우고, 비우면 별칭을 없앤다. 글자 수는 바로 보여 준다 */
+function AliasSheet({
+  neighborhood,
+  onClose,
+  onSave,
+}: {
+  neighborhood: NeighborhoodSummary;
+  onClose: () => void;
+  onSave: (alias: string | null) => Promise<void>;
+}) {
+  const [text, setText] = useState(neighborhood.alias ?? '');
+  const max = getAppParams().interestAliasMaxLength;
+  const length = codePointLength(text.trim());
+  const tooLong = length > max;
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <KeyboardAvoidingView style={styles.modalRoot} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <Pressable style={styles.scrim} accessibilityLabel="닫기" onPress={onClose} />
+        <View style={styles.sheet} testID="alias-sheet">
+          <View style={styles.titleRow}>
+            <AppText variant="title" style={styles.flex}>
+              별칭
+            </AppText>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="별칭 닫기"
+              hitSlop={8}
+              onPress={onClose}
+              style={styles.close}
+            >
+              <Ionicons name="close" size={20} color={colors.textSecondary} />
+            </Pressable>
+          </View>
+          <AppText variant="caption" tone="secondary">
+            {`${neighborhood.fullName}에 붙일 이름이에요. 비우면 별칭이 없어져요.`}
+          </AppText>
+          <View style={styles.aliasBox}>
+            <TextInput
+              value={text}
+              onChangeText={setText}
+              placeholder="예: 회사, 부모님 댁"
+              placeholderTextColor={colors.textDisabled}
+              autoFocus
+              returnKeyType="done"
+              onSubmitEditing={() => (tooLong ? undefined : onSave(normalizeAlias(text)))}
+              accessibilityLabel="별칭"
+              style={styles.aliasInput}
+              testID="alias-input"
+            />
+            <AppText variant="caption" tone={tooLong ? 'danger' : 'secondary'}>{`${length}/${max}`}</AppText>
+          </View>
+          {tooLong ? (
+            <AppText variant="caption" tone="danger" accessibilityRole="alert">
+              {`별칭은 ${max}자까지 쓸 수 있어요.`}
+            </AppText>
+          ) : null}
+          <Button title="저장" disabled={tooLong} onPress={() => onSave(normalizeAlias(text))} testID="alias-save" />
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
 /** 왼쪽으로 밀었을 때 드러나는 삭제 칸 너비 */
 const DELETE_WIDTH = 88;
 const REVEAL = { inputRange: [-DELETE_WIDTH, -1, 0], outputRange: [1, 1, 0] };
@@ -344,6 +433,8 @@ function InterestRow(props: {
   onChoose: () => void;
   onRemove: () => Promise<unknown>;
   onMove: (delta: number) => Promise<unknown>;
+  /** 편집 중 줄을 누르면 별칭 바꾸기 */
+  onRename: () => void;
   onDragging: (dragging: boolean) => void;
 }) {
   const { neighborhood, index, count, isViewing, editing, selectable } = props;
@@ -413,22 +504,40 @@ function InterestRow(props: {
     [swipeX],
   );
 
+  // 시안: 동네 이름은 크게, 별칭은 시·구 뒤 작은 줄에("서울특별시 강남구 · 회사")
+  const label = (
+    <>
+      <AppText variant="button">{neighborhood.eupmyeondongName}</AppText>
+      <AppText variant="caption" tone="secondary">
+        {`${neighborhood.sidoName} ${neighborhood.sigunguName}${neighborhood.alias ? ` · ${neighborhood.alias}` : ''}`}
+      </AppText>
+      {isViewing ? (
+        <AppText variant="caption" style={styles.viewingText}>
+          보는 중
+        </AppText>
+      ) : null}
+    </>
+  );
+
   const body = (
     <View style={styles.head}>
       <View style={[styles.iconTile, styles.iconTileAccent]}>
         <Ionicons name="location" size={20} color={colors.primary} />
       </View>
-      <View style={styles.rowText}>
-        <AppText variant="button">{neighborhood.eupmyeondongName}</AppText>
-        <AppText variant="caption" tone="secondary">
-          {`${neighborhood.sidoName} ${neighborhood.sigunguName}`}
-        </AppText>
-        {isViewing ? (
-          <AppText variant="caption" style={styles.viewingText}>
-            보는 중
-          </AppText>
-        ) : null}
-      </View>
+      {/* 편집 중에만 눌러 별칭을 바꾼다. 평소에는 줄 전체가 동네 고르기 버튼이라 버튼을 겹치지 않는다 */}
+      {editing ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${neighborhood.eupmyeondongName} 별칭 바꾸기`}
+          onPress={props.onRename}
+          style={styles.rowText}
+          testID={`interest-rename-${neighborhood.id}`}
+        >
+          {label}
+        </Pressable>
+      ) : (
+        <View style={styles.rowText}>{label}</View>
+      )}
       {editing ? (
         <View
           {...drag.panHandlers}
@@ -479,11 +588,14 @@ function InterestRow(props: {
           accessibilityActions={[
             ...(index > 0 ? [{ name: 'moveUp', label: '위로' }] : []),
             ...(index < count - 1 ? [{ name: 'moveDown', label: '아래로' }] : []),
+            { name: 'rename', label: '별칭 바꾸기' },
             { name: 'delete', label: '지우기' },
           ]}
           onAccessibilityAction={(event) => {
             const action = event.nativeEvent.actionName;
-            if (action === 'delete') {
+            if (action === 'rename') {
+              props.onRename();
+            } else if (action === 'delete') {
               props.onRemove();
             } else {
               props.onMove(action === 'moveUp' ? -1 : 1);
@@ -554,6 +666,34 @@ const styles = StyleSheet.create({
   addOff: { opacity: 0.45 },
   addPressed: { opacity: 0.7 },
   addText: { color: colors.primaryText },
+  // 별칭 시트: 회색 시트 위 흰 입력칸
+  modalRoot: { flex: 1, justifyContent: 'flex-end' },
+  scrim: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.scrim },
+  sheet: {
+    backgroundColor: colors.background,
+    borderTopLeftRadius: radii.xl,
+    borderTopRightRadius: radii.xl,
+    padding: spacing.lg,
+    paddingBottom: spacing.xxl,
+    gap: spacing.md,
+  },
+  close: {
+    width: 32,
+    height: 32,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceMuted,
+  },
+  aliasBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.lg,
+  },
+  aliasInput: { flex: 1, paddingVertical: spacing.md, fontSize: 16, color: colors.textPrimary },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   iconTile: {
     width: 36,

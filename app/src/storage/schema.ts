@@ -65,6 +65,8 @@ export type GeneralSchema = {
   onboardingCompleted: boolean;
   guestTemperatureSensitivity: TemperatureSensitivity;
   guestInterestNeighborhoods: string[];
+  /** 비회원 관심 동네 별칭(동네 ID → 별칭). 가입·로그인 때 목록과 함께 서버로 옮긴다 */
+  guestInterestAliases: Record<string, string>;
   currentNeighborhood: StoredCurrentNeighborhood;
   lastViewedNeighborhood: { neighborhoodId: string };
   lastHomeResponse: { neighborhoodId: string; savedAt: string; body: unknown };
@@ -84,6 +86,7 @@ export const GENERAL_KEYS = [
   'onboardingCompleted',
   'guestTemperatureSensitivity',
   'guestInterestNeighborhoods',
+  'guestInterestAliases',
   'currentNeighborhood',
   'lastViewedNeighborhood',
   'lastHomeResponse',

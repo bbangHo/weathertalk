@@ -18,6 +18,7 @@ export const SIGN_OUT_KEPT = {
     'onboardingCompleted',
     'guestTemperatureSensitivity',
     'guestInterestNeighborhoods',
+    'guestInterestAliases',
     'pendingAction',
     'permissionPrepromptHistory',
     'pushTokenRegistration',
