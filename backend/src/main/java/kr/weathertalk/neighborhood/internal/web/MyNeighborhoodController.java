@@ -2,6 +2,7 @@ package kr.weathertalk.neighborhood.internal.web;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,9 +12,12 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
+
 import kr.weathertalk.member.Requester;
 import kr.weathertalk.neighborhood.CurrentNeighborhood;
 import kr.weathertalk.neighborhood.InterestMergeResult;
+import kr.weathertalk.neighborhood.Neighborhood;
 import kr.weathertalk.neighborhood.internal.CurrentNeighborhoodService;
 import kr.weathertalk.neighborhood.internal.InterestNeighborhoodService;
 import kr.weathertalk.shared.Ids.NeighborhoodId;
@@ -45,7 +49,34 @@ class MyNeighborhoodController {
 
 	}
 
-	record MergeResponse(List<NeighborhoodResponse> interests, List<String> skipped, List<String> discarded) {
+	/**
+	 * 관심 동네 응답: 동네 응답 칸 그대로 + 이용자가 붙인 별칭(없으면 null).
+	 */
+	record InterestNeighborhoodResponse(@JsonUnwrapped NeighborhoodResponse neighborhood, String alias) {
+
+		static List<InterestNeighborhoodResponse> from(List<Neighborhood> interests, Map<String, String> aliases) {
+			return interests.stream()
+				.map(n -> new InterestNeighborhoodResponse(NeighborhoodResponse.from(n),
+						aliases.get(n.administrativeCode())))
+				.toList();
+		}
+
+	}
+
+	/** @param alias 비우거나 null이면 별칭을 없앤다 */
+	record AliasRequest(String alias) {
+	}
+
+	/** @param aliases 기기에서 붙인 별칭(동네 ID → 별칭). 없어도 된다 */
+	record MergeRequest(List<String> neighborhoodIds, Map<String, String> aliases) {
+
+		List<NeighborhoodId> ids() {
+			return neighborhoodIds == null ? List.of() : neighborhoodIds.stream().map(NeighborhoodId::new).toList();
+		}
+
+	}
+
+	record MergeResponse(List<InterestNeighborhoodResponse> interests, List<String> skipped, List<String> discarded) {
 	}
 
 	private final CurrentNeighborhoodService currentService;
@@ -74,33 +105,47 @@ class MyNeighborhoodController {
 	}
 
 	@GetMapping("/api/v1/members/me/interest-neighborhoods")
-	List<NeighborhoodResponse> interests(Requester.Member member) {
-		return NeighborhoodResponse.from(interestService.list(member.memberId()));
+	List<InterestNeighborhoodResponse> interests(Requester.Member member) {
+		return withAliases(member, interestService.list(member.memberId()));
 	}
 
 	@PostMapping("/api/v1/members/me/interest-neighborhoods")
-	List<NeighborhoodResponse> addInterest(Requester.Member member, @RequestBody NeighborhoodIdRequest request) {
-		return NeighborhoodResponse
-			.from(interestService.add(member.memberId(), new NeighborhoodId(request.neighborhoodId())));
+	List<InterestNeighborhoodResponse> addInterest(Requester.Member member, @RequestBody NeighborhoodIdRequest request) {
+		return withAliases(member,
+				interestService.add(member.memberId(), new NeighborhoodId(request.neighborhoodId())));
 	}
 
 	@DeleteMapping("/api/v1/members/me/interest-neighborhoods/{neighborhoodId}")
-	List<NeighborhoodResponse> removeInterest(Requester.Member member, @PathVariable String neighborhoodId) {
-		return NeighborhoodResponse.from(interestService.remove(member.memberId(), new NeighborhoodId(neighborhoodId)));
+	List<InterestNeighborhoodResponse> removeInterest(Requester.Member member, @PathVariable String neighborhoodId) {
+		return withAliases(member, interestService.remove(member.memberId(), new NeighborhoodId(neighborhoodId)));
 	}
 
 	@PutMapping("/api/v1/members/me/interest-neighborhoods/order")
-	List<NeighborhoodResponse> reorderInterests(Requester.Member member, @RequestBody NeighborhoodIdsRequest request) {
-		return NeighborhoodResponse.from(interestService.reorder(member.memberId(), request.ids()));
+	List<InterestNeighborhoodResponse> reorderInterests(Requester.Member member,
+			@RequestBody NeighborhoodIdsRequest request) {
+		return withAliases(member, interestService.reorder(member.memberId(), request.ids()));
 	}
 
-	/** 가입·로그인 직후 기기 보관 관심 동네 이전 (FR-NBR-06). */
+	/** 별칭 바꾸기·지우기. 등록하지 않은 동네면 NOT_FOUND, 길이 초과면 INVALID_REQUEST(alias=ALIAS_TOO_LONG). */
+	@PutMapping("/api/v1/members/me/interest-neighborhoods/{neighborhoodId}/alias")
+	List<InterestNeighborhoodResponse> renameInterest(Requester.Member member, @PathVariable String neighborhoodId,
+			@RequestBody AliasRequest request) {
+		return withAliases(member,
+				interestService.rename(member.memberId(), new NeighborhoodId(neighborhoodId), request.alias()));
+	}
+
+	/** 가입·로그인 직후 기기 보관 관심 동네 이전 (FR-NBR-06). 기기에서 붙인 별칭도 함께 옮긴다. */
 	@PostMapping("/api/v1/members/me/interest-neighborhoods/merge")
-	MergeResponse mergeInterests(Requester.Member member, @RequestBody NeighborhoodIdsRequest request) {
-		InterestMergeResult result = interestService.merge(member.memberId(), request.ids());
-		return new MergeResponse(NeighborhoodResponse.from(result.interests()),
+	MergeResponse mergeInterests(Requester.Member member, @RequestBody MergeRequest request) {
+		InterestMergeResult result = interestService.merge(member.memberId(), request.ids(),
+				request.aliases() == null ? Map.of() : request.aliases());
+		return new MergeResponse(withAliases(member, result.interests()),
 				result.skipped().stream().map(NeighborhoodId::value).toList(),
 				result.discarded().stream().map(NeighborhoodId::value).toList());
+	}
+
+	private List<InterestNeighborhoodResponse> withAliases(Requester.Member member, List<Neighborhood> interests) {
+		return InterestNeighborhoodResponse.from(interests, interestService.aliases(member.memberId()));
 	}
 
 }

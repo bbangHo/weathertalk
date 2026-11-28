@@ -19,5 +19,6 @@ public record NeighborhoodProperties(
 		@NotNull @Min(1) Integer maxInterest,
 		@NotNull @DurationMin(days = 1) Duration activeMemberWindow,
 		@NotNull @Min(1) Integer searchMaxResults,
-		@NotNull @Min(1) Integer searchMinLength) {
+		@NotNull @Min(1) Integer searchMinLength,
+		@NotNull @Min(1) Integer aliasMaxLength) {
 }

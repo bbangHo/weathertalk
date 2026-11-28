@@ -112,6 +112,8 @@ member:
 
 neighborhood:
   max-interest: 5
+  # 관심 동네 별칭 최대 글자 수(앞뒤 공백 제거 뒤, 코드 포인트 기준)
+  alias-max-length: 10
   active-member-window: 30d
   search-max-results: 20
   search-min-length: 1

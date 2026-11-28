@@ -121,6 +121,57 @@ class InterestNeighborhoodTests {
 		assertThat(again.interests()).extracting(Neighborhood::id).containsExactly(N1, N2, N3, N4, N5);
 	}
 
+	/** 별칭: 선택, 앞뒤 공백 제거, 비우면 없앰, 10자까지(코드 포인트). 등록한 동네에만 붙고 응답 목록 칸으로 돌아온다. */
+	@Test
+	void aliasIsOptionalTrimmedAndLimited() throws Exception {
+		add(N1).andExpect(jsonPath("$[0].alias").doesNotExist());
+		add(N2);
+
+		alias(N2, "\"  부모님 댁  \"").andExpect(status().isOk())
+			.andExpect(jsonPath("$[1].id").value(N2.value()))
+			.andExpect(jsonPath("$[1].eupmyeondongName").value("가상2동"))
+			.andExpect(jsonPath("$[1].alias").value("부모님 댁"));
+		alias(N2, "\"부모님 댁\"").andExpect(status().isOk()); // 같은 값 다시 보내기(멱등)
+		mvc.perform(get("/api/v1/members/me/interest-neighborhoods").header(HttpHeaders.AUTHORIZATION, session.bearer()))
+			.andExpect(jsonPath("$[0].alias").doesNotExist())
+			.andExpect(jsonPath("$[1].alias").value("부모님 댁"));
+
+		alias(N1, "\"가나다라마바사아자차\"").andExpect(jsonPath("$[0].alias").value("가나다라마바사아자차"));
+		alias(N1, "\"가나다라마바사아자차카\"").andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(ErrorCode.INVALID_REQUEST.name()))
+			.andExpect(jsonPath("$.alias").value("ALIAS_TOO_LONG"));
+
+		alias(N1, "\"   \"").andExpect(jsonPath("$[0].alias").doesNotExist());
+		alias(N2, "null").andExpect(jsonPath("$[1].alias").doesNotExist());
+		alias(N3, "\"회사\"").andExpect(status().isNotFound()); // 등록하지 않은 동네
+
+		// 순서를 바꾸거나 지워도 별칭은 그 동네를 따라간다
+		alias(N2, "\"회사\"");
+		mvc.perform(put("/api/v1/members/me/interest-neighborhoods/order").header(HttpHeaders.AUTHORIZATION, session.bearer())
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("{\"neighborhoodIds\":[\"" + N2.value() + "\",\"" + N1.value() + "\"]}"))
+			.andExpect(jsonPath("$[0].alias").value("회사"));
+		remove(N2).andExpect(jsonPath("$[0].alias").doesNotExist());
+		add(N2).andExpect(jsonPath("$[1].alias").doesNotExist()); // 다시 등록하면 새로 시작
+	}
+
+	/** 일괄 등록이 기기 별칭을 새로 등록한 동네에만 옮긴다. 서버에 있던 동네의 별칭은 그대로, 너무 긴 별칭은 버린다. */
+	@Test
+	void mergeCarriesDeviceAliases() throws Exception {
+		add(N1);
+		alias(N1, "\"집\"");
+		mvc.perform(post("/api/v1/members/me/interest-neighborhoods/merge").header(HttpHeaders.AUTHORIZATION, session.bearer())
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("{\"neighborhoodIds\":[\"" + N1.value() + "\",\"" + N2.value() + "\",\"" + N3.value() + "\"],"
+					+ "\"aliases\":{\"" + N1.value() + "\":\"기기 별칭\",\"" + N2.value() + "\":\" 회사 \",\""
+					+ N3.value() + "\":\"열한글자넘는긴별칭이에요\"}}"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.interests[0].alias").value("집"))
+			.andExpect(jsonPath("$.interests[1].alias").value("회사"))
+			.andExpect(jsonPath("$.interests[2].id").value(N3.value()))
+			.andExpect(jsonPath("$.interests[2].alias").doesNotExist());
+	}
+
 	@Test
 	void interestManagementIsMemberOnly() throws Exception {
 		mvc.perform(get("/api/v1/members/me/interest-neighborhoods")).andExpect(status().isUnauthorized())
@@ -173,6 +224,13 @@ class InterestNeighborhoodTests {
 		return mvc.perform(post("/api/v1/members/me/interest-neighborhoods").header(HttpHeaders.AUTHORIZATION, session.bearer())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"neighborhoodId\":\"" + id.value() + "\"}"));
+	}
+
+	private ResultActions alias(NeighborhoodId id, String aliasJson) throws Exception {
+		return mvc.perform(put("/api/v1/members/me/interest-neighborhoods/" + id.value() + "/alias")
+			.header(HttpHeaders.AUTHORIZATION, session.bearer())
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("{\"alias\":" + aliasJson + "}"));
 	}
 
 	private ResultActions remove(NeighborhoodId id) throws Exception {
