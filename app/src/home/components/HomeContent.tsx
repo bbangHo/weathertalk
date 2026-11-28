@@ -160,7 +160,7 @@ export function HomeContent({
           </View>
           <View style={styles.headerName}>
             <AppText variant="largeTitle">{neighborhood.eupmyeondongName}</AppText>
-            <Ionicons name="chevron-down" size={22} color={colors.textPrimary} />
+            <Ionicons name="chevron-down" size={24} color={colors.textPrimary} />
           </View>
         </Pressable>
         {onOpenNotifications ? (
