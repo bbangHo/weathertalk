@@ -1,5 +1,5 @@
 // SCR-10 가입 (07 SCR-10, §3 흐름·규칙 1~3, §4 규칙 4, §6.2, 01 FR-MEM-02·03·12)
-// 제공자 버튼은 providerLogin(스토어 앱: A5에서 붙인다, 지금은 "준비 중" / 앱인토스: 토스 식별키). 개발 빌드에서만 개발 전용 로그인을 보여준다.
+// 제공자 버튼은 providerLogin(Android: 카카오·구글, 키 없으면 "준비 중" / 웹·iOS: "준비 중" / 앱인토스: 토스 식별키). 개발 빌드에서만 개발 전용 로그인을 보여준다.
 // 가입 중 푸시 권한을 묻지 않는다(§3 규칙 3).
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,7 +9,6 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
-import type { ApiClient } from '@/api/client';
 import { isApiError } from '@/api/errors';
 import { AppText, Button } from '@/components/ui';
 import { DEV_ENTRY_ENABLED } from '@/config/env';
@@ -195,7 +194,11 @@ export function SignupScreen({
               onProviderLogin={async (login) => {
                 setError(null);
                 try {
-                  await handleLogin(await login(api));
+                  const response = await login(api);
+                  // null = 이용자가 제공자 화면을 닫음. 오류 없이 시트에 머문다.
+                  if (response) {
+                    await handleLogin(response);
+                  }
                 } catch (cause) {
                   setError(errorMessage(cause, '로그인하지 못했어요. 다시 시도해 주세요.'));
                 }
@@ -294,7 +297,7 @@ function ProviderButtonView({
   onPress,
 }: {
   provider: ProviderButton;
-  onPress: (login: (client: ApiClient) => Promise<LoginResponse>) => Promise<void>;
+  onPress: (login: NonNullable<ProviderButton['login']>) => Promise<void>;
 }) {
   const brand = BRAND[provider.key];
   const login = provider.login;
@@ -340,7 +343,7 @@ function ProviderStep({
   pendingKind: PendingKind | null;
   devEntryEnabled: boolean;
   providerButtons: ProviderButton[];
-  onProviderLogin: (login: (client: ApiClient) => Promise<LoginResponse>) => Promise<void>;
+  onProviderLogin: (login: NonNullable<ProviderButton['login']>) => Promise<void>;
   onDevLogin: (id: string) => Promise<void>;
   onCancel: () => Promise<void>;
 }) {

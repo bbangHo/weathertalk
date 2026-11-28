@@ -323,4 +323,26 @@ describe('빌드 대상별 로그인 수단 (앱인토스: 토스 식별키)', (
     expect(login).toHaveBeenCalledTimes(1);
     view.unmount();
   });
+
+  it('제공자 화면을 닫으면(null) 오류 없이 시트에 남고, 실패하면 오류 문구를 띄운다', async () => {
+    const login = jest.fn<Promise<null>, []>(async () => null);
+    const client = new QueryClient();
+    const view = render(
+      <QueryClientProvider client={client}>
+        <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
+          <SignupScreen mode="signup" devEntryEnabled={false} providerButtons={[{ key: '카카오', title: '카카오로 시작하기', login }]} />
+        </SafeAreaProvider>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.press(view.getByTestId('provider-카카오'));
+    await waitFor(() => expect(login).toHaveBeenCalledTimes(1));
+    expect(view.queryByText('로그인하지 못했어요. 다시 시도해 주세요.')).toBeNull();
+    expect(view.getByTestId('provider-카카오')).toBeTruthy();
+
+    login.mockRejectedValueOnce(new Error('KOE101'));
+    fireEvent.press(view.getByTestId('provider-카카오'));
+    expect(await view.findByText('로그인하지 못했어요. 다시 시도해 주세요.')).toBeTruthy();
+    view.unmount();
+  });
 });
