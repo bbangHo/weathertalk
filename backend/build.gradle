@@ -79,6 +79,8 @@ dependencies {
 	testImplementation 'org.wiremock:wiremock-standalone:3.13.1'
 	// 테스트용 JPEG에 촬영 위치(EXIF GPS)를 써 넣는 데만 쓴다. 운영 코드는 쓰지 않는다.
 	testImplementation 'org.apache.commons:commons-imaging:1.0.0-alpha6'
+	// 속성 기반 테스트: 정책 불변식을 무작위 입력 수백~수천 건으로 검사하고 반례를 최소 입력으로 줄여 준다(*Properties.java).
+	testImplementation 'net.jqwik:jqwik:1.10.2'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
