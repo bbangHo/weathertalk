@@ -87,6 +87,11 @@ const SCENARIOS = {
     ],
   },
 };
+// 터널 천장 재기: 가장 가벼운 API(약관 목록)만 PROBE_TPS로 1분. 터널을 거친 결과와 미니 PC 안 결과를 같은 TPS끼리 비교한다.
+SCENARIOS.probe = {
+  executor: 'constant-arrival-rate', rate: Number(__ENV.PROBE_TPS || 50), timeUnit: '1s', duration: '1m',
+  preAllocatedVUs: 50, maxVUs: 800,
+};
 if (!SCENARIOS[SCENARIO]) throw new Error(`알 수 없는 SCENARIO: ${SCENARIO}`);
 
 export const options = {
@@ -129,6 +134,7 @@ function loginUser(n, terms) {
 }
 
 export function setup() {
+  if (SCENARIO === 'probe') return {};
   const terms = http.get(`${BASE_URL}/api/v1/terms`).json();
   const tokens = [];
   for (let i = 1; i <= USERS; i++) tokens.push(loginUser(i, terms));
@@ -193,7 +199,11 @@ function chooseAction() {
 const ok = (res, name) => check(res, { [`${name} 2xx`]: (r) => r.status >= 200 && r.status < 300 });
 
 export default function (data) {
-  const nb = Math.random() < HOT_SHARE ? pick(data.neighborhoods) : data.all[pickIndex(data.cum)];
+  if (SCENARIO === 'probe') {
+    ok(http.get(`${BASE_URL}/api/v1/terms`, { tags: { name: 'probe', kind: 'read' } }), 'probe');
+    return;
+  }
+  const nb =Math.random() < HOT_SHARE ? pick(data.neighborhoods) : data.all[pickIndex(data.cum)];
   const token = pick(data.tokens);
   const member = Math.random() < 0.6; // 읽기 요청의 60%는 회원, 나머지는 비회원
   const read = (name) => ({ tags: { name, kind: 'read' } });
