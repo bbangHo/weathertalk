@@ -239,6 +239,29 @@ it('현재 동네를 확인할 수 없으면 제보하지 않고 막는다', asy
   expect(screen.getByTestId('kind-DUST_BAD').props.accessibilityState.selected).toBe(true);
 });
 
+it('위치가 꺼져 있으면 "위치 켜고 다시 확인" → 사전 안내 → 허용하면 고른 종류 그대로 제보한다', async () => {
+  await asMember();
+  await viewingStore.applyJudgement('N1', new Date().toISOString());
+  mockedLocation.getForegroundPermissionsAsync.mockResolvedValue({ ...(permission('denied') as object), canAskAgain: true } as never);
+  mockedLocation.requestForegroundPermissionsAsync.mockImplementationOnce(async () => {
+    mockedLocation.getForegroundPermissionsAsync.mockResolvedValue(permission('granted'));
+    return permission('granted');
+  });
+  const { calls } = serve(fieldReportStatus(), (call) =>
+    pathOf(call) === SUBMIT_PATH ? jsonResponse(200, result('RAIN')) : null,
+  );
+  renderWithClient(<FieldReportScreen />);
+  fireEvent.press(screen.getByTestId('kind-RAIN'));
+  fireEvent.press(screen.getByTestId('field-report-submit'));
+
+  fireEvent.press(await screen.findByTestId('write-location-enable'));
+  fireEvent.press(screen.getByTestId('location-preprompt-accept'));
+
+  expect(await screen.findByTestId('report-done-SKY_PRECIPITATION')).toHaveTextContent('제보했어요');
+  expect(submits(calls).map((call) => call.body)).toEqual([{ kind: 'RAIN', neighborhoodId: 'N1' }]);
+  expect(screen.queryByTestId('write-location-enable')).toBeNull();
+});
+
 describe('제보 취소', () => {
   it('서버가 준 기한 안의 내 제보만 취소 버튼을 보여주고, 취소하면 현황을 갱신한다', async () => {
     await asMember();

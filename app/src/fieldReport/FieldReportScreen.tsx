@@ -20,6 +20,7 @@ import {
   withTopic,
 } from '@/components/ui';
 import { kstTimeText } from '@/home/format';
+import { WriteLocationOff } from '@/location/LocationPreprompt';
 import { prepareWriteLocation } from '@/location/writeLocation';
 import { useNeighborhoodDetail } from '@/neighborhood/hooks';
 import { useViewingState, viewingStore } from '@/neighborhood/viewingStore';
@@ -90,6 +91,7 @@ export function FieldReportScreen() {
   const [errors, setErrors] = useState<PerAxis>({});
   const [done, setDone] = useState<PerAxis>({});
   const [notice, setNotice] = useState<string | null>(null);
+  const [locationOff, setLocationOff] = useState<{ canAskAgain: boolean } | null>(null);
   // 취소 기한 지남으로 거절된 제보는 서버 기한과 무관하게 버튼을 숨긴다.
   const [expired, setExpired] = useState<ReadonlySet<string>>(new Set());
   const [now, setNow] = useState(() => Date.now());
@@ -157,11 +159,13 @@ export function FieldReportScreen() {
     setAxis(setErrors, axis, null);
     setAxis(setDone, axis, null);
     setNotice(null);
+    setLocationOff(null);
     const where = await prepareWriteLocation({ store: viewingStore });
     if (where.status === 'cancelled') {
       return false;
     }
     if (where.status !== 'ok') {
+      setLocationOff(where.status === 'location-off' ? { canAskAgain: where.canAskAgain } : null);
       setAxis(setErrors, axis, REPORT_LOCATION_UNAVAILABLE);
       return false;
     }
@@ -264,6 +268,7 @@ export function FieldReportScreen() {
             />
           );
         })}
+        {locationOff ? <WriteLocationOff canAskAgain={locationOff.canAskAgain} onEnabled={submitAll} /> : null}
       </ScrollView>
       <BottomBar>
         <Button

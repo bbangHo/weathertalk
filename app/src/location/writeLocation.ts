@@ -44,6 +44,8 @@ export async function ensureFreshCurrentNeighborhood(deps: WriteLocationDeps): P
 export type WriteLocation =
   | { status: 'ok'; neighborhoodId: string }
   | { status: 'unavailable' }
+  /** 위치 권한이 없다. 화면은 사전 안내(다시 물을 수 없으면 설정 열기)로 켜게 돕는다 */
+  | { status: 'location-off'; canAskAgain: boolean }
   /** 다시 판정한 동네로 바꾸기를 사용자가 거절했다. 보내지 않는다 */
   | { status: 'cancelled' };
 
@@ -60,9 +62,9 @@ function isAccurateForWrite(location: DeviceCoords): boolean {
  */
 export async function prepareWriteLocation(deps: WriteLocationDeps): Promise<WriteLocation> {
   const now = deps.now ?? Date.now;
-  const { permission } = await getLocationPermission();
+  const { permission, canAskAgain } = await getLocationPermission();
   if (permission !== 'granted') {
-    return { status: 'unavailable' };
+    return { status: 'location-off', canAskAgain };
   }
   let location: DeviceCoords;
   try {
