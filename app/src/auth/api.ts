@@ -72,9 +72,18 @@ export function devLogin(api: ApiClient, providerUserId: string): Promise<LoginR
   return api.post<LoginResponse>(DEV_LOGIN_PATH, { providerUserId, email: null }, { auth: false });
 }
 
-/** 제공자 로그인(FR-MEM-02). token은 제공자 토큰, 앱인토스 식별키는 인증 코드 */
-export function loginWithProvider(api: ApiClient, provider: AuthProvider, token: string): Promise<LoginResponse> {
-  return api.post<LoginResponse>('/api/v1/auth/login', { provider, token }, { auth: false });
+/**
+ * 제공자 로그인(FR-MEM-02). token은 제공자 토큰(카카오 접근 토큰·구글 ID 토큰), 앱인토스 식별키는 인증 코드.
+ * authorizationCode는 구글 서버 인가 코드 — 서버가 탈퇴 때 철회할 토큰으로 바꿔 둔다(선택).
+ */
+export function loginWithProvider(
+  api: ApiClient,
+  provider: AuthProvider,
+  token: string,
+  authorizationCode?: string | null,
+): Promise<LoginResponse> {
+  const body = authorizationCode ? { provider, token, authorizationCode } : { provider, token };
+  return api.post<LoginResponse>('/api/v1/auth/login', body, { auth: false });
 }
 
 export function completeSignup(
