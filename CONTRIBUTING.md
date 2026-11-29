@@ -33,4 +33,5 @@ Conventional Commits 형식에 한국어 요약을 쓴다.
 ## 배포
 
 - 백엔드: `main`에 `backend/**` 또는 `deploy/**` 변경이 올라오면 `.github/workflows/backend.yml`이 테스트 → jar 빌드 → 미니 PC 배포 → 상태 확인을 한다. 실패하면 미니 PC가 이전 jar(`app-prev.jar`)로 되돌린다.
-- 앱: 자동 배포하지 않는다. 앱인토스 번들과 Google Play 번들은 손으로 올린다.
+- 앱: `v*` 태그를 푸시하거나 Actions에서 수동 실행하면 `android-release.yml`이 서명된 AAB를 Google Play 내부 테스트 트랙에, `ait-release.yml`이 .ait 번들을 앱인토스 콘솔에 올린다(PR·브랜치 푸시에는 돌지 않는다).
+- 앱 출시(Play 프로덕션 승격, 앱인토스 검토 요청·출시)는 각 콘솔에서 손으로 한다. 올리기 전에 `app.json`의 `android.versionCode`를 올린다.

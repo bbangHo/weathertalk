@@ -1,0 +1,114 @@
+# Android 릴리스: AAB를 업로드 키로 서명해 Google Play 내부 테스트 트랙에 올린다.
+# 수동 실행(Actions → android-release → Run workflow) 또는 v* 태그 푸시에만 돈다.
+# 공개 저장소라 PR·일반 브랜치 푸시에는 돌리지 않는다(시크릿을 쓰는 잡이 외부 코드로 돌지 않게).
+name: android-release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    defaults:
+      run:
+        working-directory: app
+    env:
+      UPLOAD_KEY_SHA1: 'E8:A3:4E:D6:51:BC:04:5B:FB:ED:8C:55:7A:CD:46:EC:0D:F7:B8:6C'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # ~/.gradle/caches·wrapper를 캐시한다. 태그·수동 실행에서도 캐시를 쓰고 남기게 read-only를 끈다.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Android SDK 구성 요소 설치
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1" > /dev/null
+
+      - run: npm ci
+
+      - name: app/.env 만들기
+        env:
+          KAKAO_KEY: ${{ secrets.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY }}
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          test -n "$KAKAO_KEY" && test -n "$GOOGLE_WEB_CLIENT_ID" || { echo '::error::카카오·구글 로그인 시크릿이 비었어요'; exit 1; }
+          {
+            echo 'EXPO_PUBLIC_API_BASE_URL=https://bbangho-server.duckdns.org'
+            echo "EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY=$KAKAO_KEY"
+            echo "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID"
+          } > .env
+
+      - name: 업로드 키 복원
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          KEY_DIR="$RUNNER_TEMP/upload-key"
+          mkdir -p "$KEY_DIR" && chmod 700 "$KEY_DIR"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$KEY_DIR/upload.jks"
+          cat > "$KEY_DIR/upload-key.properties" <<EOF
+          storeFile=$KEY_DIR/upload.jks
+          storePassword=$STORE_PASSWORD
+          keyAlias=upload
+          keyPassword=$KEY_PASSWORD
+          EOF
+          gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$gradle_home"
+          echo "WEATHERTALK_UPLOAD_KEY_PROPERTIES=$KEY_DIR/upload-key.properties" >> "$gradle_home/gradle.properties"
+
+      - run: npx expo prebuild --platform android --clean
+
+      - name: AAB 빌드
+        working-directory: app/android
+        run: ./gradlew bundleRelease --no-daemon
+
+      - name: 서명 키 확인
+        run: |
+          aab=android/app/build/outputs/bundle/release/app-release.aab
+          sha1=$(keytool -printcert -jarfile "$aab" | grep -m1 'SHA1:' | awk '{print $2}')
+          echo "AAB 서명 SHA-1: $sha1"
+          [ "$sha1" = "$UPLOAD_KEY_SHA1" ] || { echo "::error::업로드 키($UPLOAD_KEY_SHA1)로 서명되지 않았어요"; exit 1; }
+
+      - name: Play 내부 테스트 트랙에 올리기
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.weather2
+          releaseFiles: app/android/app/build/outputs/bundle/release/app-release.aab
+          track: internal
+          status: completed
+
+      - name: 키 파일 지우기
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/upload-key"
+          gradle_props="${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+          [ -f "$gradle_props" ] && sed -i '/^WEATHERTALK_UPLOAD_KEY_PROPERTIES=/d' "$gradle_props" || true
+          rm -f .env

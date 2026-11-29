@@ -1,0 +1,48 @@
+# 앱인토스 릴리스: .ait 번들을 빌드해 콘솔에 올린다(공식 CLI `ait deploy`, 콘솔 '키' 메뉴에서 발급한 API 키 사용).
+# 올리기까지만 한다. 테스트 푸시·검토 요청·출시는 콘솔에서 손으로 한다.
+# 수동 실행 또는 v* 태그 푸시에만 돈다(공개 저장소라 PR에서는 돌리지 않는다).
+name: ait-release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: ait-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - run: npm ci
+
+      - name: app/.env 만들기
+        run: echo 'EXPO_PUBLIC_API_BASE_URL=https://bbangho-server.duckdns.org' > .env
+
+      - run: npm run build:ait
+
+      - name: 앱인토스 콘솔에 올리기
+        env:
+          AIT_API_KEY: ${{ secrets.AIT_API_KEY }}
+          MEMO: ${{ github.ref_name }} ${{ github.sha }}
+        run: |
+          test -n "$AIT_API_KEY" || { echo '::error::AIT_API_KEY 시크릿이 비었어요'; exit 1; }
+          npx ait deploy --api-key "$AIT_API_KEY" -m "$MEMO"
