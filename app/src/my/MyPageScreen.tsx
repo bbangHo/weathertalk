@@ -2,6 +2,7 @@
 // - 회원: 닉네임·민감도·로그인 계정·보정 제안·내가 쓴 글·내 체감 기록·외출 시각(A5)·메뉴·로그아웃·탈퇴
 // - 비회원: 가입 카드 + 기기 설정(기기 민감도·관심 동네·알림 구독·약관·버전)
 // - 회원 정보 조회 실패는 기본값으로 채우지 않고 오류 + 다시 시도. 서버 거부 사유는 받은 문구 그대로 보여준다.
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -17,7 +18,7 @@ import {
   SENSITIVITY_LABEL,
   SENSITIVITY_ORDER,
 } from '@/auth/api';
-import { AppText, Button, Screen, SectionState } from '@/components/ui';
+import { AppText, Button, ListGroup, ListRow, type ListRowProps, Screen, SectionState } from '@/components/ui';
 import { fetchMyPosts } from '@/community/api';
 import { codePointLength } from '@/community/format';
 import { getAppParams } from '@/config/appParams';
@@ -31,7 +32,7 @@ import { openExternalLink } from '@/platform/openExternalLink';
 import { queryKeys } from '@/query/queryKeys';
 import { useSession } from '@/session/useSession';
 import { generalStore, type TemperatureSensitivity } from '@/storage';
-import { colors, radii, spacing } from '@/theme';
+import { colors, radii, shadows, spacing } from '@/theme';
 
 import { changeNickname, getCalibrationOffer, getMyFeelingRecords, unlinkLoginAccount } from './api';
 import { appVersionText } from './appInfo';
@@ -94,10 +95,13 @@ export function MyPageScreen({ signOutDeps }: MyPageScreenProps) {
 
 function GuestMyPage() {
   return (
-    <Screen>
+    <Screen sky>
+      <MyTitle />
       <Card testID="guest-signup-card">
         <AppText variant="heading">가입하고 함께 남겨 보세요</AppText>
-        <AppText tone="secondary">체감 기록·현장 제보·글·댓글은 가입한 뒤 남길 수 있어요. 가입은 1분이면 끝나요.</AppText>
+        <AppText tone="secondary">
+          체감 기록·현장 제보·글·댓글은 가입한 뒤 남길 수 있어요. 가입은 1분이면 끝나요.
+        </AppText>
         <Button title="가입하기" onPress={() => writeGate.openSignup()} testID="guest-signup" />
       </Card>
       <Card>
@@ -145,19 +149,17 @@ function MemberMyPage({ signOutDeps }: { signOutDeps?: SignOutDeps }) {
   }
   if (profile.isError || !profile.data) {
     return (
-      <Screen>
-        <SectionState
-          status="failed"
-          failedMessage="회원 정보를 불러오지 못했어요"
-          onRetry={() => profile.refetch()}
-        />
+      <Screen sky>
+        <MyTitle />
+        <SectionState status="failed" failedMessage="회원 정보를 불러오지 못했어요" onRetry={() => profile.refetch()} />
         <Menu />
       </Screen>
     );
   }
   const me = profile.data;
   return (
-    <Screen>
+    <Screen sky>
+      <MyTitle />
       <Card testID="profile-card">
         <NicknameEditor profile={me} />
         <MemberSensitivity profile={me} />
@@ -229,7 +231,10 @@ function NicknameEditor({ profile }: { profile: MyProfile }) {
             autoFocus
             testID="nickname-input"
           />
-          <AppText variant="caption" tone="secondary">{`${min}~${max}자 한글·영문·숫자 · 30일에 한 번 바꿀 수 있어요`}</AppText>
+          <AppText
+            variant="caption"
+            tone="secondary"
+          >{`${min}~${max}자 한글·영문·숫자 · 30일에 한 번 바꿀 수 있어요`}</AppText>
           <View style={styles.row}>
             <View style={styles.flex}>
               <Button title="저장" onPress={save} disabled={!valid} testID="nickname-save" />
@@ -248,6 +253,9 @@ function NicknameEditor({ profile }: { profile: MyProfile }) {
         </>
       ) : (
         <View style={styles.row}>
+          <View style={styles.avatar}>
+            <Ionicons name="person-outline" size={24} color={colors.primary} />
+          </View>
           <AppText variant="title" testID="nickname">
             {profile.nickname}
           </AppText>
@@ -336,7 +344,7 @@ function SensitivityChoices({
   disabled?: boolean;
 }) {
   return (
-    <View style={styles.chips}>
+    <View style={styles.segment}>
       {SENSITIVITY_ORDER.map((option) => {
         const active = option === value;
         return (
@@ -346,10 +354,16 @@ function SensitivityChoices({
             accessibilityState={{ selected: active, disabled }}
             disabled={disabled}
             onPress={() => onPick(option)}
-            style={[styles.chip, active && styles.chipActive]}
+            style={[styles.segmentItem, active && styles.segmentItemActive]}
             testID={`sensitivity-${option}`}
           >
-            <AppText tone={active ? 'onPrimary' : 'primary'}>{SENSITIVITY_LABEL[option]}</AppText>
+            <AppText
+              variant="caption"
+              tone={active ? 'primary' : 'secondary'}
+              style={active && styles.segmentTextActive}
+            >
+              {SENSITIVITY_LABEL[option]}
+            </AppText>
           </Pressable>
         );
       })}
@@ -464,23 +478,29 @@ function Menu() {
     }
   };
   return (
-    <Card testID="my-menu">
+    <ListGroup testID="my-menu">
       {PUSH_NOTIFICATIONS_ENABLED ? (
-        <MenuRow label="알림 구독 설정" onPress={() => router.push(routes.notificationSettings())} />
+        <MenuRow
+          icon="notifications-outline"
+          label="알림 구독 설정"
+          onPress={() => router.push(routes.notificationSettings())}
+        />
       ) : null}
-      <MenuRow label="관심 동네 관리" onPress={() => router.push(routes.interestNeighborhoods())} />
+      <MenuRow icon="location" label="관심 동네 관리" onPress={() => router.push(routes.interestNeighborhoods())} />
       <MenuRow
+        icon="document-text-outline"
         label="이용약관"
         detail={TERMS_OF_SERVICE_URL ? undefined : '준비 중'}
         onPress={TERMS_OF_SERVICE_URL ? () => open(TERMS_OF_SERVICE_URL) : undefined}
       />
       <MenuRow
+        icon="shield-checkmark-outline"
         label="개인정보처리방침"
         detail={PRIVACY_POLICY_URL ? undefined : '준비 중'}
         onPress={PRIVACY_POLICY_URL ? () => open(PRIVACY_POLICY_URL) : undefined}
       />
-      <MenuRow label="앱 버전" detail={version ?? '정보 없음'} testID="app-version" />
-    </Card>
+      <MenuRow icon="information-circle-outline" label="앱 버전" detail={version ?? '정보 없음'} testID="app-version" />
+    </ListGroup>
   );
 }
 
@@ -564,57 +584,75 @@ function SectionHeader({ title, onMore, moreTestID }: { title: string; onMore: (
         {title}
       </AppText>
       <Pressable accessibilityRole="button" onPress={onMore} testID={moreTestID}>
-        <AppText tone="secondary">전체 보기</AppText>
+        <View style={styles.more}>
+          <AppText tone="secondary">전체 보기</AppText>
+          <Ionicons name="chevron-forward" size={16} color={colors.textDisabled} />
+        </View>
       </Pressable>
     </View>
   );
 }
 
 function MenuRow({
+  icon,
   label,
   detail,
   onPress,
   testID,
 }: {
+  icon: ListRowProps['icon'];
   label: string;
   detail?: string;
   onPress?: () => void;
   testID?: string;
 }) {
-  const content = (
-    <>
-      <AppText style={styles.flex}>{label}</AppText>
-      {detail ? (
-        <AppText tone="secondary" testID={testID}>
-          {detail}
-        </AppText>
-      ) : (
-        <AppText tone="secondary">›</AppText>
-      )}
-    </>
-  );
-  if (!onPress) {
-    return <View style={[styles.row, styles.menuRow]}>{content}</View>;
-  }
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={[styles.row, styles.menuRow]}>
-      {content}
-    </Pressable>
+    <ListRow
+      icon={icon}
+      title={label}
+      onPress={onPress}
+      right={
+        detail ? (
+          <AppText tone="secondary" testID={testID}>
+            {detail}
+          </AppText>
+        ) : undefined
+      }
+    />
+  );
+}
+
+/** A′ 탭 첫 화면 큰 제목 */
+function MyTitle() {
+  return (
+    <AppText variant="largeTitle" accessibilityRole="header" style={styles.title}>
+      마이
+    </AppText>
   );
 }
 
 const styles = StyleSheet.create({
   loading: { marginTop: spacing.xl },
+  title: { paddingHorizontal: spacing.xs, paddingTop: spacing.sm },
+  // A′ 흰 카드: 모서리 24 · 안쪽 20
   card: {
     backgroundColor: colors.surface,
     borderRadius: radii.lg,
-    padding: spacing.lg,
-    gap: spacing.sm,
+    padding: spacing.card,
+    gap: spacing.md,
   },
+  avatar: {
+    width: 48,
+    height: 48,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primarySoft,
+  },
+  more: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
   block: { gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },
-  menuRow: { minHeight: 44 },
   input: {
     borderWidth: 1,
     borderColor: colors.border,
@@ -623,15 +661,23 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     color: colors.textPrimary,
   },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+  // A′ 세그먼트: 회색 판 안에서 고른 칸만 흰 바탕
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radii.md,
+    padding: spacing.xs,
+    gap: spacing.xs,
   },
-  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  segmentItem: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.xs,
+  },
+  segmentItemActive: { backgroundColor: colors.surface, ...shadows.card },
+  segmentTextActive: { fontWeight: '700' },
   withdraw: { textAlign: 'center', paddingVertical: spacing.sm },
 });

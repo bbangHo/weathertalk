@@ -17,6 +17,6 @@ const NAMES = Platform.OS === 'ios' ? ['카카오', '애플', '구글'] : ['카�
 
 export const PROVIDER_BUTTONS: ProviderButton[] = NAMES.map((name) => ({
   key: name,
-  title: `${name}로 계속하기 (준비 중)`,
+  title: `${name}로 시작하기 (준비 중)`,
   login: null,
 }));

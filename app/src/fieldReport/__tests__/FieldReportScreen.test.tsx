@@ -84,7 +84,7 @@ it('현재 동네 이름, 축별 종류, 현황과 내 제보(선택 상태)를 
   );
   renderWithClient(<FieldReportScreen />);
 
-  expect(await screen.findByText('서울특별시 강남구 역삼1동')).toBeTruthy();
+  expect(await screen.findByText('지금 역삼1동은\n어떤가요?')).toBeTruthy();
   expect(await screen.findByText('지금 4명 제보 · 비 3명, 맑음 1명')).toBeTruthy();
   const sky = within(screen.getByTestId('axis-SKY_PRECIPITATION'));
   expect(sky.getAllByRole('radio').map((node) => node.props.testID)).toEqual([
@@ -100,7 +100,7 @@ it('현재 동네 이름, 축별 종류, 현황과 내 제보(선택 상태)를 
   ]);
   expect(screen.getByText('아직 제보가 없어요')).toBeTruthy();
   // 내 제보를 고른 상태만으로는 다시 보내지 않는다(종류를 골라야 제보 버튼이 켜진다)
-  expect(screen.getByTestId('submit-SKY_PRECIPITATION').props.accessibilityState.disabled).toBe(true);
+  expect(screen.getByTestId('field-report-submit').props.accessibilityState.disabled).toBe(true);
 });
 
 it('비회원은 제보 때 가입 유도 — 고른 축별 종류를 보류 행동으로 저장하고 서버로 보내지 않으며 선택을 유지한다', async () => {
@@ -109,7 +109,7 @@ it('비회원은 제보 때 가입 유도 — 고른 축별 종류를 보류 행
   renderWithClient(<FieldReportScreen />);
   fireEvent.press(screen.getByTestId('kind-RAIN'));
   fireEvent.press(screen.getByTestId('kind-DUST_BAD'));
-  fireEvent.press(screen.getByTestId('submit-SKY_PRECIPITATION'));
+  fireEvent.press(screen.getByTestId('field-report-submit'));
 
   await waitFor(async () =>
     expect(await pendingActionStore.load()).toEqual({
@@ -168,7 +168,7 @@ it('판정이 오래됐으면 제보 전에 기기 안에서 재판정하고, �
   const invalidate = jest.spyOn(client, 'invalidateQueries');
   renderWithClient(<FieldReportScreen />, client);
   fireEvent.press(screen.getByTestId('kind-RAIN'));
-  fireEvent.press(screen.getByTestId('submit-SKY_PRECIPITATION'));
+  fireEvent.press(screen.getByTestId('field-report-submit'));
 
   expect(await screen.findByTestId('report-done-SKY_PRECIPITATION')).toHaveTextContent('제보했어요');
   const writes = calls.filter((call) => call.method !== 'GET').map(pathOf);
@@ -199,28 +199,28 @@ it('하루 한도 초과: 서버 사유를 보여주고 선택을 유지하며, 
   });
   renderWithClient(<FieldReportScreen />);
   fireEvent.press(screen.getByTestId('kind-RAIN'));
-  fireEvent.press(screen.getByTestId('submit-SKY_PRECIPITATION'));
+  fireEvent.press(screen.getByTestId('field-report-submit'));
 
   expect(await screen.findByTestId('report-error-SKY_PRECIPITATION')).toHaveTextContent('오늘은 더 제보할 수 없습니다.');
   expect(screen.getByTestId('kind-RAIN').props.accessibilityState.selected).toBe(true);
 
-  fireEvent.press(screen.getByTestId('submit-SKY_PRECIPITATION'));
+  fireEvent.press(screen.getByTestId('field-report-submit'));
   await waitFor(() => expect(submits(calls)).toHaveLength(2));
   const [first, second] = submits(calls);
   expect(second.headers['Idempotency-Key']).toBe(first.headers['Idempotency-Key']);
 
-  await waitFor(() => expect(screen.getByTestId('submit-SKY_PRECIPITATION').props.accessibilityState.disabled).toBe(false));
+  await waitFor(() => expect(screen.getByTestId('field-report-submit').props.accessibilityState.disabled).toBe(false));
   fireEvent.press(screen.getByTestId('kind-CLEAR'));
   fail = false;
-  fireEvent.press(screen.getByTestId('submit-SKY_PRECIPITATION'));
+  fireEvent.press(screen.getByTestId('field-report-submit'));
   expect(await screen.findByTestId('report-done-SKY_PRECIPITATION')).toBeTruthy();
   const third = submits(calls)[2];
   expect(third.headers['Idempotency-Key']).not.toBe(first.headers['Idempotency-Key']);
 
   // 성공한 뒤 같은 종류를 다시 보내면 새 행동이다
   fireEvent.press(screen.getByTestId('kind-CLEAR'));
-  await waitFor(() => expect(screen.getByTestId('submit-SKY_PRECIPITATION').props.accessibilityState.disabled).toBe(false));
-  fireEvent.press(screen.getByTestId('submit-SKY_PRECIPITATION'));
+  await waitFor(() => expect(screen.getByTestId('field-report-submit').props.accessibilityState.disabled).toBe(false));
+  fireEvent.press(screen.getByTestId('field-report-submit'));
   await waitFor(() => expect(submits(calls)).toHaveLength(4));
   expect(submits(calls)[3].headers['Idempotency-Key']).not.toBe(third.headers['Idempotency-Key']);
 });
@@ -232,7 +232,7 @@ it('현재 동네를 확인할 수 없으면 제보하지 않고 막는다', asy
   renderWithClient(<FieldReportScreen />);
   expect(screen.getByTestId('report-neighborhood')).toHaveTextContent('제보할 때 현재 동네를 확인해요');
   fireEvent.press(screen.getByTestId('kind-DUST_BAD'));
-  fireEvent.press(screen.getByTestId('submit-AIR'));
+  fireEvent.press(screen.getByTestId('field-report-submit'));
 
   expect(await screen.findByText(REPORT_LOCATION_UNAVAILABLE)).toBeTruthy();
   expect(submits(calls)).toHaveLength(0);
@@ -287,12 +287,13 @@ describe('제보 취소', () => {
     await viewingStore.applyJudgement('N1', new Date().toISOString());
     serve(
       fieldReportStatus({
-        myReports: [myReport('SKY_PRECIPITATION', 'RAIN', new Date(Date.now() + 1500).toISOString(), 'r-sky')],
+        myReports: [myReport('SKY_PRECIPITATION', 'RAIN', new Date(Date.now() + 5000).toISOString(), 'r-sky')],
       }),
     );
     renderWithClient(<FieldReportScreen />);
 
-    expect(await screen.findByTestId('cancel-SKY_PRECIPITATION')).toBeTruthy();
-    await waitFor(() => expect(screen.queryByTestId('cancel-SKY_PRECIPITATION')).toBeNull(), { timeout: 4000 });
+    // 실제 시간을 쓰는 테스트: 병렬 실행으로 느려져도 기한(5초) 전에 버튼을 보고, 기한 뒤 사라짐을 기다릴 여유를 둔다
+    expect(await screen.findByTestId('cancel-SKY_PRECIPITATION', {}, { timeout: 4000 })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId('cancel-SKY_PRECIPITATION')).toBeNull(), { timeout: 15000 });
   });
 });

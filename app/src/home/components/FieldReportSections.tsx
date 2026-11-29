@@ -1,16 +1,23 @@
 // SCR-01 3번 예보 vs 주민 차이 배지 · 6번 현장 제보 현황 (07 SCR-01, §1.2, §1.5, §7.3, 03 FR-WEA-05·12, BR-WEA-19)
 // 배지는 weather가 표시하라고 한 축(badge=true)만, 받은 축·값·근거 시각 그대로 보여준다. 다수 의견도 weather 값이다.
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, SectionState } from '@/components/ui';
-import { AXES, AXIS_LABEL, divergenceBasisText, divergenceText, KIND_LABEL, NOT_CURRENT_REPORT } from '@/fieldReport/labels';
-import type { AxisStatus, FieldReportStatus } from '@/fieldReport/types';
+import {
+  AXES,
+  AXIS_LABEL,
+  divergenceBasisText,
+  divergenceText,
+  KIND_LABEL,
+  NOT_CURRENT_REPORT,
+} from '@/fieldReport/labels';
+import type { AxisDivergence, AxisStatus, DivergenceAxis, FieldReportAxis, FieldReportStatus } from '@/fieldReport/types';
 import type { ViewingKind } from '@/neighborhood/viewingStore';
 import { routes } from '@/navigation/routes';
 import { colors, radii, spacing } from '@/theme';
 
-import { kstTimeText } from '../format';
 import { uiStatus } from '../hourly';
 import type { HomeView } from '../types';
 
@@ -18,33 +25,45 @@ import { Card } from './WeatherSections';
 
 type Retry = () => void | Promise<unknown>;
 
+/** 배지 축(강수·하늘·대기)이 현장 제보의 어느 줄(하늘·강수 / 대기)에 붙는지 */
+const BADGE_ROW: Record<DivergenceAxis, FieldReportAxis> = {
+  PRECIPITATION: 'SKY_PRECIPITATION',
+  SKY: 'SKY_PRECIPITATION',
+  AIR: 'AIR',
+};
+
+function badgesOf(home: HomeView): AxisDivergence[] {
+  const section = home.divergence;
+  return section.status === 'OK' ? (section.data?.axes ?? []).filter((axis) => axis.badge) : [];
+}
+
+/** 예보 vs 주민 차이 한 줄. 근거(기준 시각·주민 수)는 화면에서 빼고 읽어 주기에만 넣는다. */
+function DivergenceLine({ axis }: { axis: AxisDivergence }) {
+  const text = divergenceText(axis);
+  return (
+    <View
+      style={styles.badge}
+      testID={`divergence-${axis.axis}`}
+      accessibilityRole="summary"
+      accessibilityLabel={`${text}. ${divergenceBasisText(axis)}`}
+    >
+      <View style={styles.dot} />
+      <AppText variant="caption" style={styles.badgeLabel}>
+        {text}
+      </AppText>
+    </View>
+  );
+}
+
+/** 비교를 불러오지 못했을 때만 카드 안에 다시 시도를 보여준다(현재 날씨 실패로 조회하지 않은 경우는 그 섹션이 이미 보여준다). */
 export function DivergenceBadges({ home, onRetry }: { home: HomeView; onRetry: Retry }) {
   const section = home.divergence;
-  // 현재 날씨가 실패해 조회하지 않은 경우는 현재 날씨 섹션이 이미 다시 시도를 보여준다.
-  if (section.status === 'FAILED') {
-    return section.failure === 'PREREQUISITE_FAILED' ? null : (
-      <View testID="divergence-failed">
-        <SectionState status="failed" failedMessage="예보와 주민 제보 비교를 불러오지 못했어요" onRetry={onRetry} />
-      </View>
-    );
-  }
-  const badges = section.status === 'OK' ? (section.data?.axes ?? []).filter((axis) => axis.badge) : [];
-  if (badges.length === 0) {
+  if (section.status !== 'FAILED' || section.failure === 'PREREQUISITE_FAILED') {
     return null;
   }
   return (
-    <View style={styles.badges} testID="divergence-badges">
-      {badges.map((axis) => (
-        <View key={axis.axis} style={styles.badge} testID={`divergence-${axis.axis}`} accessibilityRole="summary">
-          <AppText variant="caption" style={styles.badgeLabel}>
-            예보 vs 주민
-          </AppText>
-          <AppText>{divergenceText(axis)}</AppText>
-          <AppText variant="caption" tone="secondary">
-            {divergenceBasisText(axis)}
-          </AppText>
-        </View>
-      ))}
+    <View testID="divergence-failed">
+      <SectionState status="failed" failedMessage="예보와 주민 제보 비교를 불러오지 못했어요" onRetry={onRetry} />
     </View>
   );
 }
@@ -53,28 +72,28 @@ function axisSummary(axis: AxisStatus): string {
   if (axis.reporterCount === 0) {
     return '아직 제보가 없어요';
   }
-  const counts = axis.counts.map((count) => `${KIND_LABEL[count.kind]} ${count.reporterCount}명`).join(', ');
-  return `${axis.reporterCount}명 · ${counts}`;
+  return axis.counts.map((count) => `${KIND_LABEL[count.kind]} ${count.reporterCount}명`).join(' · ');
 }
 
-function StatusBody({ status }: { status: FieldReportStatus }) {
+function StatusBody({ status, badges }: { status: FieldReportStatus; badges: AxisDivergence[] }) {
   return (
-    <View style={styles.body}>
+    <View style={styles.body} testID={badges.length > 0 ? 'divergence-badges' : undefined}>
       {AXES.map((axisName) => {
         const axis = status.axes.find((item) => item.axis === axisName);
         const mine = status.myReports.find((report) => report.axis === axisName && !report.canceledAt);
-        const latest = axis ? kstTimeText(axis.latestReportedAt) : null;
+        const rowBadges = badges.filter((badge) => BADGE_ROW[badge.axis] === axisName);
         return (
-          <View key={axisName} style={styles.axis} testID={`field-axis-${axisName}`}>
-            <View style={styles.row}>
-              <AppText tone="secondary">{AXIS_LABEL[axisName]}</AppText>
-              <AppText>{axis ? axisSummary(axis) : '정보 없음'}</AppText>
+          <View key={axisName} style={styles.row} testID={`field-axis-${axisName}`}>
+            <AppText tone="secondary" style={styles.axisLabel}>
+              {AXIS_LABEL[axisName]}
+            </AppText>
+            <View style={styles.axisBody}>
+              <AppText style={styles.summary}>{axis ? axisSummary(axis) : '정보 없음'}</AppText>
+              {rowBadges.map((badge) => (
+                <DivergenceLine key={badge.axis} axis={badge} />
+              ))}
+              {mine ? <AppText variant="caption" tone="secondary">{`내 제보: ${KIND_LABEL[mine.kind]}`}</AppText> : null}
             </View>
-            {axis?.majorityKind ? (
-              <AppText variant="caption">{`많은 의견: ${KIND_LABEL[axis.majorityKind]}`}</AppText>
-            ) : null}
-            {latest ? <AppText variant="caption" tone="secondary">{`${latest} 최근 제보`}</AppText> : null}
-            {mine ? <AppText variant="caption">{`내 제보: ${KIND_LABEL[mine.kind]}`}</AppText> : null}
           </View>
         );
       })}
@@ -87,9 +106,12 @@ export function FieldReportSection({
   viewingKind,
   emphasized,
   onRetry,
+  children,
 }: {
   home: HomeView;
   viewingKind: ViewingKind;
+  /** 카드 안 현황 아래에 붙일 내용(예보 vs 주민 비교 실패 안내) */
+  children?: ReactNode;
   /** 현장 제보 강수 알림으로 들어왔다(07 §7.3) — 현재 동네면 "나도 제보하기"를 강조한다 */
   emphasized: boolean;
   onRetry: Retry;
@@ -97,11 +119,26 @@ export function FieldReportSection({
   const section = home.fieldReports;
   const isCurrent = viewingKind === 'current';
   const strong = emphasized && isCurrent;
+  const badges = badgesOf(home);
   return (
     <Card title="주민 현장 제보" testID="section-field-reports" emphasized={emphasized}>
-      <SectionState status={uiStatus(section)} emptyMessage="아직 이 동네 현장 제보가 없어요" onRetry={onRetry}>
-        {section.data ? <StatusBody status={section.data} /> : null}
+      <SectionState
+        status={uiStatus(section)}
+        // 넛지(긍정 프레이밍·첫 기여의 가치): 제보할 수 있는 현재 동네면 빈 상태를 '첫 제보' 기회로 알린다. 숫자는 지어내지 않는다.
+        emptyMessage={isCurrent ? '아직 제보가 없어요. 첫 제보를 남기면 이웃이 바로 볼 수 있어요' : '아직 이 동네 현장 제보가 없어요'}
+        onRetry={onRetry}
+      >
+        {section.data ? <StatusBody status={section.data} badges={badges} /> : null}
       </SectionState>
+      {/* 현황을 못 받아도(실패·빈 상태) 서버가 표시하라고 한 차이는 따로 보여준다 */}
+      {!section.data && badges.length > 0 ? (
+        <View style={styles.looseBadges} testID="divergence-badges">
+          {badges.map((badge) => (
+            <DivergenceLine key={badge.axis} axis={badge} />
+          ))}
+        </View>
+      ) : null}
+      {children}
       <Button
         title={strong ? '나도 제보하기' : '지금 날씨 제보하기'}
         variant={strong ? 'primary' : 'secondary'}
@@ -119,16 +156,15 @@ export function FieldReportSection({
 }
 
 const styles = StyleSheet.create({
-  badges: { gap: spacing.sm },
-  badgeLabel: { color: colors.warningText, fontWeight: '700' },
-  badge: {
-    backgroundColor: colors.warningSoft,
-    borderRadius: radii.lg,
-    paddingVertical: spacing.md + 2,
-    paddingHorizontal: spacing.lg,
-    gap: 2,
-  },
-  body: { gap: spacing.md },
-  axis: { gap: 2 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
+  // C+: 주황 상자 대신 현장 제보 카드 안에 빨간 점 + 한 줄
+  // 시안: 이름표(왼쪽 고정 폭) | 종류별 수(굵게) · 빨간 점 차이 한 줄
+  badge: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  dot: { width: 4, height: 4, borderRadius: radii.pill, backgroundColor: colors.danger },
+  badgeLabel: { flex: 1, color: colors.danger },
+  body: { gap: spacing.lg },
+  row: { flexDirection: 'row', gap: spacing.md },
+  axisLabel: { width: 64 },
+  axisBody: { flex: 1, gap: spacing.xs },
+  summary: { fontWeight: '700' },
+  looseBadges: { gap: spacing.xs },
 });

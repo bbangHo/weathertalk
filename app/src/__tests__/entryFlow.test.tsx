@@ -62,7 +62,7 @@ describe('첫 실행 (SCR-12)', () => {
     await renderRouter(APP_DIR);
 
     await waitFor(() => expect(screen).toHavePathname('/welcome'));
-    expect(screen.getByText('위치는 동네 판정에만 쓰고 저장하지 않아요')).toBeTruthy();
+    expect(screen.getByText('위치는 동네를 찾는 데만 쓰고 저장하지 않아요')).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('welcome-later'));
 
@@ -189,7 +189,7 @@ describe('동네 검색 (SCR-03)', () => {
 
     fail = false;
     fireEvent.press(screen.getByText('다시 시도'));
-    expect(await screen.findByText('서울특별시 강남구 삼성1동')).toBeTruthy();
+    expect(await screen.findByText('서울특별시 강남구')).toBeTruthy();
   });
 
   it('결과를 고르면 "이 동네 보기"로 보는 동네를 바꾸고 닫는다', async () => {

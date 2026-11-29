@@ -2,14 +2,15 @@
 // - 보는 동네의 글을 최신순으로 페이지 단위로 이어 불러온다. 보는 동네가 바뀌면 그 동네 피드로 바뀐다.
 // - 글쓰기는 보는 동네가 현재 동네일 때만(ADR 0004). 좋아요는 동네 제한 없음.
 // - 화면 진입 때 무효화된 피드면 다시 부른다. 글 작성 직후에는 무효화로 새 글이 맨 위에 온다.
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { type ReactElement, useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
-import { AppText, Button, SectionState } from '@/components/ui';
+import { AppText, Button, SectionState, SkyBackground } from '@/components/ui';
 import { getAppParams } from '@/config/appParams';
 import type { HomeView } from '@/home/types';
 import { useNeighborhoodDetail } from '@/neighborhood/hooks';
@@ -18,7 +19,7 @@ import { routes } from '@/navigation/routes';
 import { useRestoredAction } from '@/pending/pendingAction';
 import { useWideLayout } from '@/platform/wideLayout';
 import { queryKeys } from '@/query/queryKeys';
-import { colors, radii, spacing } from '@/theme';
+import { colors, radii, shadows, spacing } from '@/theme';
 
 import { fetchFeed } from './api';
 import { PostCard } from './components/PostParts';
@@ -66,6 +67,7 @@ export function FeedScreen() {
   const likes = useLikeAction(FEED_ROUTE);
   const [pulling, setPulling] = useState(false);
   const wide = useWideLayout();
+  const insets = useSafeAreaInsets();
   // 넓은 화면: 목록 옆에 고른 글을 연다. 고르기 전에는 맨 위 글.
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -105,18 +107,23 @@ export function FeedScreen() {
 
   const header = (
     <View style={styles.header}>
+      <AppText variant="largeTitle" accessibilityRole="header">
+        커뮤니티
+      </AppText>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="동네 바꾸기"
+        accessibilityLabel={`${name.data?.eupmyeondongName ?? '동네'}, 동네 바꾸기`}
         onPress={() => router.push(routes.neighborhoodSwitch())}
+        style={styles.pill}
         testID="feed-header"
       >
+        <Ionicons name={isCurrent ? 'location' : 'eye-outline'} size={16} color={colors.primary} />
         <AppText variant="caption" tone="secondary">
-          {isCurrent ? '📍 현재 동네' : '보는 동네'}
+          {isCurrent ? '현재 동네' : '보는 동네'}
         </AppText>
-        <AppText variant="title">{`${name.data?.eupmyeondongName ?? '동네'} ▾`}</AppText>
+        <AppText variant="button">{name.data?.eupmyeondongName ?? '동네'}</AppText>
+        <Ionicons name="chevron-down" size={16} color={colors.textSecondary} />
       </Pressable>
-      <Button title="글쓰기" onPress={write} disabled={!isCurrent} testID="feed-write" />
       {!isCurrent ? (
         <AppText variant="caption" tone="secondary" testID="feed-write-disabled">
           {WRITE_ONLY_CURRENT}
@@ -190,30 +197,61 @@ export function FeedScreen() {
     />
   );
 
+  // A′: 글쓰기는 오른쪽 아래 떠 있는 버튼(탭바 바로 위). 현재 동네가 아니면 흐리게 두고 머리에 이유를 적는다.
+  const writeFab = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="글쓰기"
+      accessibilityState={{ disabled: !isCurrent }}
+      disabled={!isCurrent}
+      onPress={write}
+      style={({ pressed }) => [
+        styles.fab,
+        { bottom: wide ? spacing.xl : insets.bottom + FAB_ABOVE_TAB_BAR },
+        !isCurrent && styles.fabDisabled,
+        pressed && styles.fabPressed,
+      ]}
+      testID="feed-write"
+    >
+      <Ionicons name="create-outline" size={20} color={isCurrent ? colors.onPrimary : colors.textDisabled} />
+      <AppText variant="button" tone={isCurrent ? 'onPrimary' : 'disabled'}>
+        글쓰기
+      </AppText>
+    </Pressable>
+  );
+
   return (
-    <SafeAreaView style={styles.root} edges={['left', 'right']}>
-      {wide ? (
-        <View style={styles.split}>
-          <View style={styles.listPane}>{list}</View>
-          <View style={styles.detailPane} testID="feed-detail-pane">
-            {shown ? (
-              <PostDetailScreen key={shown} postId={shown} onGone={() => setSelected(null)} />
-            ) : (
-              <AppText tone="secondary" style={styles.detailEmpty}>
-                글을 고르면 여기에 보여요
-              </AppText>
-            )}
+    <View style={styles.root}>
+      <SkyBackground soft />
+      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+        {wide ? (
+          <View style={styles.split}>
+            <View style={styles.listPane}>{list}</View>
+            <View style={styles.detailPane} testID="feed-detail-pane">
+              {shown ? (
+                <PostDetailScreen key={shown} postId={shown} onGone={() => setSelected(null)} />
+              ) : (
+                <AppText tone="secondary" style={styles.detailEmpty}>
+                  글을 고르면 여기에 보여요
+                </AppText>
+              )}
+            </View>
           </View>
-        </View>
-      ) : (
-        list
-      )}
-    </SafeAreaView>
+        ) : (
+          list
+        )}
+      </SafeAreaView>
+      {writeFab}
+    </View>
   );
 }
 
+/** 떠 있는 탭바(높이 64 + 아래 여백 12) 위로 12 띄운다 */
+const FAB_ABOVE_TAB_BAR = 64 + 12 + 12;
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1 },
   loading: { marginTop: spacing.xl },
   center: {
     flex: 1,
@@ -223,8 +261,34 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
     backgroundColor: colors.background,
   },
-  content: { padding: spacing.lg, gap: spacing.md },
-  header: { gap: spacing.sm, marginBottom: spacing.md, borderRadius: radii.md },
+  // 아래 여백: 마지막 글이 글쓰기 버튼·탭바에 가리지 않게
+  content: { padding: spacing.lg, paddingBottom: 160, gap: spacing.md },
+  header: { gap: spacing.md, marginBottom: spacing.sm, alignItems: 'flex-start' },
+  // 동네 고르기 알약(흰 판)
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface,
+    ...shadows.card,
+  },
+  fab: {
+    position: 'absolute',
+    right: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 52,
+    paddingHorizontal: spacing.card,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primary,
+    ...shadows.tabBar,
+  },
+  fabPressed: { backgroundColor: colors.primaryPressed },
+  fabDisabled: { backgroundColor: colors.disabledBackground },
   separator: { height: spacing.md },
   split: { flex: 1, flexDirection: 'row' },
   listPane: { width: 440 },

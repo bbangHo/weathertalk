@@ -3,6 +3,7 @@
 // - 회원은 글의 동네와 관계없이 댓글·답글·좋아요를 할 수 있고 위치 판정이 필요 없다(BR-COM-02).
 // - 비회원이 댓글을 쓰면 입력을 보류 행동으로 남기고 가입 시트를 연다(입력창은 그대로).
 // - 없는(삭제된) 글이면 "삭제된 글이에요"를 보여주고 이전 화면으로 돌아간다.
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
@@ -210,43 +211,45 @@ export function PostDetailScreen({
         }
         testID="post-detail-scroll"
       >
-        <AppText variant="caption" tone="secondary">
-          {post.neighborhood.shortName}
-        </AppText>
-        <AuthorLine post={post} />
-        <AppText testID="post-body">{post.body}</AppText>
-        {post.images.map((image) => (
-          <PostImageView
-            key={image.imageId}
-            image={image}
-            size="full"
-            onPress={() => setViewer(image)}
-            testID={`post-image-${image.imageId}`}
-          />
-        ))}
-        {post.attachedFeelingRecord ? <AttachedFeelingView record={post.attachedFeelingRecord} /> : null}
-        <View style={styles.row}>
-          <LikeButton post={post} pending={likes.isPending(post.postId)} onPress={() => likes.toggle(post)} />
-          {post.mine ? (
-            <View style={styles.row}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push(routes.postEditor({ postId }))}
-                testID="post-edit"
-              >
-                <AppText tone="secondary">수정</AppText>
-              </Pressable>
-              <Pressable accessibilityRole="button" onPress={confirmDeletePost} testID="post-delete">
-                <AppText tone="danger">삭제</AppText>
-              </Pressable>
-            </View>
+        <View style={styles.postCard}>
+          <AppText variant="caption" tone="secondary">
+            {post.neighborhood.shortName}
+          </AppText>
+          <AuthorLine post={post} avatar />
+          <AppText testID="post-body">{post.body}</AppText>
+          {post.images.map((image) => (
+            <PostImageView
+              key={image.imageId}
+              image={image}
+              size="full"
+              onPress={() => setViewer(image)}
+              testID={`post-image-${image.imageId}`}
+            />
+          ))}
+          {post.attachedFeelingRecord ? <AttachedFeelingView record={post.attachedFeelingRecord} /> : null}
+          <View style={styles.row}>
+            <LikeButton post={post} pending={likes.isPending(post.postId)} onPress={() => likes.toggle(post)} icon />
+            {post.mine ? (
+              <View style={styles.row}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push(routes.postEditor({ postId }))}
+                  testID="post-edit"
+                >
+                  <AppText tone="secondary">수정</AppText>
+                </Pressable>
+                <Pressable accessibilityRole="button" onPress={confirmDeletePost} testID="post-delete">
+                  <AppText tone="danger">삭제</AppText>
+                </Pressable>
+              </View>
+            ) : null}
+          </View>
+          {likes.notice || message ? (
+            <AppText tone="danger" accessibilityRole="alert" testID="detail-notice">
+              {likes.notice ?? message}
+            </AppText>
           ) : null}
         </View>
-        {likes.notice || message ? (
-          <AppText tone="danger" accessibilityRole="alert" testID="detail-notice">
-            {likes.notice ?? message}
-          </AppText>
-        ) : null}
 
         <View
           style={styles.comments}
@@ -256,17 +259,30 @@ export function PostDetailScreen({
           }}
           testID="comments-section"
         >
-          <AppText variant="heading">{`댓글 ${post.commentCount}`}</AppText>
-          {allComments.length === 0 ? <AppText tone="secondary">첫 댓글을 남겨 보세요</AppText> : null}
-          {allComments.map((comment) => (
-            <CommentItem
-              key={comment.commentId}
-              comment={comment}
-              isReply={false}
-              onReply={() => composerRef.current?.replyTo(comment)}
-              onDelete={confirmDeleteComment}
-            />
-          ))}
+          <AppText
+            variant="caption"
+            tone="secondary"
+            style={styles.commentsTitle}
+          >{`댓글 ${post.commentCount}`}</AppText>
+          <View style={styles.commentsCard}>
+            {/* 각 댓글 위 구분선 중 첫 줄 것은 판 밖으로 밀어 가린다 */}
+            <View style={styles.commentsInner}>
+              {allComments.length === 0 ? (
+                <AppText tone="secondary" style={styles.noComments}>
+                  첫 댓글을 남겨 보세요
+                </AppText>
+              ) : null}
+              {allComments.map((comment) => (
+                <CommentItem
+                  key={comment.commentId}
+                  comment={comment}
+                  isReply={false}
+                  onReply={() => composerRef.current?.replyTo(comment)}
+                  onDelete={confirmDeleteComment}
+                />
+              ))}
+            </View>
+          </View>
           {nextCursor ? (
             <Button title={moreError ? '다시 시도' : '댓글 더 보기'} variant="secondary" onPress={loadMore} />
           ) : null}
@@ -461,9 +477,7 @@ const CommentComposer = forwardRef<
           placeholderTextColor={colors.textDisabled}
           testID="comment-input"
         />
-        <View style={styles.send}>
-          <Button title={error ? '다시 시도' : '남기기'} onPress={submit} disabled={!trimmed} testID="comment-submit" />
-        </View>
+        <SendButton onPress={submit} disabled={!trimmed} />
       </View>
     </View>
   );
@@ -484,18 +498,27 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   content: { padding: spacing.lg, gap: spacing.md },
+  // A′: 글은 흰 카드(모서리 24 · 안쪽 20)
+  postCard: { backgroundColor: colors.surface, borderRadius: radii.lg, padding: spacing.card, gap: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap' },
-  comments: { gap: spacing.md, marginTop: spacing.md },
+  comments: { gap: spacing.sm, marginTop: spacing.sm },
+  commentsTitle: { fontWeight: '700', paddingHorizontal: spacing.sm },
+  commentsCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    paddingHorizontal: spacing.card,
+    overflow: 'hidden',
+  },
+  commentsInner: { marginTop: -1, paddingBottom: spacing.xs },
+  noComments: { paddingVertical: spacing.lg },
   comment: {
     gap: spacing.xs,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.md,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
   reply: { marginLeft: spacing.xl, borderTopWidth: 0 },
   composer: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
     backgroundColor: colors.surface,
     padding: spacing.md,
     gap: spacing.xs,
@@ -505,13 +528,47 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 44,
     maxHeight: 120,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
+    // A′: 테두리 없는 회색 알약 입력칸
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     color: colors.textPrimary,
   },
-  send: { width: 96 },
-  viewer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', justifyContent: 'center', padding: spacing.md },
+  send: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primary,
+  },
+  sendOff: { backgroundColor: colors.surfaceMuted },
+  viewer: { flex: 1, backgroundColor: colors.viewerBackdrop, justifyContent: 'center', padding: spacing.md },
 });
+
+/** 댓글 보내기: 둥근 위쪽 화살표. 보내는 동안은 다시 누를 수 없다(같은 요청 식별자는 submit이 지킨다) */
+function SendButton({ onPress, disabled }: { onPress: () => Promise<void>; disabled: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const off = disabled || busy;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="댓글 남기기"
+      accessibilityState={{ disabled: off, busy }}
+      disabled={off}
+      onPress={() => {
+        setBusy(true);
+        onPress().finally(() => setBusy(false));
+      }}
+      style={[styles.send, off && styles.sendOff]}
+      testID="comment-submit"
+    >
+      {busy ? (
+        <ActivityIndicator color={colors.onPrimary} />
+      ) : (
+        <Ionicons name="arrow-up" size={22} color={off ? colors.textDisabled : colors.onPrimary} />
+      )}
+    </Pressable>
+  );
+}

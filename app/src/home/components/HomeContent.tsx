@@ -15,13 +15,7 @@ import type { HomeView } from '../types';
 
 import { DivergenceBadges, FieldReportSection } from './FieldReportSections';
 import { PopularPostsSection } from './PopularPostsSection';
-import {
-  CalibrationOfferCard,
-  NeighborsSummaryRow,
-  OutfitSection,
-  SensitivityFeelingsSection,
-  YesterdaySection,
-} from './FeelingSections';
+import { CalibrationOfferCard, OutfitSection, SensitivityFeelingsSection, YesterdaySection } from './FeelingSections';
 import {
   CurrentWeatherSection,
   DailyForecastSection,
@@ -110,18 +104,9 @@ export function HomeContent({
       onRetry={retry}
       daily={home.dailyForecast.data}
       hourly={home.hourlyForecast.data}
-    >
-      <NeighborsSummaryRow
-        home={home}
-        onPress={() =>
-          scrollRef.current?.scrollTo({
-            y: feelingsY.current,
-            animated: true,
-          })
-        }
-      />
-    </CurrentWeatherSection>
+    />
   );
+  // C+: 예보 vs 주민 차이는 현장 제보 카드 안에, 어제와 비교는 옷차림 카드 안에 붙인다.
   const divergence = <DivergenceBadges home={home} onRetry={retry} />;
   const calibration = isMember ? <CalibrationOfferCard section={home.calibrationOffer} /> : null;
   const feelings = (
@@ -131,7 +116,9 @@ export function HomeContent({
   );
   const fieldReport = (
     <View onLayout={onFieldReportLayout} testID="focus-anchor-field-report">
-      <FieldReportSection home={home} viewingKind={viewingKind} emphasized={focus === 'field-report'} onRetry={retry} />
+      <FieldReportSection home={home} viewingKind={viewingKind} emphasized={focus === 'field-report'} onRetry={retry}>
+        {divergence}
+      </FieldReportSection>
     </View>
   );
   const popular = <PopularPostsSection home={home} viewingKind={viewingKind} onRetry={retry} />;
@@ -140,9 +127,10 @@ export function HomeContent({
       home={home}
       onRetry={retry}
       onPickSensitivity={() => scrollRef.current?.scrollTo({ y: feelingsY.current, animated: true })}
-    />
+    >
+      <YesterdaySection home={home} onRetry={retry} />
+    </OutfitSection>
   );
-  const yesterday = <YesterdaySection home={home} onRetry={retry} />;
   const hourly = (
     <View onLayout={onHourlyLayout} testID="focus-anchor-hourly">
       <HourlyForecastSection section={home.hourlyForecast} onRetry={retry} emphasized={focus === 'hourly'} />
@@ -165,14 +153,14 @@ export function HomeContent({
           testID="home-header"
         >
           <View style={styles.headerKind}>
-            <Ionicons name={KIND_LABEL[viewingKind].icon} size={13} color={colors.primary} />
+            <Ionicons name={KIND_LABEL[viewingKind].icon} size={16} color={colors.primaryText} />
             <AppText variant="caption" style={styles.headerKindText}>
               {KIND_LABEL[viewingKind].text}
             </AppText>
           </View>
           <View style={styles.headerName}>
             <AppText variant="largeTitle">{neighborhood.eupmyeondongName}</AppText>
-            <Ionicons name="chevron-down" size={22} color={colors.textPrimary} />
+            <Ionicons name="chevron-down" size={24} color={colors.textPrimary} />
           </View>
         </Pressable>
         {onOpenNotifications ? (
@@ -207,11 +195,9 @@ export function HomeContent({
             {current}
             {hourly}
             {daily}
-            {yesterday}
             <WeatherAttribution />
           </View>
           <View style={styles.neighborColumn}>
-            {divergence}
             {calibration}
             {feelings}
             {fieldReport}
@@ -221,15 +207,13 @@ export function HomeContent({
         </View>
       ) : (
         <>
-          {/* 순서는 07 SCR-01: 날씨 요약 → 예보 vs 주민 → 이웃 체감 → 현장 제보 → 인기글 → 옷차림 → 어제 비교 → 시간별·중기 예보 */}
+          {/* 순서는 07 SCR-01을 따르되 C+는 예보 vs 주민을 현장 제보 안에, 어제 비교를 옷차림 안에 묶는다 */}
           {current}
-          {divergence}
           {calibration}
           {feelings}
           {fieldReport}
           {popular}
           {outfit}
-          {yesterday}
           {hourly}
           {daily}
           <WeatherAttribution />
@@ -240,7 +224,8 @@ export function HomeContent({
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.md },
+  // 시안 A′: 위 20 · 옆 16 · 카드 사이 12
+  content: { padding: spacing.lg, paddingTop: spacing.card, gap: spacing.md },
   contentWide: {
     width: '100%',
     maxWidth: 1200,
@@ -254,7 +239,6 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'flex-end' },
   header: {
     flex: 1,
-    gap: 2,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xs,
     paddingHorizontal: spacing.xs,
@@ -266,10 +250,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerKind: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  headerKindText: { color: colors.primary, fontWeight: '700' },
+  // 하늘 그라데이션 맨 위(skyTop)에서도 4.5:1 이상인 파랑
+  headerKindText: { color: colors.primaryText, fontWeight: '700' },
   headerName: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   notice: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.glass,
     borderRadius: radii.md,
     padding: spacing.md,
     gap: spacing.sm,

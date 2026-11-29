@@ -389,6 +389,25 @@ export function createDemoServer(now: number = Date.now()) {
   };
   let member = true;
   let interests = [...DEMO_INTEREST_IDS];
+  // 데모 관심 동네 별칭: 첫 동네만 "회사"로 시작해 별칭이 있는 줄과 없는 줄을 함께 보여 준다
+  const aliases = new Map<string, string>([[DEMO_INTEREST_IDS[0], '회사']]);
+  let notificationSettings = {
+    linkedToMember: true,
+    commentAlertEnabled: true,
+    subscriptions: [
+      {
+        id: 'demo-subscription',
+        targetType: 'FOLLOW_CURRENT',
+        neighborhoodId: null,
+        neighborhoodName: null,
+        resolvedNeighborhoodName: null,
+        dailyEnabled: false,
+        dailyTimes: [] as string[],
+        precipitationForecastEnabled: true,
+        fieldReportPrecipitationEnabled: false,
+      } as Record<string, unknown>,
+    ],
+  };
 
   // ── 커뮤니티 ──────────────────────────────────────────────
   type StoredPost = PostSummary & { comments: CommentView[]; likedBy: boolean };
@@ -812,13 +831,38 @@ export function createDemoServer(now: number = Date.now()) {
     refreshTokenExpiresAt: new Date(now + 365 * 24 * 60 * MINUTE).toISOString(),
   });
 
-  const interestList = () => interests.map((id) => places.get(id)!).filter(Boolean);
+  const interestList = () =>
+    interests
+      .map((id) => places.get(id)!)
+      .filter(Boolean)
+      .map((place) => ({ ...place, alias: aliases.get(place.id) ?? null }));
   const currentPlace = () => places.get(DEMO_CURRENT_ID)!;
 
   // ── 라우팅 ──────────────────────────────────────────────
   type Body = Record<string, unknown>;
   type Route = [method: string, pattern: RegExp, handle: (m: string[], body: Body, q: URLSearchParams) => Response];
   const routes: Route[] = [
+    // 알림 설정(기기 단위). 데모 회원 기기는 현재 동네 비 소식만 켠 상태로 시작한다.
+    ['GET', /^\/api\/v1\/notification\/subscriptions$/, () => json(notificationSettings)],
+    [
+      'PUT',
+      /^\/api\/v1\/notification\/subscriptions$/,
+      (_m, body) => {
+        const others = notificationSettings.subscriptions.filter((item) => item.targetType !== body.targetType);
+        const on = Boolean(body.dailyEnabled || body.precipitationForecastEnabled || body.fieldReportPrecipitationEnabled);
+        const saved = { ...(body as object), id: 'demo-subscription', neighborhoodName: null, resolvedNeighborhoodName: null };
+        notificationSettings = { ...notificationSettings, subscriptions: on ? [...others, saved] : others };
+        return on ? json(saved) : new Response(null, { status: 204 });
+      },
+    ],
+    [
+      'PUT',
+      /^\/api\/v1\/notification\/devices\/me\/comment-alert$/,
+      (_m, body) => {
+        notificationSettings = { ...notificationSettings, commentAlertEnabled: Boolean(body.enabled) };
+        return json({ enabled: notificationSettings.commentAlertEnabled });
+      },
+    ],
     [
       'GET',
       /^\/api\/v1\/home$/,
@@ -926,6 +970,23 @@ export function createDemoServer(now: number = Date.now()) {
       },
     ],
     [
+      'PUT',
+      /^\/api\/v1\/members\/me\/interest-neighborhoods\/([^/]+)\/alias$/,
+      ([, id], body) => {
+        const key = decodeURIComponent(id);
+        if (!interests.includes(key)) {
+          return problem(404, 'NOT_FOUND', '관심 동네로 등록한 동네가 아닙니다.');
+        }
+        const alias = typeof body.alias === 'string' ? body.alias.trim() : '';
+        if (alias === '') {
+          aliases.delete(key);
+        } else {
+          aliases.set(key, alias);
+        }
+        return json(interestList());
+      },
+    ],
+    [
       'POST',
       /^\/api\/v1\/members\/me\/interest-neighborhoods\/merge$/,
       () => json({ interests: interestList(), skipped: [], discarded: [] }),
@@ -935,6 +996,7 @@ export function createDemoServer(now: number = Date.now()) {
       /^\/api\/v1\/members\/me\/interest-neighborhoods\/([^/]+)$/,
       ([, id]) => {
         interests = interests.filter((item) => item !== decodeURIComponent(id));
+        aliases.delete(decodeURIComponent(id));
         return json(interestList());
       },
     ],

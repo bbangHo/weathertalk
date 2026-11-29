@@ -7,8 +7,13 @@ export const colors = {
   onPrimary: '#FFFFFF',
   // 연한 강조 배경(선택된 항목 바탕, 남기기 시트 아이콘 바탕 등)
   primarySoft: '#E8F3FF',
+  // 밝은 바탕(하늘 위 반투명 카드·연파랑·회색) 위 파랑 글자. primary는 그 위에서 4.5:1이 안 돼(3.8~4.5) 글자에는 이 값을 쓴다.
+  // 가장 어두운 바탕인 skyTop 위에서도 4.69:1
+  primaryText: '#1A4CA8',
 
   background: '#F2F4F6',
+  /** background와 같은 색의 완전 투명(아래 고정 버튼 위 흐려지는 띠의 시작) */
+  backgroundClear: 'rgba(242, 244, 246, 0)',
   surface: '#FFFFFF',
   // 흰 카드 위·회색 바탕 위 어디서나 보이는 보조 버튼 바탕
   surfaceMuted: '#E8EBEF',
@@ -18,7 +23,8 @@ export const colors = {
   textSecondary: '#4E5968',
   textDisabled: '#A3ACB9',
 
-  danger: '#D93B3B',
+  // 반투명 카드·회색 버튼 바탕 위 4.5:1 이상(이전 #D93B3B는 3.8~4.4)
+  danger: '#C22F2F',
   warning: '#E59A1A',
   success: '#2E9E5B',
 
@@ -41,11 +47,31 @@ export const colors = {
   skyMid: '#D6EAFF',
   glass: 'rgba(255, 255, 255, 0.78)',
   glassEdge: 'rgba(255, 255, 255, 0.7)',
+  // 떠 있는 탭바 판(카드보다 조금 더 불투명)
+  tabBar: 'rgba(255, 255, 255, 0.9)',
+  // 그림자 색(하늘색 바탕에 어울리는 짙은 남색)
+  shadow: '#1B3A6B',
   // 예보 vs 주민 배너(색으로 뜻을 전하므로 불투명)
   warningSoft: '#FFF4E5',
   warningText: '#8A4B08',
+  // 로그인 수단 브랜드 색(카카오 노랑 + 검정 글자, 애플 검정)
+  kakao: '#FEE500',
+  kakaoText: '#191919',
+  apple: '#000000',
+  // 시트·대화상자 뒤를 가리는 반투명 검정
+  scrim: 'rgba(0, 0, 0, 0.4)',
+  // 사진 크게 보기 바탕(사진에 집중하도록 거의 불투명)
+  viewerBackdrop: 'rgba(0, 0, 0, 0.9)',
 } as const;
 
+/** 체질별 아바타 점 색(나 같은 사람 말풍선·인기글 작성자). 장식이라 글자 대비 기준은 받지 않는다 */
+export const sensitivityColors = {
+  COLD_SENSITIVE: '#64A8FF',
+  NORMAL: '#FFC342',
+  HEAT_SENSITIVE: '#FF8A65',
+} as const;
+
+// 간격·모서리·크기는 모두 4의 배수(기본 단위 4)
 export const spacing = {
   xs: 4,
   sm: 8,
@@ -58,25 +84,45 @@ export const spacing = {
 } as const;
 
 export const radii = {
-  sm: 6,
+  sm: 8,
   /** 버튼·입력칸 */
-  md: 14,
+  md: 12,
+  /** 버튼(A′ 높이 54 · 모서리 16) */
+  button: 16,
+  /** 말풍선(꼬리 쪽 한 모서리만 xs) */
+  bubble: 16,
   /** 카드 */
   lg: 24,
+  /** 홈 지금 날씨 카드 */
+  xl: 28,
   pill: 999,
+} as const;
+
+/** 말풍선 꼬리 모서리 */
+export const BUBBLE_TAIL_RADIUS = 4;
+
+/** 하늘 바탕 위 카드 그림자(시안 A′ 값) */
+export const shadows = {
+  card: { shadowColor: colors.shadow, shadowOpacity: 0.06, shadowRadius: 16, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
+  hero: { shadowColor: colors.shadow, shadowOpacity: 0.08, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
+  tabBar: { shadowColor: colors.shadow, shadowOpacity: 0.14, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
 } as const;
 
 export const typography = {
   display: { fontSize: 28, lineHeight: 36, fontWeight: '800' },
   /** 탭 첫 화면 큰 제목(홈 동네 이름) */
-  largeTitle: { fontSize: 34, lineHeight: 41, fontWeight: '800', letterSpacing: -0.7 },
-  /** 홈 날씨 카드의 큰 기온: 가늘게, 자간을 좁혀 */
-  hero: { fontSize: 96, lineHeight: 100, fontWeight: '300', letterSpacing: -4 },
-  title: { fontSize: 22, lineHeight: 30, fontWeight: '800' },
-  heading: { fontSize: 18, lineHeight: 26, fontWeight: '700' },
-  body: { fontSize: 15, lineHeight: 22, fontWeight: '400' },
-  caption: { fontSize: 13, lineHeight: 18, fontWeight: '400' },
+  largeTitle: { fontSize: 34, lineHeight: 40, fontWeight: '800', letterSpacing: -0.7 },
+  /** 홈 날씨 카드의 큰 기온: 시안 A′처럼 굵게, 자간을 좁혀 */
+  hero: { fontSize: 72, lineHeight: 80, fontWeight: '700', letterSpacing: -2 },
+  title: { fontSize: 22, lineHeight: 32, fontWeight: '800' },
+  heading: { fontSize: 18, lineHeight: 24, fontWeight: '700' },
+  body: { fontSize: 15, lineHeight: 24, fontWeight: '400' },
+  caption: { fontSize: 13, lineHeight: 20, fontWeight: '400' },
   button: { fontSize: 15, lineHeight: 20, fontWeight: '700' },
+  /** 말풍선 안 강조 한 줄(나 같은 사람 "조금 추워요") */
+  lead: { fontSize: 20, lineHeight: 28, fontWeight: '700' },
+  /** 하단 탭 라벨(최소 글자 크기 12) */
+  tabLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
 } as const;
 
 export type TypographyVariant = keyof typeof typography;

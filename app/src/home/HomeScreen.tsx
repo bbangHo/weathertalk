@@ -1,13 +1,12 @@
 // SCR-01 홈 (07 SCR-01, §1.4-4, §2, §7.3). 첫 실행이면 첫 실행 안내로, 보는 동네가 없으면 "동네를 골라 주세요".
 // 경로 파라미터 focus(hourly·field-report)면 그 섹션으로 스크롤해 강조한다.
-import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ErrorCodes, isApiError } from '@/api/errors';
-import { AppText, Button } from '@/components/ui';
+import { AppText, Button, SkyBackground } from '@/components/ui';
 import { useInterestNeighborhoods } from '@/neighborhood/hooks';
 import { useViewingState, viewingKindOf, viewingStore } from '@/neighborhood/viewingStore';
 import { routes } from '@/navigation/routes';
@@ -94,12 +93,7 @@ function HomeBody() {
   // A′: 하늘 그라데이션은 화면에 고정하고, 카드만 그 위로 스크롤한다.
   return (
     <View style={styles.root}>
-      <LinearGradient
-        colors={[colors.skyTop, colors.skyMid, colors.background]}
-        locations={[0, 0.35, 0.75]}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
+      <SkyBackground />
       <SafeAreaView style={styles.safe} edges={['top']}>
         <HomeContent
           home={home}

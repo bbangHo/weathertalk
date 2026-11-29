@@ -38,7 +38,7 @@ function run(state: SignupState, ...events: SignupEvent[]): SignupState {
 }
 
 describe('가입 단계 (07 §3 규칙 1·2)', () => {
-  it('신규: 제공자 인증 → 약관 → 민감도 → 완료(닉네임 안내) → 복귀', () => {
+  it('신규: 제공자 인증 → 약관 + 민감도(한 화면) → 완료(닉네임 안내) → 복귀', () => {
     let state = run(initialSignupState('signup'), { type: 'SIGNUP_NEEDED', ticket: 't1', terms: [service, marketing] });
     expect(state).toEqual({ step: 'terms', ticket: 't1', terms: [service, marketing] });
 
@@ -47,9 +47,6 @@ describe('가입 단계 (07 §3 규칙 1·2)', () => {
       { kind: 'SERVICE', version: 2, agreed: true },
       { kind: 'LOCATION_OPTIONAL', version: 1, agreed: false },
     ]);
-    state = run(state, { type: 'TERMS_CONFIRMED', agreements });
-    expect(state).toMatchObject({ step: 'sensitivity', ticket: 't1', agreements });
-
     state = run(state, { type: 'SIGNED_UP', nickname: '맑은하늘12', discarded: [] });
     expect(state).toEqual({ step: 'done', nickname: '맑은하늘12', discarded: [] });
     expect(run(state, { type: 'ACK' })).toEqual({ step: 'finished', reagreed: null });
@@ -92,7 +89,6 @@ describe('가입 단계 (07 §3 규칙 1·2)', () => {
     const state = run(
       initialSignupState('signup'),
       { type: 'SIGNUP_NEEDED', ticket: 't1', terms: [service] },
-      { type: 'TERMS_CONFIRMED', agreements: [] },
       { type: 'TICKET_INVALID', message: '다시 로그인해 주세요.' },
     );
     expect(state).toEqual({ step: 'provider', error: '다시 로그인해 주세요.' });

@@ -23,16 +23,15 @@ export function removeInterestId(ids: readonly string[], id: string): string[] {
   return ids.filter((item) => item !== id);
 }
 
-/** 한 칸 위(-1)·아래(+1)로. 범위를 벗어나면 그대로. */
-export function moveInterestId(ids: readonly string[], id: string, delta: -1 | 1): string[] {
+/** delta칸 위(-)·아래(+)로(끌어서 옮기면 여러 칸). 범위를 벗어나면 그대로. */
+export function moveInterestId(ids: readonly string[], id: string, delta: number): string[] {
   const from = ids.indexOf(id);
   const to = from + delta;
   if (from < 0 || to < 0 || to >= ids.length) {
     return [...ids];
   }
-  const next = [...ids];
-  next[from] = ids[to];
-  next[to] = id;
+  const next = ids.filter((item) => item !== id);
+  next.splice(to, 0, id);
   return next;
 }
 

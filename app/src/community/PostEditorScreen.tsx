@@ -3,15 +3,16 @@
 // - 수정은 원래 동네 그대로이며 위치가 필요 없다. 체감 기록은 해제만 할 수 있다.
 // - 본문 필수 1~max자(서버와 같은 값). 사진은 최대 max장, 모두 JPEG로 바꿔 올린다.
 // - 비회원도 들어와 쓸 수 있고, 올릴 때 초안을 남기고 가입 시트를 연다. 닫을 때는 "초안 남기기"를 묻는다.
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useNavigation } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Image, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { api } from '@/api';
 import { isApiError } from '@/api/errors';
 import { useIdempotencyKey } from '@/api/idempotency';
-import { AppText, Button, Screen, SectionState } from '@/components/ui';
+import { AppText, ModalHeader, Screen, SectionState, Toggle } from '@/components/ui';
 import { getAppParams } from '@/config/appParams';
 import { prepareWriteLocation } from '@/location/writeLocation';
 import { useNeighborhoodDetail } from '@/neighborhood/hooks';
@@ -21,7 +22,7 @@ import { useRestoredAction } from '@/pending/pendingAction';
 import { writeGate } from '@/pending/writeGate';
 import { Alert } from '@/platform/alert';
 import { queryKeys } from '@/query/queryKeys';
-import { colors, radii, spacing } from '@/theme';
+import { colors, radii, spacing, typography } from '@/theme';
 
 import { createPost, fetchPost, updatePost } from './api';
 import { AttachedFeelingView, PostImageView } from './components/PostParts';
@@ -48,7 +49,13 @@ let imageSeq = 0;
 const nextKey = () => `img-${++imageSeq}`;
 
 function toEditorImages(draft: PostDraft['images']): EditorImage[] {
-  return draft.map((image) => ({ key: nextKey(), localUri: image.localUri, imageId: image.imageId, url: null, error: null }));
+  return draft.map((image) => ({
+    key: nextKey(),
+    localUri: image.localUri,
+    imageId: image.imageId,
+    url: null,
+    error: null,
+  }));
 }
 
 function errorText(error: unknown, fallback: string): string {
@@ -67,13 +74,21 @@ export function PostEditorScreen({ postId, feelingRecordId: paramRecordId }: Pos
 function EditLoader({ postId }: { postId: string }) {
   const detail = useQuery({ queryKey: queryKeys.community.post(postId), queryFn: () => fetchPost(api, postId) });
   if (detail.isPending) {
-    return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+    return (
+      <View style={styles.root}>
+        <ModalHeader title="글 고치기" />
+        <ActivityIndicator style={styles.loading} color={colors.primary} />
+      </View>
+    );
   }
   if (detail.isError || !detail.data) {
     return (
-      <Screen>
-        <SectionState status="failed" failedMessage="글을 불러오지 못했어요" onRetry={() => detail.refetch()} />
-      </Screen>
+      <View style={styles.root}>
+        <ModalHeader title="글 고치기" />
+        <Screen>
+          <SectionState status="failed" failedMessage="글을 불러오지 못했어요" onRetry={() => detail.refetch()} />
+        </Screen>
+      </View>
     );
   }
   return <Editor mode={{ kind: 'edit', post: detail.data.post }} />;
@@ -93,7 +108,13 @@ function Editor({ mode }: { mode: Mode }) {
   const [body, setBody] = useState(editPost?.body ?? '');
   const [images, setImages] = useState<EditorImage[]>(
     editPost
-      ? editPost.images.map((image) => ({ key: nextKey(), localUri: null, imageId: image.imageId, url: image.url, error: null }))
+      ? editPost.images.map((image) => ({
+          key: nextKey(),
+          localUri: null,
+          imageId: image.imageId,
+          url: image.url,
+          error: null,
+        }))
       : [],
   );
   const [feelingRecordId, setFeelingRecordId] = useState<string | null>(
@@ -262,7 +283,11 @@ function Editor({ mode }: { mode: Mode }) {
         result[index] = { ...image, imageId: uploaded.imageId, url: uploaded.url, error: null };
         setImages([...result]);
         // 올린 이미지 ID를 초안에 남겨 중간에 끊겨도 다시 올리지 않게 한다.
-        await saveDraft({ body, images: result.map((i) => ({ localUri: i.localUri, imageId: i.imageId })), feelingRecordId });
+        await saveDraft({
+          body,
+          images: result.map((i) => ({ localUri: i.localUri, imageId: i.imageId })),
+          feelingRecordId,
+        });
       } catch (cause) {
         if (cause instanceof ImageUploadError) {
           result[index] = { ...image, error: cause.message };
@@ -351,52 +376,80 @@ function Editor({ mode }: { mode: Mode }) {
   const neighborhoodLine = editPost
     ? `${editPost.neighborhood.shortName} · 글의 동네는 바꿀 수 없어요`
     : currentId
-      ? `${currentName.data?.fullName ?? '현재 동네'} (현재 동네)`
+      ? `${currentName.data?.eupmyeondongName ?? '현재 동네'}(현재 동네)에 올라가요`
       : '올릴 때 현재 동네를 확인해요';
+  const submitDisabled = !check.valid || adding || submitting;
 
+  // A′: 흰 바탕 한 장. 올리기는 머리 오른쪽, 사진은 카메라 칸, 체감 기록 첨부는 스위치
   return (
-    <Screen>
-      <View style={styles.block}>
-        <AppText variant="caption" tone="secondary">
-          {isEdit ? '글 고치기' : '글은 지금 있는 동네(현재 동네)에 올라가요'}
-        </AppText>
-        <AppText variant="heading" testID="editor-neighborhood">
-          {neighborhoodLine}
-        </AppText>
+    <View style={styles.page}>
+      <ModalHeader
+        title={isEdit ? '글 고치기' : '글쓰기'}
+        right={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: submitDisabled, busy: submitting }}
+            disabled={submitDisabled}
+            hitSlop={8}
+            onPress={submit}
+            testID="editor-submit"
+          >
+            {submitting ? (
+              <ActivityIndicator color={colors.primary} />
+            ) : (
+              <AppText
+                variant="button"
+                tone={submitDisabled ? 'disabled' : 'primary'}
+                style={!submitDisabled && styles.submit}
+              >
+                {error ? '다시 시도' : isEdit ? '수정 완료' : '올리기'}
+              </AppText>
+            )}
+          </Pressable>
+        }
+      />
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.where}>
+          <Ionicons name="location" size={16} color={colors.primaryText} />
+          <AppText variant="caption" style={styles.whereText} testID="editor-neighborhood">
+            {neighborhoodLine}
+          </AppText>
+        </View>
         {notice ? (
           <AppText tone="primary" testID="editor-notice">
             {notice}
           </AppText>
         ) : null}
-      </View>
 
-      <TextInput
-        style={styles.input}
-        value={body}
-        onChangeText={(text) => {
-          setBody(text);
-          setError(null);
-        }}
-        multiline
-        placeholder="동네 이웃에게 지금 날씨 이야기를 남겨 보세요"
-        placeholderTextColor={colors.textDisabled}
-        testID="editor-body"
-      />
-      <AppText
-        variant="caption"
-        tone={check.remaining < 0 ? 'danger' : 'secondary'}
-        testID="editor-remaining"
-      >{`${check.remaining}자 남음`}</AppText>
+        <TextInput
+          style={styles.input}
+          value={body}
+          onChangeText={(text) => {
+            setBody(text);
+            setError(null);
+          }}
+          multiline
+          placeholder="지금 동네 날씨, 이웃과 나눠 보세요"
+          placeholderTextColor={colors.textDisabled}
+          testID="editor-body"
+        />
+        <AppText
+          variant="caption"
+          tone={check.remaining < 0 ? 'danger' : 'secondary'}
+          style={styles.remaining}
+          testID="editor-remaining"
+        >{`${check.remaining}자 남음`}</AppText>
 
-      <View style={styles.block}>
-        <AppText variant="heading">{`사진 ${images.length}/${params.maxPostImages}`}</AppText>
         <View style={styles.images}>
           {images.map((image, index) => (
             <View key={image.key} style={styles.imageBox} testID={`editor-image-${index}`}>
               {image.localUri ? (
                 <Image source={{ uri: image.localUri }} style={styles.thumb} accessibilityLabel="고른 사진" />
               ) : image.imageId ? (
-                <PostImageView image={{ imageId: image.imageId, url: image.url, width: null, height: null }} size={88} />
+                <PostImageView
+                  image={{ imageId: image.imageId, url: image.url, width: null, height: null }}
+                  size={88}
+                />
               ) : null}
               {image.error ? (
                 <AppText variant="caption" tone="danger" testID={`editor-image-error-${index}`}>
@@ -415,86 +468,120 @@ function Editor({ mode }: { mode: Mode }) {
               </Pressable>
             </View>
           ))}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="사진 추가"
+            accessibilityState={{ disabled: remaining <= 0 || submitting, busy: adding }}
+            disabled={remaining <= 0 || submitting || adding}
+            onPress={addImages}
+            style={[styles.addImage, (remaining <= 0 || submitting) && styles.addImageOff]}
+            testID="editor-add-image"
+          >
+            {adding ? (
+              <ActivityIndicator color={colors.primary} />
+            ) : (
+              <Ionicons name="camera-outline" size={24} color={colors.textSecondary} />
+            )}
+            <AppText variant="caption" tone="secondary">{`${images.length}/${params.maxPostImages}`}</AppText>
+          </Pressable>
         </View>
-        <Button
-          title="사진 추가"
-          variant="secondary"
-          onPress={addImages}
-          disabled={remaining <= 0 || submitting}
-          pending={adding}
-          testID="editor-add-image"
-        />
-      </View>
 
-      <View style={styles.block}>
         {isEdit ? (
-          attached && !detach ? (
-            <>
-              <AttachedFeelingView record={attached} />
-              <Button title="체감 기록 떼기" variant="secondary" onPress={() => setDetach(true)} testID="editor-detach" />
-            </>
-          ) : attached ? (
-            <AppText tone="secondary">체감 기록을 떼고 저장해요</AppText>
+          attached ? (
+            <View style={styles.attached}>
+              <Ionicons name="thermometer-outline" size={20} color={colors.primaryText} />
+              <View style={styles.attachedBody}>
+                <AppText variant="caption" style={styles.attachedText}>
+                  {detach ? '체감 기록을 떼고 저장해요' : '체감 기록을 함께 올려요'}
+                </AppText>
+                {detach ? null : <AttachedFeelingView record={attached} />}
+              </View>
+              <Toggle
+                value={!detach}
+                onChange={(on) => {
+                  setDetach(!on);
+                  if (on) {
+                    setAttached(editPost?.attachedFeelingRecord ?? null);
+                  }
+                }}
+                accessibilityLabel="체감 기록 함께 올리기"
+                testID="editor-detach"
+              />
+            </View>
           ) : null
         ) : feelingRecordId ? (
-          <>
-            <AppText testID="editor-feeling-attached">방금 남긴 체감 기록을 함께 올려요</AppText>
-            <Button
-              title="체감 기록 떼기"
-              variant="secondary"
-              onPress={() => setFeelingRecordId(null)}
+          <View style={styles.attached}>
+            <Ionicons name="thermometer-outline" size={20} color={colors.primaryText} />
+            <AppText
+              variant="caption"
+              style={[styles.attachedBody, styles.attachedText]}
+              testID="editor-feeling-attached"
+            >
+              방금 남긴 체감 기록을 함께 올려요
+            </AppText>
+            {/* 끄면 이 글에서 기록을 뗀다(다시 붙이려면 체감 기록 화면의 "글로도 남기기") */}
+            <Toggle
+              value
+              onChange={() => setFeelingRecordId(null)}
+              accessibilityLabel="체감 기록 함께 올리기"
               testID="editor-detach"
             />
-          </>
+          </View>
         ) : (
           <AppText variant="caption" tone="secondary">
-            체감 기록을 남긴 뒤 &apos;글로도 남기기&apos;를 누르면 글에 함께 붙일 수 있어요
+            체감 기록을 남길 때 &apos;글로도 남기기&apos;를 켜면 글에 함께 붙일 수 있어요
           </AppText>
         )}
-      </View>
 
-      {error ? (
-        <AppText tone="danger" accessibilityRole="alert" testID="editor-error">
-          {error}
-        </AppText>
-      ) : null}
-      <Button
-        title={error ? '다시 시도' : isEdit ? '수정 완료' : '올리기'}
-        onPress={submit}
-        disabled={!check.valid || adding}
-        pending={submitting}
-        testID="editor-submit"
-      />
-      {/* attached 상태는 수정 화면에서만 바뀐다 */}
-      {isEdit && detach ? (
-        <Button
-          title="떼기 취소"
-          variant="secondary"
-          onPress={() => {
-            setDetach(false);
-            setAttached(editPost?.attachedFeelingRecord ?? null);
-          }}
-        />
-      ) : null}
-    </Screen>
+        {error ? (
+          <AppText tone="danger" accessibilityRole="alert" testID="editor-error">
+            {error}
+          </AppText>
+        ) : null}
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.background },
+  page: { flex: 1, backgroundColor: colors.surface },
   loading: { marginTop: spacing.xl },
-  block: { gap: spacing.sm },
+  content: { padding: spacing.lg, gap: spacing.md },
+  submit: { color: colors.primaryText },
+  where: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  whereText: { flex: 1, color: colors.primaryText },
+  // A′: 테두리 없는 입력(흰 바탕 그대로)
   input: {
-    minHeight: 160,
+    minHeight: 240,
     textAlignVertical: 'top',
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.md,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
     color: colors.textPrimary,
-    fontSize: 15,
+    fontSize: typography.body.fontSize,
+    lineHeight: typography.body.lineHeight,
   },
+  remaining: { textAlign: 'right' },
   images: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   imageBox: { width: 88, gap: 2 },
-  thumb: { width: 88, height: 88, borderRadius: radii.sm, backgroundColor: colors.disabledBackground },
+  thumb: { width: 88, height: 88, borderRadius: radii.lg, backgroundColor: colors.disabledBackground },
+  // 카메라 칸: 회색 둥근 판 + 장수
+  addImage: {
+    width: 88,
+    height: 88,
+    borderRadius: radii.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    backgroundColor: colors.surfaceMuted,
+  },
+  addImageOff: { opacity: 0.45 },
+  attached: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+  },
+  attachedBody: { flex: 1, gap: spacing.xs },
+  attachedText: { color: colors.primaryText, fontWeight: '700' },
 });

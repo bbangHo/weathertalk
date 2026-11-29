@@ -145,7 +145,7 @@ describe('가입 유도 (07 §3)', () => {
     const { calls } = server(() => undefined);
     await openSignupFromFeedback();
     // 제공자 버튼은 준비 중(A5), 개발 빌드에는 개발 로그인
-    expect(screen.getByText('카카오로 계속하기 (준비 중)')).toBeTruthy();
+    expect(screen.getByText('카카오로 시작하기 (준비 중)')).toBeTruthy();
     expect(screen.getByTestId('dev-login')).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('signup-cancel'));
@@ -155,7 +155,7 @@ describe('가입 유도 (07 §3)', () => {
     expect(feedbackPosts(calls)).toHaveLength(0);
   });
 
-  it('신규 가입: 약관 → 민감도(기기 값 미리 선택) → 닉네임 안내 → 복귀, 피드백은 자동 제출하지 않는다', async () => {
+  it('신규 가입: 약관 + 민감도(기기 값 미리 선택) 한 화면 → 닉네임 안내 → 복귀, 피드백은 자동 제출하지 않는다', async () => {
     const { calls } = server((call, url) => {
       if (url.pathname === '/api/v1/dev/login') {
         return jsonResponse(200, {
@@ -178,12 +178,13 @@ describe('가입 유도 (07 §3)', () => {
     await devLogin();
 
     expect(await screen.findByTestId('signup-terms')).toBeTruthy();
-    expect(screen.getByTestId('terms-submit').props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(screen.getByTestId('terms-SERVICE'));
-    fireEvent.press(screen.getByTestId('terms-submit'));
-
-    expect(await screen.findByTestId('signup-sensitivity')).toBeTruthy();
+    expect(screen.getByTestId('signup-sensitivity')).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId('sensitivity-NORMAL').props.accessibilityState.selected).toBe(true));
+    // 필수 약관에 동의하기 전에는 가입 버튼이 꺼져 있다
+    expect(screen.getByTestId('signup-submit').props.accessibilityState.disabled).toBe(true);
+    fireEvent.press(screen.getByTestId('terms-SERVICE'));
+    // 가입 전 피드백(체감 답)을 이어서 남긴다는 문구
+    expect(screen.getByText('가입하고 체감 답 남기기')).toBeTruthy();
     fireEvent.press(screen.getByTestId('signup-submit'));
 
     expect(await screen.findByText("닉네임은 '맑은하늘12'이에요. 마이페이지에서 바꿀 수 있어요.")).toBeTruthy();
@@ -229,8 +230,8 @@ describe('가입 유도 (07 §3)', () => {
     await openSignupFromFeedback();
     await devLogin();
     fireEvent.press(await screen.findByTestId('terms-SERVICE'));
-    fireEvent.press(screen.getByTestId('terms-submit'));
-    fireEvent.press(await screen.findByTestId('signup-submit'));
+    fireEvent.press(screen.getByTestId('sensitivity-NORMAL'));
+    fireEvent.press(screen.getByTestId('signup-submit'));
 
     expect(await screen.findByText('SIGNUP_TICKET_INVALID 안내')).toBeTruthy();
     expect(screen.getByTestId('dev-login')).toBeTruthy();
@@ -282,7 +283,7 @@ describe('개발 전용 로그인 노출 (07 §4 규칙 4)', () => {
   it('DEV_ENTRY_ENABLED=false면 개발 로그인이 없다', () => {
     const view = renderSignup(false);
     expect(view.queryByTestId('dev-login')).toBeNull();
-    expect(view.getByText('구글로 계속하기 (준비 중)')).toBeTruthy();
+    expect(view.getByText('구글로 시작하기 (준비 중)')).toBeTruthy();
     view.unmount();
   });
 
@@ -315,10 +316,10 @@ describe('빌드 대상별 로그인 수단 (앱인토스: 토스 식별키)', (
       </QueryClientProvider>,
     );
 
-    expect(view.queryByText('구글로 계속하기 (준비 중)')).toBeNull();
+    expect(view.queryByText('구글로 시작하기 (준비 중)')).toBeNull();
     fireEvent.press(view.getByTestId('provider-toss'));
 
-    expect(await view.findByText('약관에 동의해 주세요')).toBeTruthy();
+    expect(await view.findByText('거의 다 됐어요')).toBeTruthy();
     expect(login).toHaveBeenCalledTimes(1);
     view.unmount();
   });

@@ -3,9 +3,11 @@ import type { ApiClient } from '@/api/client';
 
 import {
   type CurrentNeighborhoodResponse,
+  type InterestNeighborhoodResponse,
   type MergeResponse,
   type NeighborhoodResponse,
   type NeighborhoodSummary,
+  toInterest,
   toSummary,
 } from './types';
 
@@ -56,24 +58,35 @@ export async function getNeighborhoods(api: ApiClient, ids: readonly string[]): 
 
 export const memberInterestApi = {
   async list(api: ApiClient): Promise<NeighborhoodSummary[]> {
-    return (await api.get<NeighborhoodResponse[]>(INTEREST_PATH)).map(toSummary);
+    return (await api.get<InterestNeighborhoodResponse[]>(INTEREST_PATH)).map(toInterest);
   },
   async add(api: ApiClient, neighborhoodId: string): Promise<NeighborhoodSummary[]> {
-    return (await api.post<NeighborhoodResponse[]>(INTEREST_PATH, { neighborhoodId })).map(toSummary);
+    return (await api.post<InterestNeighborhoodResponse[]>(INTEREST_PATH, { neighborhoodId })).map(toInterest);
   },
   async remove(api: ApiClient, neighborhoodId: string): Promise<NeighborhoodSummary[]> {
-    return (await api.delete<NeighborhoodResponse[]>(`${INTEREST_PATH}/${encodeURIComponent(neighborhoodId)}`)).map(
-      toSummary,
-    );
+    return (
+      await api.delete<InterestNeighborhoodResponse[]>(`${INTEREST_PATH}/${encodeURIComponent(neighborhoodId)}`)
+    ).map(toInterest);
   },
   async reorder(api: ApiClient, neighborhoodIds: readonly string[]): Promise<NeighborhoodSummary[]> {
-    return (await api.put<NeighborhoodResponse[]>(`${INTEREST_PATH}/order`, { neighborhoodIds })).map(toSummary);
+    return (await api.put<InterestNeighborhoodResponse[]>(`${INTEREST_PATH}/order`, { neighborhoodIds })).map(
+      toInterest,
+    );
+  },
+  /** 별칭 바꾸기. null이면 지운다 */
+  async rename(api: ApiClient, neighborhoodId: string, alias: string | null): Promise<NeighborhoodSummary[]> {
+    return (
+      await api.put<InterestNeighborhoodResponse[]>(`${INTEREST_PATH}/${encodeURIComponent(neighborhoodId)}/alias`, {
+        alias,
+      })
+    ).map(toInterest);
   },
   async merge(
     api: ApiClient,
     neighborhoodIds: readonly string[],
+    aliases: Record<string, string> = {},
   ): Promise<{ interests: NeighborhoodSummary[]; skipped: string[]; discarded: string[] }> {
-    const response = await api.post<MergeResponse>(`${INTEREST_PATH}/merge`, { neighborhoodIds });
-    return { interests: response.interests.map(toSummary), skipped: response.skipped, discarded: response.discarded };
+    const response = await api.post<MergeResponse>(`${INTEREST_PATH}/merge`, { neighborhoodIds, aliases });
+    return { interests: response.interests.map(toInterest), skipped: response.skipped, discarded: response.discarded };
   },
 };

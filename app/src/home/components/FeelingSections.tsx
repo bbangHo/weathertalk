@@ -2,7 +2,7 @@
 // 내 그룹 강조·옷 추천 기준 그룹은 home 응답(personal)을 그대로 쓴다. 판단은 하지 않는다(§1.5).
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { api } from '@/api';
@@ -16,7 +16,7 @@ import type { ViewingKind } from '@/neighborhood/viewingStore';
 import { useRestoredAction } from '@/pending/pendingAction';
 import { queryKeys } from '@/query/queryKeys';
 import { generalStore, type TemperatureSensitivity } from '@/storage';
-import { colors, radii, spacing } from '@/theme';
+import { BUBBLE_TAIL_RADIUS, colors, radii, sensitivityColors, spacing, typography } from '@/theme';
 
 import { kstTimeText } from '../format';
 import { uiStatus } from '../hourly';
@@ -33,7 +33,8 @@ const GROUP_COLOR: Record<TemperatureSensitivity, string> = {
   COLD_SENSITIVE: colors.coldSensitive,
 };
 
-// 추움 → 맞음 → 더움 순서(A′). 처음엔 아무것도 고르지 않은 상태다.
+// 추움 → 맞음 → 더움 순서. 처음엔 아무것도 고르지 않은 상태다.
+// 세 답은 같은 회색 바탕·검정 글자: 색으로 어느 답을 권하지 않는다(정직한 응답을 받기 위한 중립 기본값).
 const ANSWERS: { answer: FeedbackAnswer; label: string }[] = [
   { answer: 'COLDER', label: '더 추워요' },
   { answer: 'RIGHT', label: '맞아요' },
@@ -54,7 +55,7 @@ function usePickGuestSensitivity() {
   };
 }
 
-// ── A′ 날씨 카드 안 한 줄: 내 그룹(없으면 기준 그룹) 체감과 그 출처. 누르면 아래 3그룹 카드로 ──
+// ── C+ 말풍선: 내 그룹(없으면 기준 그룹) 체감과 그 출처(사회적 증거). 오른쪽 '체질별 ›'로 3그룹 결과를 펼친다 ──
 
 /** 한 줄 요약에 쓰는 해요체 체감 문구(서버 태그 이름 그대로 대응) */
 const TEMPERATURE_PHRASE: Record<string, string> = {
@@ -77,7 +78,7 @@ function sourceDetail(feeling: SensitivityFeeling): string {
   return `${SOURCE_TEXT[feeling.source]} · 이 동네 기록이 아직 적어요`;
 }
 
-export function NeighborsSummaryRow({ home, onPress }: { home: HomeView; onPress: () => void }) {
+export function NeighborsSummaryRow({ home }: { home: HomeView }) {
   const label = useHomeTagLabeler();
   const groups = home.sensitivityFeelings.data?.groups ?? [];
   const mine = home.personal.highlightedGroup;
@@ -90,27 +91,18 @@ export function NeighborsSummaryRow({ home, onPress }: { home: HomeView; onPress
   const tag = TEMPERATURE_PHRASE[feeling.temperatureTag] ?? label(feeling.temperatureTag);
   const source = sourceDetail(feeling);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${who} ${tag}, ${source}. 체질별 체감 보기`}
-      onPress={onPress}
-      style={({ pressed }) => [styles.summary, pressed && styles.summaryPressed]}
-      testID="neighbors-summary"
-    >
-      <View style={styles.summaryBadge}>
-        <Ionicons name="people-outline" size={18} color={colors.primary} />
-      </View>
-      <View style={styles.summaryText}>
-        <AppText>
-          {`${who} `}
-          <AppText style={styles.summaryTag}>{tag}</AppText>
+    <View accessible accessibilityLabel={`${who} ${tag}, ${source}`} style={styles.summary} testID="neighbors-summary">
+      <View style={[styles.avatar, { backgroundColor: sensitivityColors[group] }]} />
+      <View style={styles.bubble}>
+        <AppText variant="caption" tone="secondary">
+          {who}
         </AppText>
+        <AppText style={styles.summaryTag}>{tag}</AppText>
         <AppText variant="caption" tone="secondary">
           {source}
         </AppText>
       </View>
-      <Ionicons name="chevron-forward" size={16} color={colors.textDisabled} />
-    </Pressable>
+    </View>
   );
 }
 
@@ -137,26 +129,26 @@ export function SensitivityFeelingsSection({
 
   const [showGroups, setShowGroups] = useState(false);
 
-  // A′: 내 그룹 결과는 날씨 카드 한 줄에 있으니 여기서는 내 느낌 남기기가 먼저다. 체질별 결과는 한 단계 안쪽.
+  // C+: 나 같은 사람 말풍선 → 나는 어때요? 답 버튼. 체질별 결과는 한 단계 안쪽.
   return (
-    <Card title="지금 내 느낌은?" testID="section-sensitivity-feelings">
+    <Card testID="section-sensitivity-feelings">
       <SectionState status={status} onRetry={onRetry}>
-        {mine === null && !isMember ? <SensitivityChips /> : null}
-        {myFeeling ? (
-          <FeedbackArea home={home} shown={myFeeling} viewingKind={viewingKind} isMember={isMember} label={label} />
-        ) : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: showGroups }}
-          onPress={() => setShowGroups((value) => !value)}
-          style={styles.groupsToggle}
-          testID="feelings-groups-toggle"
-        >
-          <AppText variant="caption" tone="secondary" style={styles.groupsToggleText}>
-            {showGroups ? '체질별 결과 접기' : '체질별 결과 보기'}
-          </AppText>
-          <Ionicons name={showGroups ? 'chevron-up' : 'chevron-forward'} size={14} color={colors.textDisabled} />
-        </Pressable>
+        <View style={styles.meRow}>
+          <NeighborsSummaryRow home={home} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={showGroups ? '체질별 결과 접기' : '체질별 결과 보기'}
+            accessibilityState={{ expanded: showGroups }}
+            onPress={() => setShowGroups((value) => !value)}
+            style={styles.groupsToggle}
+            testID="feelings-groups-toggle"
+          >
+            <AppText variant="caption" tone="secondary" style={styles.groupsToggleText}>
+              체질별
+            </AppText>
+            <Ionicons name={showGroups ? 'chevron-up' : 'chevron-forward'} size={16} color={colors.textSecondary} />
+          </Pressable>
+        </View>
         {showGroups ? (
           <View style={styles.groups}>
             {SENSITIVITY_ORDER.map((group) => (
@@ -169,6 +161,10 @@ export function SensitivityFeelingsSection({
               />
             ))}
           </View>
+        ) : null}
+        {mine === null && !isMember ? <SensitivityChips /> : null}
+        {myFeeling ? (
+          <FeedbackArea home={home} shown={myFeeling} viewingKind={viewingKind} isMember={isMember} label={label} />
         ) : null}
       </SectionState>
     </Card>
@@ -259,8 +255,12 @@ function FeedbackArea({
 
   return (
     <View style={styles.feedback} testID="feedback-area">
-      <AppText variant="caption" tone="secondary" testID="feedback-question">
-        {`나 같은 사람은 '${TEMPERATURE_PHRASE[shown.temperatureTag] ?? label(shown.temperatureTag) ?? ''}'래요. 나는 어땠나요?`}
+      <AppText
+        style={styles.question}
+        testID="feedback-question"
+        accessibilityLabel={`나 같은 사람은 '${TEMPERATURE_PHRASE[shown.temperatureTag] ?? label(shown.temperatureTag) ?? ''}'래요. 나는 어때요?`}
+      >
+        나는 어때요?
       </AppText>
       {restoredNotice ? (
         <AppText tone="primary" testID="feedback-restored">
@@ -272,7 +272,7 @@ function FeedbackArea({
           <View key={answer} style={styles.answer}>
             <Button
               title={text}
-              variant="plain"
+              variant="secondary"
               disabled={!available}
               onPress={() => {
                 setRestoredNotice(null);
@@ -327,11 +327,14 @@ export function OutfitSection({
   home,
   onRetry,
   onPickSensitivity,
+  children,
 }: {
   home: HomeView;
   onRetry: Retry;
   /** '내 민감도 고르기' → 4번 선택 칩으로 */
   onPickSensitivity: () => void;
+  /** 카드 아래에 붙일 내용(C+: 어제와 비교 한 줄) */
+  children?: ReactNode;
 }) {
   const label = useHomeTagLabeler();
   const { outfit, departureOutfit, personal } = home;
@@ -357,7 +360,7 @@ export function OutfitSection({
       >
         {recommendation ? (
           <View style={styles.lines}>
-            <AppText>{outfitText(recommendation.outfit)}</AppText>
+            <OutfitChips outfit={recommendation.outfit} />
             {recommendation.outfit.guide ? <AppText tone="secondary">{recommendation.outfit.guide}</AppText> : null}
           </View>
         ) : null}
@@ -391,7 +394,22 @@ export function OutfitSection({
           )}
         </View>
       ) : null}
+      {children}
     </Card>
+  );
+}
+
+/** C+: 옷 이름을 칩으로. 빈 칸(없음)은 그리지 않는다 */
+function OutfitChips({ outfit }: { outfit: Outfit }) {
+  const items = [...outfit.outer, ...outfit.top, ...outfit.bottom, ...outfit.accessories];
+  return (
+    <View style={styles.chips} accessibilityLabel={outfitText(outfit)} testID="outfit-chips">
+      {items.map((item) => (
+        <View key={item} style={styles.outfitChip}>
+          <AppText style={styles.outfitChipText}>{item}</AppText>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -403,16 +421,20 @@ export function YesterdaySection({ home, onRetry }: { home: HomeView; onRetry: R
   const comparable = data?.comparable === true && Boolean(data.phrase);
   const status = uiStatus(section) === 'ok' && !comparable ? 'empty' : uiStatus(section);
   return (
-    <Card title="어제와 비교" testID="section-yesterday">
+    // C+: 옷차림 카드 아래 한 줄로 붙는다(카드 따로 없음)
+    <View style={styles.yesterday} testID="section-yesterday">
+      <AppText variant="caption" tone="secondary" style={styles.groupsToggleText}>
+        어제와 비교
+      </AppText>
       <SectionState
         status={status}
         emptyMessage="어제와 비교할 정보가 없어요"
         failedMessage={failedText(section)}
         onRetry={onRetry}
       >
-        {comparable ? <AppText>{data!.phrase}</AppText> : null}
+        {comparable ? <AppText style={styles.yesterdayText}>{data!.phrase}</AppText> : null}
       </SectionState>
-    </Card>
+    </View>
   );
 }
 
@@ -494,52 +516,59 @@ export function CalibrationOfferCard({ section }: { section: HomeSection<Calibra
 }
 
 const styles = StyleSheet.create({
-  summary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    borderRadius: radii.md,
-  },
-  summaryPressed: { opacity: 0.6 },
-  summaryBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: radii.pill,
+  meRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
+  summary: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
+  avatar: { width: 32, height: 32, borderRadius: radii.pill },
+  // 시안: 연파랑 말풍선, 꼬리(왼쪽 아래)만 좁은 모서리
+  bubble: {
+    flexShrink: 1,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.bubble,
+    borderBottomLeftRadius: BUBBLE_TAIL_RADIUS,
     backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  summaryText: { flex: 1, gap: 1 },
-  summaryTag: { color: colors.primary, fontWeight: '700' },
+  summaryTag: { ...typography.lead, color: colors.textPrimary },
+  question: { fontWeight: '700' },
+  outfitChip: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceMuted,
+  },
+  outfitChipText: { fontWeight: '700' },
+  yesterday: {
+    gap: spacing.xs,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  yesterdayText: { fontWeight: '700', color: colors.primaryText },
   groups: { flexDirection: 'row', gap: spacing.sm },
-  groupsToggle: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 32, marginTop: spacing.xs },
-  groupsToggleText: { flex: 1, fontWeight: '700' },
+  // 44×44 터치 영역
+  groupsToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.xs, minHeight: 44, minWidth: 44 },
+  groupsToggleText: { fontWeight: '700' },
   group: {
     flex: 1,
-    gap: 2,
+    gap: spacing.xs,
     padding: spacing.sm,
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  chipsBox: { gap: spacing.sm, marginTop: spacing.sm },
+  chipsBox: { gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
     borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.primary,
   },
-  feedback: { gap: spacing.sm, marginTop: spacing.md },
-  answers: {
-    flexDirection: 'row',
-    gap: 2,
-    padding: 3,
-    borderRadius: radii.md,
-    backgroundColor: colors.surfaceMuted,
-  },
+  feedback: { gap: spacing.md },
+  answers: { flexDirection: 'row', gap: spacing.sm },
   answer: { flex: 1 },
   lines: { gap: spacing.xs },
 });

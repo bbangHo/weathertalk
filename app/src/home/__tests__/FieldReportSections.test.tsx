@@ -38,6 +38,9 @@ describe('예보 vs 주민 차이 배지', () => {
   it('badge=true인 축만, 서버가 준 기준 값·출처·근거 시각·주민 다수 의견 그대로 보여준다', () => {
     renderHome(
       homeView({
+        fieldReports: ok(
+          fieldReportStatus({ axes: [axisStatus('SKY_PRECIPITATION', [['RAIN', 4]]), axisStatus('AIR', [['DUST_BAD', 3]])] }),
+        ),
         divergence: ok(
           divergence([
             axisDivergence({
@@ -69,10 +72,14 @@ describe('예보 vs 주민 차이 배지', () => {
     );
     const precipitation = within(screen.getByTestId('divergence-PRECIPITATION'));
     expect(precipitation.getByText('예보는 강수 없음, 주민 제보는 비')).toBeTruthy();
-    expect(precipitation.getByText('08:00 예보 기준 · 주민 5명 중 4명')).toBeTruthy();
+    // 근거(기준 시각·주민 수)는 화면에서 빼고 읽어 주기에만 둔다
+    expect(precipitation.queryByText('08:00 예보 기준 · 주민 5명 중 4명')).toBeNull();
+    expect(screen.getByTestId('divergence-PRECIPITATION').props.accessibilityLabel).toContain('08:00 예보 기준 · 주민 5명 중 4명');
+    // 강수 차이는 하늘·강수 줄, 대기 차이는 대기 줄에 붙는다
+    expect(within(screen.getByTestId('field-axis-SKY_PRECIPITATION')).getByTestId('divergence-PRECIPITATION')).toBeTruthy();
+    expect(within(screen.getByTestId('field-axis-AIR')).getByTestId('divergence-AIR')).toBeTruthy();
     const air = within(screen.getByTestId('divergence-AIR'));
     expect(air.getByText('측정값은 좋음, 주민 제보는 미세먼지 나쁨')).toBeTruthy();
-    expect(air.getByText('11:00 측정 기준 · 주민 3명 중 3명')).toBeTruthy();
     expect(screen.queryByTestId('divergence-SKY')).toBeNull();
   });
 
@@ -97,7 +104,7 @@ describe('예보 vs 주민 차이 배지', () => {
 });
 
 describe('현장 제보 현황', () => {
-  it('축별 제보자 수·종류별 수·많은 의견·최근 제보 시각·내 제보를 보여주고, 버튼은 현장 제보 화면을 연다', () => {
+  it('축별 종류별 수·내 제보만 보여주고(많은 의견·최근 제보 시각은 빼고), 버튼은 현장 제보 화면을 연다', () => {
     renderHome(
       homeView({
         fieldReports: ok(
@@ -109,9 +116,9 @@ describe('현장 제보 현황', () => {
       }),
     );
     const sky = within(screen.getByTestId('field-axis-SKY_PRECIPITATION'));
-    expect(sky.getByText('4명 · 비 3명, 흐림 1명')).toBeTruthy();
-    expect(sky.getByText('많은 의견: 비')).toBeTruthy();
-    expect(sky.getByText('11:50 최근 제보')).toBeTruthy();
+    expect(sky.getByText('비 3명 · 흐림 1명')).toBeTruthy();
+    expect(sky.queryByText('많은 의견: 비')).toBeNull();
+    expect(sky.queryByText('11:50 최근 제보')).toBeNull();
     expect(sky.getByText('내 제보: 비')).toBeTruthy();
     expect(within(screen.getByTestId('field-axis-AIR')).getByText('아직 제보가 없어요')).toBeTruthy();
 
@@ -119,11 +126,18 @@ describe('현장 제보 현황', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/field-report');
   });
 
-  it('제보가 없으면(EMPTY) 안내 + 제보 버튼', () => {
+  it('제보가 없으면(EMPTY) 안내 + 제보 버튼 — 현재 동네면 첫 제보를 권한다', () => {
     renderHome(homeView({ fieldReports: { status: 'EMPTY', data: fieldReportStatus(), failure: null } }));
     const section = within(screen.getByTestId('section-field-reports'));
-    expect(section.getByText('아직 이 동네 현장 제보가 없어요')).toBeTruthy();
+    expect(section.getByText('아직 제보가 없어요. 첫 제보를 남기면 이웃이 바로 볼 수 있어요')).toBeTruthy();
     expect(section.getByText('지금 날씨 제보하기')).toBeTruthy();
+  });
+
+  it('다른 동네를 보는 중이면 빈 상태에 제보를 권하지 않는다', () => {
+    renderHome(homeView({ fieldReports: { status: 'EMPTY', data: fieldReportStatus(), failure: null } }), {
+      viewingKind: 'searched',
+    });
+    expect(within(screen.getByTestId('section-field-reports')).getByText('아직 이 동네 현장 제보가 없어요')).toBeTruthy();
   });
 
   it('실패(FAILED)면 다시 시도', () => {

@@ -5,17 +5,22 @@ import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { useWideLayout } from '@/platform/wideLayout';
 import { colors, spacing } from '@/theme';
 
+import { SkyBackground } from './SkyBackground';
+
 export type ScreenProps = {
   children: ReactNode;
   /** 헤더가 있는 화면은 위쪽 안전 영역을 헤더가 처리하므로 기본은 아래·좌우만 */
   edges?: Edge[];
   scroll?: boolean;
+  /** A′ 탭 첫 화면: 위만 옅은 하늘 바탕(위쪽 안전 영역도 직접 맡는다) */
+  sky?: boolean;
 };
 
-export function Screen({ children, edges = ['left', 'right', 'bottom'], scroll = true }: ScreenProps) {
+export function Screen({ children, edges = ['left', 'right', 'bottom'], scroll = true, sky = false }: ScreenProps) {
   const wide = useWideLayout();
   return (
-    <SafeAreaView style={styles.root} edges={edges}>
+    <SafeAreaView style={styles.root} edges={sky ? ['top', ...edges] : edges}>
+      {sky ? <SkyBackground soft /> : null}
       {scroll ? (
         <ScrollView contentContainerStyle={[styles.content, wide && styles.contentWide]}>{children}</ScrollView>
       ) : (
