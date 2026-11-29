@@ -82,9 +82,11 @@ jobs:
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          # 시크릿을 Windows에서 넣으면 CRLF가 섞여 OpenSSH가 키를 못 읽는다("error in libcrypto"). \r을 지운다.
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null
 
       # 미니 PC는 Windows OpenSSH. jar와 배포 스크립트를 올리고 스크립트가 교체·재시작·상태 확인·되돌리기를 한다.
       - name: Upload and deploy
