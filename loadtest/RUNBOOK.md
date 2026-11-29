@@ -14,7 +14,8 @@
 | 저장소 클론 | `C:\Users\user\weathertalk` (브랜치 `claude/load-test-bf35bf`, 2026-11-17 클론). 미니 PC에서 `gradlew.bat bootJar` 빌드 확인(1분 10초) |
 | 미리보기(데모) | `C:\Users\user\weathertalk-preview` (app.jar + compose, 프로젝트 `weathertalk-preview`, 포트 `127.0.0.1:8080`). 확인 당시 **꺼져 있음** |
 | 다른 부하테스트 | 다른 프로젝트가 `C:\Users\user\loadtest`·컨테이너 `lt-*`·예약 작업 `lt-docker`를 쓴다. **건드리지 않는다** |
-| 다른 운영 서비스 | `lsp-prod-*` 컨테이너 5개(caddy·web·backend·postgres·mediamtx)가 **상시 운영 중**(2026-11-17 확인). CPU·메모리를 같이 쓴다 |
+| 날씨톡톡 운영 서버 | `weathertalk-prod`(`C:\Users\User\weathertalk-prod`, caddy가 80·443 사용, prod 프로파일). 아직 출시 전이라 **테스트 동안 내려 둔다**(사용자 허락 2026-11-29). 데이터는 지우지 않는다 |
+| 정리된 것 | `lsp-prod`(다른 프로젝트) 컨테이너는 2026-11-29 삭제. 볼륨은 남겨 둠 |
 | 이미지 | 필요한 이미지 5개(postgis/postgis:16-3.4, redis:7.4, eclipse-temurin:21-jre, node:22-alpine, grafana/k6:2.3.0) **모두 있음**(2026-11-17). SSH에서는 `docker pull`이 안 되니 새 이미지가 필요하면 멈추고 보고서에 적는다 |
 
 사람이 미리 할 일은 없다. 코드와 jar는 에이전트가 2절에서 클론을 최신으로 받고 직접 빌드한다.
@@ -22,11 +23,12 @@
 ## 0. 지켜야 할 것 (어기면 즉시 멈춘다)
 
 1. **부하는 미니 PC 안의 부하테스트 백엔드(`weathertalk-loadtest`)에만** 준다. k6는 compose 안에서 `http://backend:8080`으로만 쏜다. `ALLOW_REMOTE=1`을 쓰지 않는다.
-2. **데모·다른 프로젝트를 건드리지 않는다.** `weathertalk-preview`·`lt-*`·**`lsp-prod-*`(운영 중)** 컨테이너를 멈추거나 지우거나 재시작하지 않는다. `C:\Users\user\loadtest`와 예약 작업 `lt-docker`를 쓰지 않는다. `down`은 **`-p weathertalk-loadtest`로만** 한다.
+2. **데모·다른 프로젝트를 건드리지 않는다.** `weathertalk-preview`·`lt-*` 컨테이너를 멈추거나 지우거나 재시작하지 않는다. **`weathertalk-prod`는 `stop`/`start`만** 한다(4절·9절). `down`·`rm`·볼륨 삭제는 하지 않는다. `C:\Users\user\loadtest`와 예약 작업 `lt-docker`를 쓰지 않는다. `down`은 **`-p weathertalk-loadtest`로만** 한다.
 3. **외부 API를 부르지 않는다.** 기상청·에어코리아는 compose 안의 `mock`으로만 간다. 실제 키를 어디에도 넣지 않는다.
 4. **다른 부하테스트와 겹치지 않는다.** 시작 전과 시나리오마다 `lt-*` 컨테이너가 떠 있으면 시작하지 않는다(이미 돌고 있으면 그 시나리오를 끝내고 멈춘다).
-5. **데모나 운영 서비스가 느려지면 멈춘다** (3절). 운영 중인 `lsp-prod-*`가 같은 기계에 있으므로, 부하 중 그 컨테이너가 재시작·종료되면 즉시 k6를 멈추고 9절로 간다.
-6. 코드·설정을 고치지 않는다. 커밋·푸시하지 않는다. 결과는 미니 PC `results\`와 개발 PC `loadtest/results/`에만 쓴다.
+5. **데모가 켜져 있고 느려지면 멈춘다** (3절).
+6. **끝나면 `weathertalk-prod`를 반드시 다시 켠다.** 중단·실패로 끝나도 9절을 한다.
+7. 코드·설정을 고치지 않는다. 커밋·푸시하지 않는다. 결과는 미니 PC `results\`와 개발 PC `loadtest/results/`에만 쓴다.
 
 ## 1. 실행 목록
 
@@ -65,11 +67,7 @@ SSH "cd /d W && docker compose -f compose.minipc.yml config --quiet && echo CONF
 - 여유 메모리 확인: `SSH "powershell -NoProfile -Command [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1KB)"` — **1500(MB) 미만이면 중단**.
 - 실행 이름: `RUN=$(date +%Y%m%d-%H%M)`. 결과 파일 앞에 붙인다. 개발 PC에 `mkdir -p loadtest/results`.
 
-## 3. 데모·운영 서비스 감시
-
-운영 서비스: 시작 전에 `SSH "docker ps --filter name=lsp-prod --format {{.Names}}"`로 떠 있는 개수를 적어 두고, 부하 중 1분마다 같은 명령으로 개수가 줄지 않았는지 본다. 줄었으면 0절 5번대로 멈춘다.
-
-데모:
+## 3. 데모 감시
 
 ```bash
 SSH "docker ps --filter name=weathertalk-preview-backend --format {{.Status}}"
@@ -83,6 +81,13 @@ SSH "docker ps --filter name=weathertalk-preview-backend --format {{.Status}}"
   응답 코드가 200이 아니거나 3초 이상인 줄이 **2번 연속**이면 돌던 k6를 멈추고(`docker stop weathertalk-loadtest-k6-run`) 9절로 간다.
 
 ## 4. 기동
+
+처음 한 번만 — 운영 서버를 내린다(자원을 테스트에 모두 쓰기 위해). 떠 있던 컨테이너 이름을 보고서에 적는다:
+
+```bash
+SSH "docker ps --filter label=com.docker.compose.project=weathertalk-prod --format {{.Names}}"
+SSH "docker compose -p weathertalk-prod stop"
+```
 
 ```bash
 SSH "cd /d W && docker compose -f compose.minipc.yml up -d postgres redis mock backend"
@@ -177,7 +182,11 @@ SSH "cd /d W && set MOCK_DELAY_MS=0&& docker compose -f compose.minipc.yml up -d
 ```bash
 SSH "docker rm -f weathertalk-loadtest-k6-run"                        # 남아 있으면
 SSH "cd /d W && docker compose -f compose.minipc.yml down -v"
+SSH "docker compose -p weathertalk-prod start"                         # 운영 서버를 다시 켠다 (4절에서 내렸으면)
+SSH "docker ps --filter label=com.docker.compose.project=weathertalk-prod --format \"{{.Names}} {{.Status}}\""   # 4절에서 적은 컨테이너가 모두 Up 이어야 한다
 SSH "docker ps -a --format \"{{.Names}} {{.Status}}\""                  # weathertalk-preview·lt-* 상태가 시작 때와 같은지 보고서에 적는다
 ```
+
+운영 서버가 5분 안에 모두 `Up`이 되지 않으면 `SSH "docker compose -p weathertalk-prod logs --tail 50"`을 보고서 **맨 위**에 붙인다.
 
 개발 PC의 백그라운드 감시(watch·데모)를 끈다. 결과 파일은 지우지 않는다.
