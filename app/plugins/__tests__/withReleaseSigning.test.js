@@ -27,6 +27,13 @@ test('release 빌드만 외부 키로 서명하고, 두 번 적용해도 같다'
   expect(addReleaseSigning(out)).toBe(out);
 });
 
+test('키 설정 없이 릴리스 빌드를 하면 debug 서명으로 넘어가지 않고 실패한다', () => {
+  const out = addReleaseSigning(TEMPLATE);
+  expect(out).toContain('gradle.taskGraph.whenReady');
+  expect(out).toContain('throw new GradleException');
+  expect(out.match(/taskGraph\.whenReady/g)).toHaveLength(1);
+});
+
 test('템플릿이 바뀌면 조용히 넘어가지 않는다', () => {
   expect(() => addReleaseSigning('android {}')).toThrow();
 });
