@@ -39,9 +39,9 @@ if errorlevel 1 (
 echo [deploy] rolled back to previous version
 exit /b 4
 
-rem Caddy answers 502/503 while the backend is down. Any other code (200, 4xx) means the app is up. Up to 3 minutes.
+rem Caddy answers 502/503 while the backend is down. Any other code (200, 4xx) means the app is up. Up to 5 minutes (startup took ~3 min under load).
 :wait_healthy
-for /l %%i in (1,1,36) do (
+for /l %%i in (1,1,60) do (
   for /f %%c in ('%CURL% -s -o NUL -w "%%{http_code}" %HEALTH_URL%') do (
     if not "%%c"=="000" if not "%%c"=="502" if not "%%c"=="503" if not "%%c"=="504" (
       echo [deploy] health %%c
