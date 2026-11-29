@@ -23,6 +23,7 @@ import {
   withDirection,
 } from '@/components/ui';
 import type { HomeView } from '@/home/types';
+import { WriteLocationOff } from '@/location/LocationPreprompt';
 import { prepareWriteLocation } from '@/location/writeLocation';
 import { useNeighborhoodDetail } from '@/neighborhood/hooks';
 import { useViewingState, viewingStore } from '@/neighborhood/viewingStore';
@@ -63,6 +64,7 @@ export function FeelingRecordScreen() {
   const [selection, setSelection] = useState<Selection>(EMPTY);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [locationOff, setLocationOff] = useState<{ canAskAgain: boolean } | null>(null);
   const [saved, setSaved] = useState<FeelingRecordResult | null>(null);
   // 켜면 저장 뒤 바로 글쓰기로 간다(방금 남긴 기록이 붙는다)
   const [alsoPost, setAlsoPost] = useState(false);
@@ -98,11 +100,13 @@ export function FeelingRecordScreen() {
     }
     setError(null);
     setNotice(null);
+    setLocationOff(null);
     const where = await prepareWriteLocation({ store: viewingStore });
     if (where.status === 'cancelled') {
       return;
     }
     if (where.status !== 'ok') {
+      setLocationOff(where.status === 'location-off' ? { canAskAgain: where.canAskAgain } : null);
       setError(RECORD_LOCATION_UNAVAILABLE);
       return;
     }
@@ -229,6 +233,7 @@ export function FeelingRecordScreen() {
             {error}
           </AppText>
         ) : null}
+        {locationOff ? <WriteLocationOff canAskAgain={locationOff.canAskAgain} onEnabled={save} /> : null}
       </ScrollView>
       <BottomBar>
         <Button

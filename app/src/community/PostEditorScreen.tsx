@@ -14,6 +14,7 @@ import { isApiError } from '@/api/errors';
 import { useIdempotencyKey } from '@/api/idempotency';
 import { AppText, ModalHeader, Screen, SectionState, Toggle } from '@/components/ui';
 import { getAppParams } from '@/config/appParams';
+import { WriteLocationOff } from '@/location/LocationPreprompt';
 import { prepareWriteLocation } from '@/location/writeLocation';
 import { useNeighborhoodDetail } from '@/neighborhood/hooks';
 import { useViewingState, viewingStore } from '@/neighborhood/viewingStore';
@@ -125,6 +126,7 @@ function Editor({ mode }: { mode: Mode }) {
   const [submitting, setSubmitting] = useState(false);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [locationOff, setLocationOff] = useState<{ canAskAgain: boolean } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const leaving = useRef(false);
   const attempted = useRef<string | null>(null);
@@ -307,6 +309,7 @@ function Editor({ mode }: { mode: Mode }) {
     }
     setError(null);
     setNotice(null);
+    setLocationOff(null);
     const action = {
       kind: 'post' as const,
       route: editPost ? `${EDITOR_ROUTE}?postId=${editPost.postId}` : EDITOR_ROUTE,
@@ -343,6 +346,7 @@ function Editor({ mode }: { mode: Mode }) {
         return;
       }
       if (where.status !== 'ok') {
+        setLocationOff(where.status === 'location-off' ? { canAskAgain: where.canAskAgain } : null);
         setError(POST_LOCATION_UNAVAILABLE);
         return;
       }
@@ -538,6 +542,7 @@ function Editor({ mode }: { mode: Mode }) {
             {error}
           </AppText>
         ) : null}
+        {locationOff ? <WriteLocationOff canAskAgain={locationOff.canAskAgain} onEnabled={submit} /> : null}
       </ScrollView>
     </View>
   );

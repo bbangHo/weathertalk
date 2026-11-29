@@ -23,6 +23,7 @@ import { codePointLength } from '@/community/format';
 import { getAppParams } from '@/config/appParams';
 import { getLocationPermission, requestLocationPermission } from '@/location/deviceLocation';
 import { confirmNeighborhood } from '@/location/confirmNeighborhood';
+import { LocationPreprompt } from '@/location/LocationPreprompt';
 import { adoptNeighborhood, judgeCurrentNeighborhood } from '@/location/judgeCurrentNeighborhood';
 import { canOfferLocationPreprompt, clearLocationDeclined, recordLocationDeclined } from '@/location/prepromptHistory';
 import { routes } from '@/navigation/routes';
@@ -286,11 +287,7 @@ function CurrentNeighborhoodRow({
           ) : null}
         </View>
         {preprompt ? (
-          <View style={styles.preprompt} testID="location-preprompt">
-            <AppText>현재 동네를 찾으려면 위치가 필요해요. 위치는 동네 판정에만 쓰고 저장하지 않아요.</AppText>
-            <Button title="위치 켜기" onPress={enable} testID="location-preprompt-accept" />
-            <Button title="나중에" variant="secondary" onPress={decline} testID="location-preprompt-decline" />
-          </View>
+          <LocationPreprompt onAccept={enable} onDecline={decline} />
         ) : canAskAgain ? (
           <Button title="켜기" variant="secondary" onPress={() => setPreprompt(true)} testID="location-enable" />
         ) : (
@@ -706,6 +703,5 @@ const styles = StyleSheet.create({
   iconTileAccent: { backgroundColor: colors.primarySoft },
   rowText: { flex: 1, gap: 2 },
   viewingText: { color: colors.primaryText },
-  preprompt: { gap: spacing.sm },
   editButtons: { flexDirection: 'row', gap: spacing.sm },
 });
