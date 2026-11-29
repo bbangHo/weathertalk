@@ -15,7 +15,7 @@
 | 저장소 클론 | `C:\Users\user\weathertalk` (브랜치 `claude/load-test-bf35bf`, 2026-11-17 클론). 미니 PC에서 `gradlew.bat bootJar` 빌드 확인(1분 10초) |
 | 미리보기(데모) | `C:\Users\user\weathertalk-preview` (app.jar + compose, 프로젝트 `weathertalk-preview`, 포트 `127.0.0.1:8080`). 확인 당시 **꺼져 있음** |
 | 다른 부하테스트 | 다른 프로젝트가 `C:\Users\user\loadtest`·컨테이너 `lt-*`·예약 작업 `lt-docker`를 쓴다. **건드리지 않는다** |
-| 날씨톡톡 운영 서버 | `weathertalk-prod`(`C:\Users\User\weathertalk-prod`, caddy가 80·443 사용, prod 프로파일). 아직 출시 전이라 **테스트 동안 내려 둔다**(사용자 허락 2026-11-29). 데이터는 지우지 않는다 |
+| 날씨톡톡 운영 서버 | `weathertalk-prod`(`C:\Users\User\weathertalk-prod`, caddy가 80·443 사용, prod 프로파일). **공개 API를 서비스 중이다.** 멈추지 않는다(2026-11-29 멈췄다가 공개 API가 내려가 '날씨톡톡 오케스트레이션' 세션이 다시 올림). 꼭 멈춰야 하면 사용자 확인을 먼저 받는다. main 푸시 때 배포 자동화가 이 백엔드를 재시작한다(기동 약 3분) |
 | 정리된 것 | `lsp-prod`(다른 프로젝트) 컨테이너·볼륨은 2026-11-29 삭제 |
 | 네트워크 | 미니 PC는 공인 IP를 직접 쓰고 개발 PC는 다른 네트워크다(같은 LAN 아님). 그래서 터널을 쓴다 |
 | 개발 PC k6 | Docker의 `grafana/k6:2.3.0`. 컨테이너에서 `http://host.docker.internal:18080`으로 개발 PC의 터널 입구에 닿는 것 확인(2026-11-29) |
@@ -26,11 +26,11 @@
 ## 0. 지켜야 할 것 (어기면 즉시 멈춘다)
 
 1. **부하는 미니 PC의 부하테스트 백엔드(`weathertalk-loadtest`)에만** 준다. 개발 PC k6는 `http://host.docker.internal:18080`(터널)으로만, 미니 PC 안 대조 k6는 `http://backend:8080`으로만 쏜다. `ALLOW_REMOTE=1`을 쓰지 않는다. 미니 PC 방화벽·포트 공개를 바꾸지 않는다.
-2. **데모·다른 프로젝트를 건드리지 않는다.** `weathertalk-preview`·`lt-*` 컨테이너를 멈추거나 지우거나 재시작하지 않는다. **`weathertalk-prod`는 `stop`/`start`만** 한다(4절·9절). `down`·`rm`·볼륨 삭제는 하지 않는다. `C:\Users\user\loadtest`와 예약 작업 `lt-docker`를 쓰지 않는다. `down`은 **`-p weathertalk-loadtest`로만** 한다.
+2. **데모·다른 프로젝트를 건드리지 않는다.** `weathertalk-preview`·`lt-*` 컨테이너를 멈추거나 지우거나 재시작하지 않는다. **`weathertalk-prod`(운영)도 멈추지 않는다.** `C:\Users\user\loadtest`와 예약 작업 `lt-docker`를 쓰지 않는다. `down`은 **`-p weathertalk-loadtest`로만** 한다.
 3. **외부 API를 부르지 않는다.** 기상청·에어코리아는 compose 안의 `mock`으로만 간다. 실제 키를 어디에도 넣지 않는다.
 4. **다른 부하테스트와 겹치지 않는다.** 시작 전과 시나리오마다 `lt-*` 컨테이너가 떠 있으면 시작하지 않는다(이미 돌고 있으면 그 시나리오를 끝내고 멈춘다).
 5. **데모가 켜져 있고 느려지면 멈춘다** (3절).
-6. **끝나면 `weathertalk-prod`를 반드시 다시 켠다.** 중단·실패로 끝나도 9절을 한다.
+6. **시작 전에 '날씨톡톡 오케스트레이션' 세션에 실행 시간대를 알린다**(그 세션이 운영 배포를 맡는다). 끝나면 끝났다고 알린다.
 7. 코드·설정을 고치지 않는다. 커밋·푸시하지 않는다. 결과는 미니 PC `results\`와 개발 PC `loadtest/results/`에만 쓴다.
 
 ## 1. 실행 목록
@@ -85,13 +85,6 @@ SSH "docker ps --filter name=weathertalk-preview-backend --format {{.Status}}"
   응답 코드가 200이 아니거나 3초 이상인 줄이 **2번 연속**이면 돌던 k6를 멈추고(`docker stop weathertalk-loadtest-k6-run`) 9절로 간다.
 
 ## 4. 기동
-
-처음 한 번만 — 운영 서버를 내린다(자원을 테스트에 모두 쓰기 위해). 떠 있던 컨테이너 이름을 보고서에 적는다:
-
-```bash
-SSH "docker ps --filter label=com.docker.compose.project=weathertalk-prod --format {{.Names}}"
-SSH "docker compose -p weathertalk-prod stop"
-```
 
 ```bash
 SSH "cd /d W && docker compose -f compose.minipc.yml up -d postgres redis mock backend"
@@ -226,7 +219,7 @@ SSH "cd /d W && set MOCK_DELAY_MS=0&& docker compose -f compose.minipc.yml up -d
 5. **LT-03**: 홈 p99, `home 섹션 실패 없음` check 비율, 모의 서버 호출 수.
 6. **LT-04**: 몰림 뒤 p95가 몰림 전 수준으로 돌아오기까지 걸린 시간(대략).
 7. **LT-05**: 오류율 1% 또는 홈 p99 2초를 처음 넘은 단계(TPS)와 그때 Hikari pending·Postgres CPU·JVM 스레드.
-8. **데모·운영 서버**: 데모 꺼짐 / 경고 수, `weathertalk-prod` 다시 켜짐 여부.
+8. **데모·운영 서버**: 데모 꺼짐 / 경고 수, `weathertalk-prod`가 시작 때와 같이 떠 있는지.
 9. **건너뛰거나 중단한 단계와 이유.**
 10. **백엔드 경고**: `SSH "cd /d W && docker compose -f compose.minipc.yml logs backend"`에서 ERROR·WARN 상위 5종.
 
@@ -235,11 +228,10 @@ SSH "cd /d W && set MOCK_DELAY_MS=0&& docker compose -f compose.minipc.yml up -d
 ```bash
 SSH "docker rm -f weathertalk-loadtest-k6-run"                        # 남아 있으면
 SSH "cd /d W && docker compose -f compose.minipc.yml down -v"
-SSH "docker compose -p weathertalk-prod start"                         # 운영 서버를 다시 켠다 (4절에서 내렸으면)
-SSH "docker ps --filter label=com.docker.compose.project=weathertalk-prod --format \"{{.Names}} {{.Status}}\""   # 4절에서 적은 컨테이너가 모두 Up 이어야 한다
+SSH "docker ps --filter label=com.docker.compose.project=weathertalk-prod --format \"{{.Names}} {{.Status}}\""   # 운영 5개가 시작 때처럼 모두 Up 인지 적는다
 SSH "docker ps -a --format \"{{.Names}} {{.Status}}\""                  # weathertalk-preview·lt-* 상태가 시작 때와 같은지 보고서에 적는다
 ```
 
-운영 서버가 5분 안에 모두 `Up`이 되지 않으면 `SSH "docker compose -p weathertalk-prod logs --tail 50"`을 보고서 **맨 위**에 붙인다.
+운영 컨테이너 중 `Up`이 아닌 것이 있으면 보고서 **맨 위**에 적는다(직접 켜거나 고치지 않는다).
 
 개발 PC의 백그라운드 작업(터널 루프·watch·데모 감시)을 모두 끈다. 결과 파일은 지우지 않는다.
