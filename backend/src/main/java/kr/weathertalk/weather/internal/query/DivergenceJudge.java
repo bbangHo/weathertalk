@@ -47,10 +47,14 @@ class DivergenceJudge {
 		this.clock = clock;
 	}
 
-	ForecastDivergence judge(Neighborhood neighborhood) {
+	/** @param given 호출자가 먼저 조회한 같은 동네의 현재 관측. null이면 여기서 조립한다 */
+	ForecastDivergence judge(Neighborhood neighborhood, CurrentObservation given) {
+		if (given != null && !given.neighborhoodId().equals(neighborhood.id())) {
+			throw new IllegalArgumentException("다른 동네의 현재 관측입니다: " + given.neighborhoodId());
+		}
 		Instant now = clock.instant();
 		FieldReportStatus status = reports.status(neighborhood.id(), null);
-		CurrentObservation current = observations.assemble(neighborhood, now, true);
+		CurrentObservation current = given != null ? given : observations.assemble(neighborhood, now, true);
 		// 예보 출처 값의 근거 시각은 그 칸이 든 발표분의 발표 시각
 		Instant forecastIssuedAt = shortTerms.findLatestIssuedAtOrBefore(neighborhood.forecastGrid(), now)
 			.map(ShortTermStore.Issue::issuedAt)

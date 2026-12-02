@@ -3,6 +3,7 @@ package kr.weathertalk.weather.internal.region;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 
 import org.slf4j.Logger;
@@ -38,6 +39,14 @@ public class AirStationSync {
 	/** 다른 수집자를 기다릴 때 확인 간격(대기 루프 폴링 주기). */
 	private static final long WAIT_POLL_MILLIS = 50;
 
+	/**
+	 * 운영 중 측정소가 있다고 확인했는가. 목록은 통째 반영으로만 바뀌고 반영 뒤 운영 측정소가 0곳이 되는 일은 반영 결과로 안다 —
+	 * 확인한 뒤로는 요청마다 측정소 수를 세지 않는다.
+	 */
+	private volatile boolean listed;
+
+	private final AtomicLong version = new AtomicLong();
+
 	private final AirKoreaSource source;
 	private final AirStationStore store;
 	private final CollectStateRepository states;
@@ -68,11 +77,24 @@ public class AirStationSync {
 	 * @return 운영 중 측정소가 있는가
 	 */
 	public boolean ensureListed() {
-		if (store.activeCount() > 0) {
+		if (listed || store.activeCount() > 0) {
+			listed = true;
 			return true;
 		}
 		sync(() -> store.activeCount() == 0);
-		return store.activeCount() > 0;
+		listed = store.activeCount() > 0;
+		return listed;
+	}
+
+	/** 이 인스턴스에서 목록을 반영할 때마다 바뀐다. 측정소 대응 캐시({@link AirStationMapper})가 비교해 다시 계산한다. */
+	long version() {
+		return version.get();
+	}
+
+	/** 저장분을 이 경로 밖에서 지웠을 때(테스트 초기화) 기억을 버린다. 운영에서는 부르지 않는다. */
+	public void forget() {
+		listed = false;
+		version.incrementAndGet();
 	}
 
 	private boolean due() {
@@ -105,6 +127,8 @@ public class AirStationSync {
 		try {
 			List<SourceData.AirStation> stations = source.fetchStations();
 			AirStationStore.SyncResult result = store.replaceAll(stations, now);
+			listed = result.active() > 0;
+			version.incrementAndGet();
 			states.record(CollectionKind.AIR_STATIONS, UNIT, now, now, Result.SUCCESS, now);
 			log.info("에어코리아 측정소 목록 동기화: 운영 {}곳(신설 {}, 폐지 {}), 좌표 없음 {}곳", result.active(), result.added(),
 					result.closed(), stations.stream().filter(s -> s.longitude() == null).count());

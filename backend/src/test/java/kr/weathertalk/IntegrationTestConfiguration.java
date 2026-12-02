@@ -77,6 +77,23 @@ public class IntegrationTestConfiguration {
 		};
 	}
 
+	/** 날씨 메모리 기억 초기화를 WeatherStubs.resetAll에 등록한다(테스트가 날씨 테이블을 직접 비우므로). */
+	@Bean
+	WeatherMemoryReset weatherMemoryReset(kr.weathertalk.weather.internal.collect.CollectionCoordinator coordinator,
+			kr.weathertalk.weather.internal.region.AirStationSync sync,
+			kr.weathertalk.weather.internal.region.AirStationMapper mapper) {
+		WeatherMemoryReset reset = new WeatherMemoryReset(() -> {
+			coordinator.forgetFreshness();
+			sync.forget();
+			mapper.forget();
+		});
+		kr.weathertalk.weather.WeatherStubs.registerMemoryReset(reset.run());
+		return reset;
+	}
+
+	public record WeatherMemoryReset(Runnable run) {
+	}
+
 	/** 푸시 발송을 기록하는 가짜 발송기(FCM 어댑터 대신). 테스트마다 clear()한다. */
 	@Bean
 	@Primary
