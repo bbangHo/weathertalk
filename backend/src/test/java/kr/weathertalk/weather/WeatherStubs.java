@@ -63,13 +63,24 @@ public final class WeatherStubs {
 		this.server = server;
 	}
 
-	/** 날씨 테이블·수집 점유·모의 서버를 비운다. weather 테이블은 날씨 테스트만 쓰므로 통째로 지운다. */
+	/** 날씨 모듈의 메모리 기억(신선도 확인·측정소)을 비우는 동작. 통합 테스트 설정이 컨텍스트마다 등록한다. */
+	private static final Set<Runnable> MEMORY_RESETS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+	public static void registerMemoryReset(Runnable reset) {
+		MEMORY_RESETS.add(reset);
+	}
+
+	/**
+	 * 날씨 테이블·메모리 기억·수집 점유·모의 서버를 비운다. weather 테이블은 날씨 테스트만 쓰므로 통째로 지운다. 테이블만 비우면
+	 * "이미 최신"·"측정소 있음" 기억이 남아 다음 테스트가 수집을 건너뛰므로 메모리 기억도 함께 비운다.
+	 */
 	public static void resetAll(JdbcClient jdbc, StringRedisTemplate redis, WireMockServer server) {
 		jdbc.sql("""
 				TRUNCATE weather_collect_state, weather_observation, weather_short_term_slot, weather_short_term_issue,
 				    weather_mid_land, weather_mid_temperature, weather_air_measurement, weather_air_station,
 				    weather_uv_index, weather_field_report, weather_field_report_precip_publication, weather_precip_episode
 				""").update();
+		MEMORY_RESETS.forEach(Runnable::run);
 		for (String pattern : List.of("weather:collect:*", "weather:airkorea:*")) {
 			Set<String> keys = redis.keys(pattern);
 			if (keys != null && !keys.isEmpty()) {
