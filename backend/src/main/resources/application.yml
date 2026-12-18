@@ -5,12 +5,20 @@ spring:
     # 비밀값·외부 키는 환경 변수로 받는다. 로컬 개발은 저장소 루트(또는 backend)의 .env(git 제외)를 읽는다 — 변수 목록은 루트 .env.example.
     # bootRun·test의 작업 디렉터리는 backend라 ../.env가 저장소 루트다. 같은 이름의 OS 환경 변수가 있으면 그쪽이 이긴다.
     import: "optional:file:../.env[.properties],optional:file:.env[.properties]"
+  datasource:
+    hikari:
+      # 시각은 UTC로 저장한다(DATETIME에는 시간대가 없다). 주소를 어디서 받든(환경 변수·Compose·Testcontainers) 드라이버 속성으로 붙는다.
+      # 세션 시간대도 UTC로 맞춰 SQL의 NOW()와 저장값이 같은 기준을 쓰게 한다.
+      data-source-properties:
+        connectionTimeZone: UTC
+        forceConnectionTimeZoneToSession: true
+        preserveInstants: true
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
     properties:
-      hibernate.jdbc.time_zone: Asia/Seoul
+      hibernate.jdbc.time_zone: UTC
   jackson:
     time-zone: Asia/Seoul
   modulith:

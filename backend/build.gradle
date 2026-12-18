@@ -28,7 +28,7 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-flyway'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
-	implementation 'org.flywaydb:flyway-database-postgresql'
+	implementation 'org.flywaydb:flyway-mysql'
 
 	// 접근·갱신 토큰 서명(HMAC). Spring Security가 내부에서 쓰는 JOSE 구현이고(Boot 4 BOM 미관리라 버전 명시),
 	// M7 소셜 로그인의 애플·구글 ID 토큰(JWKS 서명) 검증도 같은 라이브러리로 할 수 있다. Spring Security 전체는 필터·세션 모델이 맞지 않아 들이지 않는다.
@@ -59,7 +59,7 @@ dependencies {
 	implementation 'org.springframework.modulith:spring-modulith-observability-api'
 
 	developmentOnly 'org.springframework.boot:spring-boot-docker-compose'
-	runtimeOnly 'org.postgresql:postgresql'
+	runtimeOnly 'com.mysql:mysql-connector-j'
 	runtimeOnly 'org.springframework.modulith:spring-modulith-actuator'
 	runtimeOnly 'org.springframework.modulith:spring-modulith-observability-core'
 	runtimeOnly 'org.springframework.modulith:spring-modulith-runtime'
@@ -74,7 +74,7 @@ dependencies {
 	testImplementation 'org.springframework.modulith:spring-modulith-starter-test'
 	testImplementation 'org.springframework.modulith:spring-modulith-docs'
 	testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
-	testImplementation 'org.testcontainers:testcontainers-postgresql'
+	testImplementation 'org.testcontainers:testcontainers-mysql'
 	// 외부 날씨 원천(기상청·에어코리아) 모의 서버. Jetty를 내장 셰이딩한 standalone이라 Boot의 Jetty/Jackson 버전과 충돌하지 않는다.
 	testImplementation 'org.wiremock:wiremock-standalone:3.13.1'
 	// 테스트용 JPEG에 촬영 위치(EXIF GPS)를 써 넣는 데만 쓴다. 운영 코드는 쓰지 않는다.
