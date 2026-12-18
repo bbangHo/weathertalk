@@ -66,7 +66,7 @@ class FeelingRecordTests extends FeelingTestBase {
 
 		AuthTestClient.Session session = signup(TemperatureSensitivity.NORMAL);
 		jdbc.sql("INSERT INTO member_terms (kind, version, title, required, major_revision, effective_at, content_url) "
-				+ "VALUES ('SERVICE', 98, 'v98', true, true, '2026-01-02 00:00:00+09', 'about:blank')").update();
+				+ "VALUES ('SERVICE', 98, 'v98', true, true, '2026-01-02 00:00:00+09:00', 'about:blank')").update();
 		try {
 			record(session, "COLD").andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.code").value("TERMS_REAGREEMENT_REQUIRED"));

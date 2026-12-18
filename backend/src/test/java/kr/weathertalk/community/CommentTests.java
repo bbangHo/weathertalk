@@ -69,7 +69,7 @@ class CommentTests extends CommunityTestBase {
 			});
 		// M7: notification(댓글 알림)이 구독하므로 발행 저장소에 영속화되고, 처리가 끝나면 모두 완료로 기록된다
 		org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(10)).untilAsserted(() -> assertThat(jdbc
-			.sql("SELECT count(*) FROM event_publication WHERE event_type = :t AND completion_date IS NULL")
+			.sql("SELECT count(*) FROM EVENT_PUBLICATION WHERE event_type = :t AND completion_date IS NULL")
 			.param("t", CommentCreated.class.getName())
 			.query(Integer.class)
 			.single()).isZero());

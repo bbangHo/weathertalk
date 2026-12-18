@@ -89,12 +89,12 @@ class MemberWithdrawalScenarioTests {
 		// 이벤트 발행 저장소에 구독자마다(neighborhood, feeling, …) 영속화되고, 구독 처리가 끝나면 모두 완료로 기록된다.
 		org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
 			assertThat(jdbc.queryForObject(
-					"SELECT count(*) FROM event_publication WHERE event_type = ? AND serialized_event LIKE ? "
+					"SELECT count(*) FROM EVENT_PUBLICATION WHERE event_type = ? AND serialized_event LIKE ? "
 							+ "AND completion_date IS NOT NULL",
 					Integer.class, MemberWithdrawn.class.getName(), "%" + session.memberId().value() + "%"))
 				.isGreaterThanOrEqualTo(2);
 			assertThat(jdbc.queryForObject(
-					"SELECT count(*) FROM event_publication WHERE event_type = ? AND serialized_event LIKE ? "
+					"SELECT count(*) FROM EVENT_PUBLICATION WHERE event_type = ? AND serialized_event LIKE ? "
 							+ "AND completion_date IS NULL",
 					Integer.class, MemberWithdrawn.class.getName(), "%" + session.memberId().value() + "%")).isZero();
 		});
@@ -111,7 +111,7 @@ class MemberWithdrawalScenarioTests {
 	void withdrawalIsAllowedBeforeTermsReagreementAndOnlyOnce() throws Exception {
 		AuthTestClient.Session session = new AuthTestClient(mvc).signup();
 		jdbc.update("INSERT INTO member_terms (kind, version, title, required, major_revision, effective_at, content_url) "
-				+ "VALUES ('SERVICE', 99, 'v99', true, true, '2026-01-02 00:00:00+09', 'about:blank')");
+				+ "VALUES ('SERVICE', 99, 'v99', true, true, '2026-01-02 00:00:00+09:00', 'about:blank')");
 		try {
 			mvc.perform(delete("/api/v1/members/me").header(HttpHeaders.AUTHORIZATION, session.bearer()))
 				.andExpect(status().isNoContent());

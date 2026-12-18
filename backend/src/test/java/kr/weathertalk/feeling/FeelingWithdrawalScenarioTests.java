@@ -64,7 +64,7 @@ class FeelingWithdrawalScenarioTests extends FeelingTestBase {
 			.update()).isZero();
 		org.awaitility.Awaitility.await()
 			.atMost(Duration.ofSeconds(10))
-			.untilAsserted(() -> assertThat(jdbc.sql("SELECT count(*) FROM event_publication WHERE event_type = :t "
+			.untilAsserted(() -> assertThat(jdbc.sql("SELECT count(*) FROM EVENT_PUBLICATION WHERE event_type = :t "
 					+ "AND serialized_event LIKE :m AND completion_date IS NULL")
 				.param("t", MemberWithdrawn.class.getName())
 				.param("m", "%" + session.memberId().value() + "%")
