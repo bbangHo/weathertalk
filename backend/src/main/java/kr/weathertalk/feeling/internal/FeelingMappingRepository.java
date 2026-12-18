@@ -20,7 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 import kr.weathertalk.shared.lock.TransactionLockStore;
 
 /**
- * 체감 매핑 버전·셀 저장소 (feeling_mapping_version, feeling_mapping_cell). 설정값·검증 결과·적중률은 jsonb로 버전에 함께 둔다.
+ * 체감 매핑 버전·셀 저장소 (feeling_mapping_version, feeling_mapping_cell). 설정값·검증 결과·적중률은 JSON 열로 버전에 함께 둔다.
  */
 @Repository
 class FeelingMappingRepository {
