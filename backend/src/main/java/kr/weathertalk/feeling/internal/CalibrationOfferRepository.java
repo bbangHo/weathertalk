@@ -20,6 +20,7 @@ import org.springframework.stereotype.Repository;
 import kr.weathertalk.feeling.CalibrationOffer;
 import kr.weathertalk.feeling.CalibrationOfferStatus;
 import kr.weathertalk.member.TemperatureSensitivity;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 
 /**
  * 민감도 보정 제안 저장소 (feeling_calibration_offer)와 회원별 빈도 제한 기준 시각 (feeling_calibration_member).
@@ -52,11 +53,11 @@ class CalibrationOfferRepository {
 	/** @return 넣었으면 true. 이미 '제안됨'이 있으면 넣지 않는다 */
 	boolean insertOffered(UUID memberId, CalibrationOffer offer, int mappingVersion) {
 		Map<TemperatureSensitivity, Double> e = offer.errors();
-		return jdbc.sql("INSERT INTO feeling_calibration_offer (" + COLUMNS + ") VALUES (:id, :member, :current, "
-				+ ":suggested, :count, :weighted, :eHeat, :eNormal, :eCold, :version, :judged, :expires, 'OFFERED') "
-				+ "ON CONFLICT (member_id) WHERE status = 'OFFERED' DO NOTHING")
-			.param("id", offer.offerId())
-			.param("member", memberId)
+		// 키 충돌(회원당 '제안됨' 하나, member_id_when_offered 유일 인덱스)만 날 수 있는 문장이라 IGNORE로 건너뛴다
+		return jdbc.sql("INSERT IGNORE INTO feeling_calibration_offer (" + COLUMNS + ") VALUES (:id, :member, :current, "
+				+ ":suggested, :count, :weighted, :eHeat, :eNormal, :eCold, :version, :judged, :expires, 'OFFERED')")
+			.param("id", UuidBytes.of(offer.offerId()))
+			.param("member", UuidBytes.of(memberId))
 			.param("current", offer.currentGroup().name())
 			.param("suggested", offer.suggestedGroup().name())
 			.param("count", offer.recordCount())
@@ -74,7 +75,7 @@ class CalibrationOfferRepository {
 	Optional<StoredOffer> findOffered(UUID memberId, Instant now) {
 		return jdbc.sql("SELECT " + COLUMNS + " FROM feeling_calibration_offer WHERE member_id = :m "
 				+ "AND status = 'OFFERED' AND expires_at > :now")
-			.param("m", memberId)
+			.param("m", UuidBytes.of(memberId))
 			.param("now", Timestamp.from(now))
 			.query(CalibrationOfferRepository::map)
 			.optional();
@@ -84,7 +85,7 @@ class CalibrationOfferRepository {
 	Optional<StoredOffer> findOfferedForUpdate(UUID memberId) {
 		return jdbc.sql("SELECT " + COLUMNS + " FROM feeling_calibration_offer WHERE member_id = :m "
 				+ "AND status = 'OFFERED' FOR UPDATE")
-			.param("m", memberId)
+			.param("m", UuidBytes.of(memberId))
 			.query(CalibrationOfferRepository::map)
 			.optional();
 	}
@@ -92,15 +93,15 @@ class CalibrationOfferRepository {
 	Optional<StoredOffer> findForUpdate(UUID offerId, UUID memberId) {
 		return jdbc.sql("SELECT " + COLUMNS + " FROM feeling_calibration_offer WHERE id = :id AND member_id = :m "
 				+ "FOR UPDATE")
-			.param("id", offerId)
-			.param("m", memberId)
+			.param("id", UuidBytes.of(offerId))
+			.param("m", UuidBytes.of(memberId))
 			.query(CalibrationOfferRepository::map)
 			.optional();
 	}
 
 	Optional<StoredOffer> findById(UUID offerId) {
 		return jdbc.sql("SELECT " + COLUMNS + " FROM feeling_calibration_offer WHERE id = :id")
-			.param("id", offerId)
+			.param("id", UuidBytes.of(offerId))
 			.query(CalibrationOfferRepository::map)
 			.optional();
 	}
@@ -109,7 +110,7 @@ class CalibrationOfferRepository {
 		jdbc.sql("UPDATE feeling_calibration_offer SET status = :status, responded_at = :at WHERE id = :id")
 			.param("status", status.name())
 			.param("at", respondedAt == null ? null : Timestamp.from(respondedAt), java.sql.Types.TIMESTAMP)
-			.param("id", offerId)
+			.param("id", UuidBytes.of(offerId))
 			.update();
 	}
 
@@ -123,7 +124,7 @@ class CalibrationOfferRepository {
 
 	Set<UUID> offeredMembers() {
 		return new HashSet<>(jdbc.sql("SELECT member_id FROM feeling_calibration_offer WHERE status = 'OFFERED'")
-			.query(UUID.class)
+			.query((rs, n) -> UuidBytes.read(rs, 1))
 			.list());
 	}
 
@@ -134,9 +135,9 @@ class CalibrationOfferRepository {
 		}
 		jdbc.sql("SELECT member_id, last_judged_at, last_declined_at, last_sensitivity_changed_at "
 				+ "FROM feeling_calibration_member WHERE member_id IN (:ids)")
-			.param("ids", List.copyOf(memberIds))
+			.param("ids", UuidBytes.of(memberIds))
 			.query((rs, n) -> {
-				states.put(rs.getObject("member_id", UUID.class),
+				states.put(UuidBytes.read(rs, "member_id"),
 						new MemberState(instant(rs.getTimestamp("last_judged_at")),
 								instant(rs.getTimestamp("last_declined_at")),
 								instant(rs.getTimestamp("last_sensitivity_changed_at"))));
@@ -160,16 +161,17 @@ class CalibrationOfferRepository {
 
 	/** 탈퇴: 그 회원의 보정 제안 이력과 기준 시각을 모두 지운다(FR-FEL-09). 다시 실행해도 결과가 같다. */
 	void deleteMember(UUID memberId) {
-		jdbc.sql("DELETE FROM feeling_calibration_offer WHERE member_id = :m").param("m", memberId).update();
-		jdbc.sql("DELETE FROM feeling_calibration_member WHERE member_id = :m").param("m", memberId).update();
+		jdbc.sql("DELETE FROM feeling_calibration_offer WHERE member_id = :m").param("m", UuidBytes.of(memberId)).update();
+		jdbc.sql("DELETE FROM feeling_calibration_member WHERE member_id = :m").param("m", UuidBytes.of(memberId)).update();
 	}
 
 	/** 같은 이벤트가 다시 와도 기준 시각이 뒤로 가지 않게 큰 값을 남긴다. */
 	private void upsert(UUID memberId, String column, Instant at) {
-		jdbc.sql("INSERT INTO feeling_calibration_member (member_id, " + column + ") VALUES (:m, :at) "
-				+ "ON CONFLICT (member_id) DO UPDATE SET " + column + " = GREATEST(feeling_calibration_member." + column
-				+ ", EXCLUDED." + column + ")")
-			.param("m", memberId)
+		// MySQL GREATEST는 NULL이 하나라도 있으면 NULL이라(PostgreSQL은 NULL을 건너뜀) 비어 있던 값은 새 값으로 채운다
+		jdbc.sql("INSERT INTO feeling_calibration_member (member_id, " + column + ") VALUES (:m, :at) AS new "
+				+ "ON DUPLICATE KEY UPDATE " + column + " = GREATEST(COALESCE(feeling_calibration_member." + column
+				+ ", new." + column + "), new." + column + ")")
+			.param("m", UuidBytes.of(memberId))
 			.param("at", Timestamp.from(at))
 			.update();
 	}
@@ -179,13 +181,13 @@ class CalibrationOfferRepository {
 		errors.put(TemperatureSensitivity.HEAT_SENSITIVE, rs.getDouble("error_heat_sensitive"));
 		errors.put(TemperatureSensitivity.NORMAL, rs.getDouble("error_normal"));
 		errors.put(TemperatureSensitivity.COLD_SENSITIVE, rs.getDouble("error_cold_sensitive"));
-		UUID id = rs.getObject("id", UUID.class);
+		UUID id = UuidBytes.read(rs, "id");
 		CalibrationOffer offer = new CalibrationOffer(id,
 				TemperatureSensitivity.valueOf(rs.getString("current_sensitivity")),
 				TemperatureSensitivity.valueOf(rs.getString("suggested_sensitivity")), rs.getInt("record_count"),
 				rs.getDouble("weighted_record_count"), errors, rs.getTimestamp("judged_at").toInstant(),
 				rs.getTimestamp("expires_at").toInstant(), CalibrationOfferStatus.valueOf(rs.getString("status")));
-		return new StoredOffer(id, rs.getObject("member_id", UUID.class), offer, rs.getInt("mapping_version"));
+		return new StoredOffer(id, UuidBytes.read(rs, "member_id"), offer, rs.getInt("mapping_version"));
 	}
 
 	private static Instant instant(Timestamp timestamp) {

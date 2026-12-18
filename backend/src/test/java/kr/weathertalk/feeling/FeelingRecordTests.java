@@ -138,17 +138,17 @@ class FeelingRecordTests extends FeelingTestBase {
 			.andExpect(jsonPath("$.overwritten").value(false)));
 
 		Map<String, Object> row = jdbc.sql("SELECT * FROM feeling_record WHERE id = :id")
-			.param("id", UUID.fromString(id))
+			.param("id", kr.weathertalk.shared.jdbc.UuidBytes.of(UUID.fromString(id)))
 			.query()
 			.singleRow();
-		assertThat(row.get("member_id")).isEqualTo(session.memberId().value());
+		assertThat(kr.weathertalk.shared.jdbc.UuidBytes.from((byte[]) row.get("member_id"))).isEqualTo(session.memberId().value());
 		assertThat(((Number) row.get("temperature_level")).intValue()).isEqualTo(3);
 		assertThat(row.get("snapshot_status")).isEqualTo("SECURED");
 		assertThat(row.get("snapshot_temperature")).isEqualTo(18.0);
 		assertThat(row.get("snapshot_humidity")).isEqualTo(60.0);
 		assertThat(row.get("snapshot_wind_speed")).isEqualTo(2.0);
 		assertThat(row.get("snapshot_temperature_source")).isEqualTo("OBSERVATION");
-		assertThat(((java.sql.Timestamp) row.get("snapshot_observed_at")).toInstant()).isEqualTo(kst("2026-10-13T09:00"));
+		assertThat(((java.time.LocalDateTime) row.get("snapshot_observed_at")).toInstant(java.time.ZoneOffset.UTC)).isEqualTo(kst("2026-10-13T09:00"));
 		assertThat(row.keySet()).noneMatch(column -> column.contains("latitude") || column.contains("longitude"));
 
 		// 체감기록됨 발행 (contracts §3)
@@ -169,7 +169,7 @@ class FeelingRecordTests extends FeelingTestBase {
 		String id = recordId(record(session, "COLD").andExpect(status().isOk())
 			.andExpect(jsonPath("$.snapshotSecured").value(false)));
 		assertThat(jdbc.sql("SELECT snapshot_status FROM feeling_record WHERE id = :id")
-			.param("id", UUID.fromString(id))
+			.param("id", kr.weathertalk.shared.jdbc.UuidBytes.of(UUID.fromString(id)))
 			.query(String.class)
 			.single()).isEqualTo("MISSING");
 	}
@@ -390,7 +390,7 @@ class FeelingRecordTests extends FeelingTestBase {
 
 	private void assertFeedbackInfo(String id, String answer, Integer shownLevel) {
 		Map<String, Object> row = jdbc.sql("SELECT feedback_answer, feedback_shown_level, feedback_shown_source "
-				+ "FROM feeling_record WHERE id = :id").param("id", UUID.fromString(id)).query().singleRow();
+				+ "FROM feeling_record WHERE id = :id").param("id", kr.weathertalk.shared.jdbc.UuidBytes.of(UUID.fromString(id))).query().singleRow();
 		assertThat(row.get("feedback_answer")).isEqualTo(answer);
 		assertThat(row.get("feedback_shown_level") == null ? null : ((Number) row.get("feedback_shown_level")).intValue())
 			.isEqualTo(shownLevel);
