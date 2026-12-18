@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 
 /** 댓글·답글 저장소 (community_comment, 05 §3.3). */
 @Repository
@@ -40,10 +41,10 @@ class CommentRepository {
 	void insert(UUID id, UUID postId, UUID parentId, UUID authorId, String body, Instant createdAt) {
 		jdbc.sql("INSERT INTO community_comment (" + COLUMNS + ") VALUES (:id, :post, :parent, :author, :body, 'ACTIVE', "
 				+ ":created, NULL)")
-			.param("id", id)
-			.param("post", postId)
-			.param("parent", parentId, java.sql.Types.OTHER)
-			.param("author", authorId)
+			.param("id", UuidBytes.of(id))
+			.param("post", UuidBytes.of(postId))
+			.param("parent", UuidBytes.of(parentId), java.sql.Types.BINARY)
+			.param("author", UuidBytes.of(authorId))
 			.param("body", body)
 			.param("created", Timestamp.from(createdAt))
 			.update();
@@ -51,7 +52,7 @@ class CommentRepository {
 
 	Optional<CommentRow> findById(UUID id) {
 		return jdbc.sql("SELECT " + COLUMNS + " FROM community_comment WHERE id = :id")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.query(CommentRepository::map)
 			.optional();
 	}
@@ -62,14 +63,14 @@ class CommentRepository {
 	 */
 	Optional<CommentRow> lock(UUID id) {
 		return jdbc.sql("SELECT " + COLUMNS + " FROM community_comment WHERE id = :id FOR UPDATE")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.query(CommentRepository::map)
 			.optional();
 	}
 
 	void updateBody(UUID id, String body, Instant updatedAt) {
 		jdbc.sql("UPDATE community_comment SET body = :body, updated_at = :updated WHERE id = :id")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.param("body", body)
 			.param("updated", Timestamp.from(updatedAt))
 			.update();
@@ -79,17 +80,17 @@ class CommentRepository {
 	void markDeleted(UUID id) {
 		jdbc.sql("UPDATE community_comment SET status = 'DELETED', author_id = NULL, body = NULL, updated_at = NULL "
 				+ "WHERE id = :id")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.update();
 	}
 
 	void delete(UUID id) {
-		jdbc.sql("DELETE FROM community_comment WHERE id = :id").param("id", id).update();
+		jdbc.sql("DELETE FROM community_comment WHERE id = :id").param("id", UuidBytes.of(id)).update();
 	}
 
 	int countReplies(UUID parentId) {
 		return jdbc.sql("SELECT count(*) FROM community_comment WHERE parent_id = :p")
-			.param("p", parentId)
+			.param("p", UuidBytes.of(parentId))
 			.query(Integer.class)
 			.single();
 	}
@@ -99,9 +100,9 @@ class CommentRepository {
 		String sql = "SELECT " + COLUMNS + " FROM community_comment WHERE post_id = :post AND parent_id IS NULL"
 				+ (cursor == null ? "" : " AND (created_at, id) > (:cursorAt, :cursorId)")
 				+ " ORDER BY created_at, id LIMIT :limit";
-		var spec = jdbc.sql(sql).param("post", postId).param("limit", limit);
+		var spec = jdbc.sql(sql).param("post", UuidBytes.of(postId)).param("limit", limit);
 		if (cursor != null) {
-			spec = spec.param("cursorAt", Timestamp.from(cursor.createdAt())).param("cursorId", cursor.id());
+			spec = spec.param("cursorAt", Timestamp.from(cursor.createdAt())).param("cursorId", UuidBytes.of(cursor.id()));
 		}
 		return spec.query(CommentRepository::map).list();
 	}
@@ -112,7 +113,7 @@ class CommentRepository {
 			return List.of();
 		}
 		return jdbc.sql("SELECT " + COLUMNS + " FROM community_comment WHERE parent_id IN (:ids) ORDER BY created_at, id")
-			.param("ids", List.copyOf(parentIds))
+			.param("ids", UuidBytes.of(parentIds))
 			.query(CommentRepository::map)
 			.list();
 	}
@@ -120,30 +121,30 @@ class CommentRepository {
 	/** 탈퇴 익명화: 작성자를 익명 작성자로 바꾼다. */
 	void anonymizeAuthor(UUID authorId, UUID anonymous) {
 		jdbc.sql("UPDATE community_comment SET author_id = :anon WHERE author_id = :a")
-			.param("a", authorId)
-			.param("anon", anonymous)
+			.param("a", UuidBytes.of(authorId))
+			.param("anon", UuidBytes.of(anonymous))
 			.update();
 	}
 
 	/** 탈퇴 정리 대상: 그 회원의 답글(답글 먼저 지워야 상위 댓글 자리 판정이 맞다). */
 	List<UUID> findReplyIdsByAuthor(UUID authorId) {
 		return jdbc.sql("SELECT id FROM community_comment WHERE author_id = :a AND parent_id IS NOT NULL")
-			.param("a", authorId)
-			.query(UUID.class)
+			.param("a", UuidBytes.of(authorId))
+			.query((rs, n) -> UuidBytes.read(rs, 1))
 			.list();
 	}
 
 	List<UUID> findTopLevelIdsByAuthor(UUID authorId) {
 		return jdbc.sql("SELECT id FROM community_comment WHERE author_id = :a AND parent_id IS NULL")
-			.param("a", authorId)
-			.query(UUID.class)
+			.param("a", UuidBytes.of(authorId))
+			.query((rs, n) -> UuidBytes.read(rs, 1))
 			.list();
 	}
 
 	private static CommentRow map(ResultSet rs, int rowNum) throws SQLException {
 		Timestamp updated = rs.getTimestamp("updated_at");
-		return new CommentRow(rs.getObject("id", UUID.class), rs.getObject("post_id", UUID.class),
-				rs.getObject("parent_id", UUID.class), rs.getObject("author_id", UUID.class), rs.getString("body"),
+		return new CommentRow(UuidBytes.read(rs, "id"), UuidBytes.read(rs, "post_id"),
+				UuidBytes.read(rs, "parent_id"), UuidBytes.read(rs, "author_id"), rs.getString("body"),
 				"DELETED".equals(rs.getString("status")), rs.getTimestamp("created_at").toInstant(),
 				updated == null ? null : updated.toInstant());
 	}

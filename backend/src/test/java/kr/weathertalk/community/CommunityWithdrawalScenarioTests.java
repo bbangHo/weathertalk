@@ -18,6 +18,7 @@ import org.springframework.modulith.test.Scenario;
 import kr.weathertalk.AuthTestClient;
 import kr.weathertalk.IntegrationTest;
 import kr.weathertalk.member.MemberWithdrawn;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 
 /**
  * 탈퇴 → 회원탈퇴함 → 커뮤니티 정리 (FR-COM-13, BR-COM-14, ADR 0010, legacy 03-#23).
@@ -58,11 +59,11 @@ class CommunityWithdrawalScenarioTests extends CommunityTestBase {
 			.andWaitAtMost(Duration.ofSeconds(10))
 			.andWaitForStateChange(() -> remainingOf(leavingId), remaining -> remaining == 0)
 			.andVerify(remaining -> {
-				assertThat(jdbc.sql("SELECT count(*) FROM community_post WHERE id = :id").param("id", leavingPost)
+				assertThat(jdbc.sql("SELECT count(*) FROM community_post WHERE id = :id").param("id", UuidBytes.of(leavingPost))
 					.query(Integer.class).single()).isZero();
 				assertThat(imageStatus(attached)).isEqualTo("DISPOSABLE");
 				assertThat(imageStatus(unattached)).isEqualTo("DISPOSABLE");
-				assertThat(jdbc.sql("SELECT count(*) FROM community_like WHERE post_id = :p").param("p", stayingPost)
+				assertThat(jdbc.sql("SELECT count(*) FROM community_like WHERE post_id = :p").param("p", UuidBytes.of(stayingPost))
 					.query(Integer.class).single()).isZero();
 			});
 
@@ -145,7 +146,7 @@ class CommunityWithdrawalScenarioTests extends CommunityTestBase {
 	private void kakaoWebhookWithdraw(AuthTestClient.Session session, long kakaoId) throws Exception {
 		jdbc.sql("UPDATE member_login_account SET provider = 'KAKAO', provider_user_id = :k WHERE member_id = :m")
 			.param("k", Long.toString(kakaoId))
-			.param("m", session.memberId().value())
+			.param("m", UuidBytes.of(session.memberId().value()))
 			.update();
 		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/webhooks/kakao/unlink")
 			.header(org.springframework.http.HttpHeaders.AUTHORIZATION,
@@ -161,7 +162,7 @@ class CommunityWithdrawalScenarioTests extends CommunityTestBase {
 				+ "+ (SELECT count(*) FROM community_comment WHERE author_id = :m) "
 				+ "+ (SELECT count(*) FROM community_like WHERE member_id = :m) "
 				+ "+ (SELECT count(*) FROM community_post_image WHERE uploader_id = :m AND status <> 'DISPOSABLE')")
-			.param("m", memberId)
+			.param("m", UuidBytes.of(memberId))
 			.query(Integer.class)
 			.single();
 	}
