@@ -50,6 +50,15 @@ class PostgresSyntaxFenceTests {
 			new Rule("timestamptz", "timestamp\\s+with\\s+time\\s+zone|\\btimestamptz\\b", true,
 					"DATETIME(6)으로 바꾸고 UTC로 저장한다(접속 설정 connectionTimeZone=UTC). TIMESTAMP는 2038년까지만 담는다."),
 			new Rule("uuid-type", "\\buuid\\b", true, "BINARY(16)으로 바꾼다. JDBC는 UUID를 바이트 16개로 바꿔 넣고 읽는다."),
+			new Rule("pg-advisory-lock", "\\bpg_(try_)?advisory(_xact)?_lock(_shared)?\\s*\\(", false,
+					"MySQL GET_LOCK은 세션 범위라 커넥션 풀·트랜잭션과 어긋난다. shared.lock.TransactionLockStore.lock(키)로 잠금 표의 행을 "
+							+ "SELECT ... FOR UPDATE로 잡는다(커밋·롤백 때 풀린다)."),
+			new Rule("pg-hash", "\\bhashtext(extended)?\\s*\\(", false,
+					"잠금 키를 해시하려던 것이면 TransactionLockStore.lock(문자열 키)에 그대로 넘긴다. 그 밖에는 SHA2(값, 256)를 쓴다."),
+			new Rule("pg-sequence", "\\b(nextval|currval|setval)\\s*\\(", false,
+					"MySQL에는 시퀀스가 없다. 한 줄짜리 표에서 UPDATE t SET next_val = LAST_INSERT_ID(next_val + 1); SELECT LAST_INSERT_ID();로 받는다(V1__baseline.sql feeling_mapping_version_seq)."),
+			new Rule("gen-random-uuid", "\\bgen_random_uuid\\s*\\(", false,
+					"애플리케이션에서 UUID.randomUUID()로 만들어 BINARY(16)으로 바인딩한다."),
 			new Rule("partial-index", "CREATE\\s+(UNIQUE\\s+)?INDEX[^;]*?\\bWHERE\\b", true,
 					"MySQL에는 부분 인덱스가 없다. 조건일 때만 값을 갖고 아니면 NULL인 생성 컬럼을 만들고 거기에 인덱스를 건다(NULL은 유일성 검사에서 빠진다)."));
 
@@ -82,11 +91,13 @@ class PostgresSyntaxFenceTests {
 
 	@Test
 	void everyRuleCatchesItsExample() {
-		Map<String, String> examples = Map.of("on-conflict", "INSERT ... ON CONFLICT (a) DO NOTHING", "returning",
+		Map<String, String> examples = pairs("on-conflict", "INSERT ... ON CONFLICT (a) DO NOTHING", "returning",
 				"INSERT ... RETURNING id", "ilike", "name ILIKE :q", "cast-operator", ":g::text", "any-array",
 				"id = ANY(:ids)", "postgis", "ST_MakePoint(:lon, :lat)", "jsonb", "payload jsonb", "timestamptz",
 				"at timestamp with time zone", "uuid-type", "id uuid PRIMARY KEY", "partial-index",
-				"CREATE UNIQUE INDEX x ON t (a) WHERE b IS NOT NULL;");
+				"CREATE UNIQUE INDEX x ON t (a) WHERE b IS NOT NULL;", "pg-advisory-lock",
+				"SELECT pg_advisory_xact_lock(:key)", "pg-hash", "hashtextextended(:key, 0)", "pg-sequence",
+				"nextval('seq')", "gen-random-uuid", "DEFAULT gen_random_uuid()");
 		for (Rule rule : RULES) {
 			assertThat(rule.pattern().matcher(examples.get(rule.id())).find()).as(rule.id()).isTrue();
 		}
@@ -94,6 +105,14 @@ class PostgresSyntaxFenceTests {
 		assertThat(rule("cast-operator").pattern().matcher("toMap(SourceData.MidLandDay::date, f)").find()).isFalse();
 		assertThat(rule("partial-index").pattern().matcher("CREATE INDEX a ON t (b);\nSELECT 1 WHERE 1 = 1;").find())
 			.isFalse();
+	}
+
+	static Map<String, String> pairs(String... kv) {
+		Map<String, String> map = new TreeMap<>();
+		for (int i = 0; i < kv.length; i += 2) {
+			map.put(kv[i], kv[i + 1]);
+		}
+		return map;
 	}
 
 	static Map<String, Integer> scan() throws IOException {
