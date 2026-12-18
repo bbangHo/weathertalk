@@ -20,6 +20,7 @@ import kr.weathertalk.feeling.TemperatureTag;
 import kr.weathertalk.feeling.WindTag;
 import kr.weathertalk.member.TemperatureSensitivity;
 import kr.weathertalk.weather.ValueSource;
+import kr.weathertalk.shared.lock.TransactionLockStore;
 
 /**
  * 체감 기록 저장소 (feeling_record). 태그는 단계 번호로 저장한다 — 단계 번호가 곧 순서다(04 §3.1).
@@ -36,17 +37,16 @@ class FeelingRecordRepository {
 			""";
 
 	private final JdbcClient jdbc;
+	private final TransactionLockStore locks;
 
-	FeelingRecordRepository(JdbcClient jdbc) {
+	FeelingRecordRepository(JdbcClient jdbc, TransactionLockStore locks) {
 		this.jdbc = jdbc;
+		this.locks = locks;
 	}
 
 	/** 같은 회원·같은 동네의 기록 쓰기를 트랜잭션 끝까지 한 줄로 세운다(불변식 3, 동시 요청). */
 	void lockMemberNeighborhood(UUID memberId, String neighborhoodCode) {
-		jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
-			.param("key", "feeling_record:" + memberId + ":" + neighborhoodCode)
-			.query((rs, n) -> 1)
-			.single();
+		locks.lock("feeling_record:" + memberId + ":" + neighborhoodCode);
 	}
 
 	/** 생성 시각이 since 이후(초과)인 그 회원·동네의 기록 — 덮어쓰기 대상(BR-FEL-04). */

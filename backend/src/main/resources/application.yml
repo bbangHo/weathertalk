@@ -7,6 +7,9 @@ spring:
     import: "optional:file:../.env[.properties],optional:file:.env[.properties]"
   datasource:
     hikari:
+      # PostgreSQL 기본값(READ COMMITTED)에 맞춘다. MySQL 기본값 REPEATABLE READ는 트랜잭션의 첫 읽기 시점 스냅샷을 계속 읽어서,
+      # 잠금(TransactionLockStore)을 잡은 뒤에도 그사이 다른 트랜잭션이 커밋한 행을 못 본다. 코드는 잠근 뒤 최신 행을 읽는다고 가정한다.
+      transaction-isolation: TRANSACTION_READ_COMMITTED
       # 시각은 UTC로 저장한다(DATETIME에는 시간대가 없다). 주소를 어디서 받든(환경 변수·Compose·Testcontainers) 드라이버 속성으로 붙는다.
       # 세션 시간대도 UTC로 맞춰 SQL의 NOW()와 저장값이 같은 기준을 쓰게 한다.
       data-source-properties:

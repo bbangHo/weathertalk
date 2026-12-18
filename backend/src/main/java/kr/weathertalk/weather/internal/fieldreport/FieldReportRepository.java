@@ -14,6 +14,7 @@ import org.springframework.stereotype.Repository;
 import kr.weathertalk.weather.FieldReportAxis;
 import kr.weathertalk.weather.FieldReportKind;
 import kr.weathertalk.weather.PrecipitationType;
+import kr.weathertalk.shared.lock.TransactionLockStore;
 
 /** 현장 제보·현장 제보 강수 발행 기록 저장 (03 §3.7·§3.9). */
 @Repository
@@ -38,14 +39,16 @@ public class FieldReportRepository {
 	private static final String COLUMNS = "id, neighborhood_code, member_id, axis, kind, reported_at, replaced_at, canceled_at";
 
 	private final JdbcClient jdbc;
+	private final TransactionLockStore locks;
 
-	FieldReportRepository(JdbcClient jdbc) {
+	FieldReportRepository(JdbcClient jdbc, TransactionLockStore locks) {
 		this.jdbc = jdbc;
+		this.locks = locks;
 	}
 
 	/** 트랜잭션 끝까지 같은 키의 쓰기를 한 줄로 세운다. */
 	void lock(String key) {
-		jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))").param("key", key).query((rs, n) -> 1).single();
+		locks.lock(key);
 	}
 
 	void insert(StoredFieldReport report) {
