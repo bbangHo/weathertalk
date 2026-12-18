@@ -8,7 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 트랜잭션 범위 잠금. 같은 키를 잡은 다른 트랜잭션이 커밋·롤백할 때까지 기다린다(PostgreSQL pg_advisory_xact_lock 대체).
  * <p>
- * 키를 미리 넣어 둔 칸(shared_tx_lock, V2) 하나로 접어 그 행을 {@code SELECT ... FOR UPDATE}로 잡는다. 행 잠금이라 커밋·롤백 때
+ * 키를 미리 넣어 둔 칸(shared_tx_lock, V1__baseline.sql) 하나로 접어 그 행을 {@code SELECT ... FOR UPDATE}로 잡는다. 행 잠금이라 커밋·롤백 때
  * 저절로 풀린다. MySQL GET_LOCK은 세션(커넥션) 범위라 풀로 돌아간 커넥션에 잠금이 남을 수 있어 쓰지 않는다.
  * <p>
  * 기다림은 innodb_lock_wait_timeout(기본 50초)을 넘으면 예외로 끝난다(PostgreSQL은 끝없이 기다렸다).
