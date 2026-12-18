@@ -76,8 +76,10 @@ public class UvStore {
 	/** 대체된 발표분을 지운다(FR-WEA-11). */
 	public int deleteSuperseded() {
 		return jdbc.sql("""
-				DELETE FROM weather_uv_index u WHERE u.issued_at < (SELECT max(l.issued_at) FROM weather_uv_index l
-				                                                    WHERE l.area_no = u.area_no)
+				DELETE u FROM weather_uv_index u
+				JOIN (SELECT area_no, max(issued_at) AS latest FROM weather_uv_index GROUP BY area_no) l
+				  ON l.area_no = u.area_no
+				WHERE u.issued_at < l.latest
 				""").update();
 	}
 

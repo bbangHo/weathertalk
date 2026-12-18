@@ -115,12 +115,16 @@ public class MidTermStore {
 	/** 대체된(같은 구역에 더 새 발표분이 있는) 발표분을 지운다(FR-WEA-11). */
 	public int deleteSuperseded() {
 		int land = jdbc.sql("""
-				DELETE FROM weather_mid_land m WHERE m.issued_at < (SELECT max(l.issued_at) FROM weather_mid_land l
-				                                                    WHERE l.region_id = m.region_id)
+				DELETE m FROM weather_mid_land m
+				JOIN (SELECT region_id, max(issued_at) AS latest FROM weather_mid_land GROUP BY region_id) l
+				  ON l.region_id = m.region_id
+				WHERE m.issued_at < l.latest
 				""").update();
 		int temperature = jdbc.sql("""
-				DELETE FROM weather_mid_temperature m WHERE m.issued_at < (SELECT max(l.issued_at)
-				    FROM weather_mid_temperature l WHERE l.region_id = m.region_id)
+				DELETE m FROM weather_mid_temperature m
+				JOIN (SELECT region_id, max(issued_at) AS latest FROM weather_mid_temperature GROUP BY region_id) l
+				  ON l.region_id = m.region_id
+				WHERE m.issued_at < l.latest
 				""").update();
 		return land + temperature;
 	}
