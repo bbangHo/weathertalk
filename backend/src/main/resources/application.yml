@@ -427,6 +427,9 @@ spring:
   data:
     redis:
       url: ${REDIS_URL}
+privacy:
+  retention:
+    enabled: ${PRIVACY_RETENTION_ENABLED:true}
 member:
   token:
     # 운영은 개발용 기본 키를 쓰지 않는다. MEMBER_TOKEN_SECRET 이 없으면 빈 값 → 검증 실패로 기동 중단.

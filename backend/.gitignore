@@ -35,3 +35,6 @@ out/
 
 ### VS Code ###
 .vscode/
+
+# jqwik 실패 입력 기록(로컬 재현용)
+.jqwik-database
