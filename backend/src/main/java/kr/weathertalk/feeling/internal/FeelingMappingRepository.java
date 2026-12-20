@@ -21,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 import kr.weathertalk.shared.lock.TransactionLockStore;
 
 /**
- * 체감 매핑 버전·셀 저장소 (feeling_mapping_version, feeling_mapping_cell). 설정값·검증 결과·적중률은 jsonb로 버전에 함께 둔다.
+ * 체감 매핑 버전·셀 저장소 (feeling_mapping_version, feeling_mapping_cell). 설정값·검증 결과·적중률은 JSON 열로 버전에 함께 둔다.
  */
 @Repository
 class FeelingMappingRepository {
@@ -56,7 +56,9 @@ class FeelingMappingRepository {
 	}
 
 	int nextVersion() {
-		return jdbc.sql("SELECT CAST(nextval('feeling_mapping_version_seq') AS integer)").query(Integer.class).single();
+		// 한 줄짜리 번호 표(V1__baseline.sql). LAST_INSERT_ID(값)은 이 커넥션에만 값을 남기므로 다른 요청과 섞이지 않는다
+		jdbc.sql("UPDATE feeling_mapping_version_seq SET next_val = LAST_INSERT_ID(next_val + 1)").update();
+		return jdbc.sql("SELECT LAST_INSERT_ID()").query(Integer.class).single();
 	}
 
 	/** 각 그룹·기온 구간에 회원당 중앙값 한 표만 반영한다. 보존 표에는 개인 값과 표본 수를 저장하지 않는다. */
@@ -124,8 +126,8 @@ class FeelingMappingRepository {
 	void insertVersion(int version, Instant createdAt, Instant inputFrom, Instant inputTo, MappingSettings settings,
 			Object validation, Object hitRate) {
 		jdbc.sql("INSERT INTO feeling_mapping_version (version, status, created_at, input_from, input_to, settings, "
-				+ "validation, hit_rate) VALUES (:v, 'CREATED', :created, :from, :to, CAST(:settings AS jsonb), "
-				+ "CAST(:validation AS jsonb), CAST(:hitRate AS jsonb))")
+				+ "validation, hit_rate) VALUES (:v, 'CREATED', :created, :from, :to, CAST(:settings AS JSON), "
+				+ "CAST(:validation AS JSON), CAST(:hitRate AS JSON))")
 			.param("v", version)
 			.param("created", Timestamp.from(createdAt))
 			.param("from", Timestamp.from(inputFrom))
@@ -179,11 +181,12 @@ class FeelingMappingRepository {
 
 	/** 보관 버전 중 최근 retained개를 넘는 것(오래된 것). */
 	List<Integer> archivedBeyond(int retained) {
-		return jdbc.sql("SELECT version FROM feeling_mapping_version WHERE status = 'ARCHIVED' ORDER BY version DESC "
-				+ "OFFSET :n")
-			.param("n", retained)
+		return jdbc.sql("SELECT version FROM feeling_mapping_version WHERE status = 'ARCHIVED' ORDER BY version DESC")
 			.query(Integer.class)
-			.list();
+			.list()
+			.stream()
+			.skip(retained)
+			.toList();
 	}
 
 	/** 폐기: 셀을 지우고 버전 요약(설정·검증·적중률)은 남긴다. */
@@ -195,8 +198,7 @@ class FeelingMappingRepository {
 	}
 
 	Optional<VersionRow> findVersion(int version) {
-		return jdbc.sql("SELECT version, status, created_at, input_from, input_to, validation::text AS validation, "
-				+ "hit_rate::text AS hit_rate, applied_at, archived_at FROM feeling_mapping_version WHERE version = :v")
+		return jdbc.sql("SELECT version, status, created_at, input_from, input_to, validation, hit_rate, applied_at, archived_at FROM feeling_mapping_version WHERE version = :v")
 			.param("v", version)
 			.query((rs, n) -> new VersionRow(rs.getInt("version"), Status.valueOf(rs.getString("status")),
 					rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("input_from").toInstant(),
@@ -214,7 +216,7 @@ class FeelingMappingRepository {
 
 	/** 버전 하나를 셀과 함께 메모리로 올린다. 그 버전을 만들 때의 설정값(구간 정의)도 함께. */
 	Optional<LoadedMapping> load(int version) {
-		Optional<String> settingsJson = jdbc.sql("SELECT settings::text FROM feeling_mapping_version WHERE version = :v")
+		Optional<String> settingsJson = jdbc.sql("SELECT settings FROM feeling_mapping_version WHERE version = :v")
 			.param("v", version)
 			.query(String.class)
 			.optional();

@@ -1,9 +1,5 @@
 src/main/java/kr/weathertalk/community/internal/LikeRepository.java|on-conflict|1
 src/main/java/kr/weathertalk/community/internal/LikeService.java|on-conflict|1
-src/main/java/kr/weathertalk/feeling/internal/CalibrationOfferRepository.java|on-conflict|2
-src/main/java/kr/weathertalk/feeling/internal/FeelingMappingRepository.java|cast-operator|3
-src/main/java/kr/weathertalk/feeling/internal/FeelingMappingRepository.java|jsonb|4
-src/main/java/kr/weathertalk/feeling/internal/FeelingMappingRepository.java|pg-sequence|1
 src/main/java/kr/weathertalk/notification/internal/CooldownStore.java|on-conflict|1
 src/main/java/kr/weathertalk/notification/internal/CooldownStore.java|returning|1
 src/main/java/kr/weathertalk/notification/internal/DailyWeatherAlerts.java|on-conflict|1

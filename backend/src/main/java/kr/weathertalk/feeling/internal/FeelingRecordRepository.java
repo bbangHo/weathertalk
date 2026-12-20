@@ -21,6 +21,7 @@ import kr.weathertalk.feeling.WindTag;
 import kr.weathertalk.member.TemperatureSensitivity;
 import kr.weathertalk.weather.ValueSource;
 import kr.weathertalk.shared.lock.TransactionLockStore;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 
 /**
  * 체감 기록 저장소 (feeling_record). 태그는 단계 번호로 저장한다 — 단계 번호가 곧 순서다(04 §3.1).
@@ -53,7 +54,7 @@ class FeelingRecordRepository {
 	Optional<StoredFeelingRecord> findCreatedAfter(UUID memberId, String neighborhoodCode, Instant since) {
 		return jdbc.sql("SELECT " + COLUMNS + " FROM feeling_record WHERE member_id = :m AND neighborhood_code = :n "
 				+ "AND created_at > :since ORDER BY created_at DESC LIMIT 1")
-			.param("m", memberId)
+			.param("m", UuidBytes.of(memberId))
 			.param("n", neighborhoodCode)
 			.param("since", Timestamp.from(since))
 			.query(FeelingRecordRepository::map)
@@ -86,7 +87,7 @@ class FeelingRecordRepository {
 
 	Optional<StoredFeelingRecord> findById(UUID id) {
 		return jdbc.sql("SELECT " + COLUMNS + " FROM feeling_record WHERE id = :id")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.query(FeelingRecordRepository::map)
 			.optional();
 	}
@@ -96,7 +97,7 @@ class FeelingRecordRepository {
 			return List.of();
 		}
 		return jdbc.sql("SELECT " + COLUMNS + " FROM feeling_record WHERE id IN (:ids)")
-			.param("ids", List.copyOf(ids))
+			.param("ids", UuidBytes.of(ids))
 			.query(FeelingRecordRepository::map)
 			.list();
 	}
@@ -116,7 +117,7 @@ class FeelingRecordRepository {
 	List<StoredFeelingRecord> findByMemberRecordedAfter(UUID memberId, Instant since) {
 		return jdbc.sql("SELECT " + COLUMNS + " FROM feeling_record WHERE member_id = :m AND recorded_at > :since "
 				+ "ORDER BY recorded_at DESC, id")
-			.param("m", memberId)
+			.param("m", UuidBytes.of(memberId))
 			.param("since", Timestamp.from(since))
 			.query(FeelingRecordRepository::map)
 			.list();
@@ -124,7 +125,7 @@ class FeelingRecordRepository {
 
 	/** 탈퇴 익명화: 회원 ID만 비운다(FR-FEL-09). 다시 실행해도 결과가 같다. */
 	int anonymize(UUID memberId) {
-		return jdbc.sql("UPDATE feeling_record SET member_id = NULL WHERE member_id = :m").param("m", memberId).update();
+		return jdbc.sql("UPDATE feeling_record SET member_id = NULL WHERE member_id = :m").param("m", UuidBytes.of(memberId)).update();
 	}
 
 	private static final String SAMPLE_COLUMNS = """
@@ -170,7 +171,7 @@ class FeelingRecordRepository {
 	 */
 	boolean fillMissingSnapshot(UUID id, Instant recordedAt, ObservationSnapshot s) {
 		var p = new org.springframework.jdbc.core.namedparam.MapSqlParameterSource();
-		p.addValue("id", id);
+		p.addValue("id", UuidBytes.of(id));
 		p.addValue("recorded", Timestamp.from(recordedAt));
 		p.addValue("snapStatus", s.status());
 		p.addValue("snapObserved", s.observedAt() == null ? null : Timestamp.from(s.observedAt()),
@@ -212,7 +213,7 @@ class FeelingRecordRepository {
 	}
 
 	private static MappingSample sample(ResultSet rs) throws SQLException {
-		return new MappingSample(rs.getObject("member_id", UUID.class),
+		return new MappingSample(UuidBytes.read(rs, "member_id"),
 				TemperatureSensitivity.valueOf(rs.getString("temperature_sensitivity")),
 				rs.getTimestamp("recorded_at").toInstant(), rs.getInt("temperature_level"),
 				(Integer) intOrNull(rs, "humidity_level"), (Integer) intOrNull(rs, "wind_level"),
@@ -224,8 +225,8 @@ class FeelingRecordRepository {
 		var p = new org.springframework.jdbc.core.namedparam.MapSqlParameterSource();
 		StoredFeelingRecord.Feedback f = r.feedback();
 		ObservationSnapshot s = r.snapshot();
-		p.addValue("id", r.id());
-		p.addValue("member", r.memberId());
+		p.addValue("id", UuidBytes.of(r.id()));
+		p.addValue("member", UuidBytes.of(r.memberId()));
 		p.addValue("nbr", r.neighborhoodCode());
 		p.addValue("created", Timestamp.from(r.createdAt()));
 		p.addValue("recorded", Timestamp.from(r.recordedAt()));
@@ -278,7 +279,7 @@ class FeelingRecordRepository {
 				enumOrNull(ValueSource.class, rs.getString("snapshot_air_source")));
 		Integer humidity = (Integer) intOrNull(rs, "humidity_level");
 		Integer wind = (Integer) intOrNull(rs, "wind_level");
-		return new StoredFeelingRecord(rs.getObject("id", UUID.class), rs.getObject("member_id", UUID.class),
+		return new StoredFeelingRecord(UuidBytes.read(rs, "id"), UuidBytes.read(rs, "member_id"),
 				rs.getString("neighborhood_code"), rs.getTimestamp("created_at").toInstant(),
 				rs.getTimestamp("recorded_at").toInstant(), TemperatureTag.of(rs.getInt("temperature_level")),
 				humidity == null ? null : HumidityTag.of(humidity), wind == null ? null : WindTag.of(wind),
