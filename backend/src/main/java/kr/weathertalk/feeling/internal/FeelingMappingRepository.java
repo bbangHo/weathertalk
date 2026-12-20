@@ -61,30 +61,39 @@ class FeelingMappingRepository {
 		return jdbc.sql("SELECT LAST_INSERT_ID()").query(Integer.class).single();
 	}
 
-	/** 각 그룹·기온 구간에 회원당 중앙값 한 표만 반영한다. 보존 표에는 개인 값과 표본 수를 저장하지 않는다. */
+	/**
+	 * 각 그룹·기온 구간에 회원당 중앙값 한 표만 반영한다. 보존 표에는 개인 값과 표본 수를 저장하지 않는다.
+	 * 중앙값은 정렬한 n개 중 ceil(n/2)번째 값이다(PostgreSQL percentile_disc(0.5)와 같은 값). 이미 있는 구간은 그대로 둔다.
+	 */
 	void captureGroupBaseline(Instant from, Instant to, MappingSettings settings) {
 		jdbc.sql("""
-				WITH per_member AS (
-				    SELECT member_id, temperature_sensitivity,
-				           CASE WHEN snapshot_temperature < :min THEN 0
-				                WHEN snapshot_temperature >= :max THEN :last
-				                ELSE 1 + floor((snapshot_temperature - :min) / :width)::int END AS bin,
-				           percentile_disc(0.5) WITHIN GROUP (ORDER BY temperature_level) AS level
-				    FROM feeling_record
-				    WHERE member_id IS NOT NULL AND source = 'DIRECT' AND snapshot_status = 'SECURED'
-				      AND snapshot_temperature > '-Infinity'::double precision
-				      AND snapshot_temperature < 'Infinity'::double precision
-				      AND recorded_at > :from AND recorded_at <= :to
-				    GROUP BY member_id, temperature_sensitivity, bin
-				)
 				INSERT INTO feeling_group_baseline
 				    (temperature_sensitivity, temp_min, temp_max, bin_width, temperature_bin, temperature_level)
-				SELECT temperature_sensitivity, :min, :max, :width, bin,
-				       percentile_disc(0.5) WITHIN GROUP (ORDER BY level)
-				FROM per_member
-				GROUP BY temperature_sensitivity, bin
-				HAVING count(*) >= :contributors
-				ON CONFLICT DO NOTHING
+				WITH binned AS (
+				    SELECT member_id, temperature_sensitivity, temperature_level,
+				           CASE WHEN snapshot_temperature < :min THEN 0
+				                WHEN snapshot_temperature >= :max THEN :last
+				                ELSE 1 + FLOOR((snapshot_temperature - :min) / :width) END AS bin
+				    FROM feeling_record
+				    WHERE member_id IS NOT NULL AND source = 'DIRECT' AND snapshot_status = 'SECURED'
+				      AND snapshot_temperature IS NOT NULL
+				      AND recorded_at > :from AND recorded_at <= :to
+				), member_ranked AS (
+				    SELECT temperature_sensitivity, bin, temperature_level,
+				           ROW_NUMBER() OVER (PARTITION BY member_id, temperature_sensitivity, bin ORDER BY temperature_level) AS rn,
+				           COUNT(*) OVER (PARTITION BY member_id, temperature_sensitivity, bin) AS n
+				    FROM binned
+				), group_ranked AS (
+				    SELECT temperature_sensitivity, bin, temperature_level,
+				           ROW_NUMBER() OVER (PARTITION BY temperature_sensitivity, bin ORDER BY temperature_level) AS rn,
+				           COUNT(*) OVER (PARTITION BY temperature_sensitivity, bin) AS n
+				    FROM member_ranked
+				    WHERE rn = CEIL(n / 2)
+				)
+				SELECT temperature_sensitivity, :min, :max, :width, bin, temperature_level
+				FROM group_ranked
+				WHERE rn = CEIL(n / 2) AND n >= :contributors
+				ON DUPLICATE KEY UPDATE temperature_level = feeling_group_baseline.temperature_level
 				""")
 			.param("min", settings.tempMin())
 			.param("max", settings.tempMax())
