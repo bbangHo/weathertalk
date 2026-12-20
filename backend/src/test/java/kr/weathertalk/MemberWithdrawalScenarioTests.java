@@ -82,9 +82,9 @@ class MemberWithdrawalScenarioTests {
 		assertThat(memberApi.findProfile(session.memberId()).orElseThrow().status()).isEqualTo(MemberStatus.WITHDRAWN);
 		assertThat(memberApi.findProfile(session.memberId()).orElseThrow().nickname()).isNull();
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM member_login_session WHERE member_id = ? AND status = 'ACTIVE'",
-				Integer.class, session.memberId().value())).isZero();
+				Integer.class, kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value()))).isZero();
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM member_login_account WHERE member_id = ?", Integer.class,
-				session.memberId().value())).isZero();
+				kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value()))).isZero();
 
 		// 이벤트 발행 저장소에 구독자마다(neighborhood, feeling, …) 영속화되고, 구독 처리가 끝나면 모두 완료로 기록된다.
 		org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
@@ -126,7 +126,7 @@ class MemberWithdrawalScenarioTests {
 	private int neighborhoodRows(AuthTestClient.Session session) {
 		return jdbc.queryForObject("SELECT (SELECT count(*) FROM nbr_current_neighborhood WHERE member_id = ?) "
 				+ "+ (SELECT count(*) FROM nbr_interest_neighborhood WHERE member_id = ?)", Integer.class,
-				session.memberId().value(), session.memberId().value());
+				kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value()), kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value()));
 	}
 
 	private void withdraw(AuthTestClient.Session session) {

@@ -241,7 +241,7 @@ class LoginAccountAndUnlinkTests {
 		String id = Long.toString(kakaoId);
 		await().atMost(Duration.ofSeconds(10))
 			.untilAsserted(() -> assertThat(((Number) job("KAKAO", id).get("attempts")).intValue()).isEqualTo(1));
-		assertThat(((java.sql.Timestamp) job("KAKAO", id).get("next_attempt_at")).toInstant())
+		assertThat(((java.time.LocalDateTime) job("KAKAO", id).get("next_attempt_at")).toInstant(java.time.ZoneOffset.UTC))
 			.isEqualTo(withdrawnAt.plus(Duration.ofMinutes(1)));
 
 		// 아직 때가 아니면 부르지 않는다
@@ -252,7 +252,7 @@ class LoginAccountAndUnlinkTests {
 		unlinks.processDue();
 		Map<String, Object> second = job("KAKAO", id);
 		assertThat(((Number) second.get("attempts")).intValue()).isEqualTo(2);
-		assertThat(((java.sql.Timestamp) second.get("next_attempt_at")).toInstant())
+		assertThat(((java.time.LocalDateTime) second.get("next_attempt_at")).toInstant(java.time.ZoneOffset.UTC))
 			.isEqualTo(clock.instant().plus(Duration.ofMinutes(2)));
 
 		for (int attempt = 3; attempt <= 8; attempt++) {

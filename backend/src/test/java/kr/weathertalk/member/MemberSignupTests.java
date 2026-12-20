@@ -95,9 +95,9 @@ class MemberSignupTests {
 
 		assertThat(events.stream(MemberRegistered.class)).anyMatch(e -> e.memberId().equals(session.memberId()));
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM member_terms_agreement WHERE member_id = ?", Integer.class,
-				session.memberId().value())).isEqualTo(2);
+				kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value()))).isEqualTo(2);
 		assertThat(jdbc.queryForObject("SELECT agreed_at IS NOT NULL FROM member_terms_agreement WHERE member_id = ? LIMIT 1",
-				Boolean.class, session.memberId().value())).isTrue();
+				Boolean.class, kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value()))).isTrue();
 
 		// 같은 로그인 계정으로 다시 로그인하면 바로 토큰
 		auth.devLogin(id, null)
@@ -240,7 +240,7 @@ class MemberSignupTests {
 
 	private String email(AuthTestClient.Session session) {
 		return jdbc.queryForObject("SELECT email FROM member_member WHERE id = ?", String.class,
-				session.memberId().value());
+				kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value()));
 	}
 
 }

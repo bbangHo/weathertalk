@@ -178,10 +178,10 @@ class MemberTokenLifecycleTests {
 		AuthTestClient.Session session = auth.signup();
 		assertThat(member(session).admin()).isFalse();
 
-		jdbc.update("UPDATE member_member SET role = 'ADMIN' WHERE id = ?", session.memberId().value());
+		jdbc.update("UPDATE member_member SET role = 'ADMIN' WHERE id = ?", kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value()));
 		assertThat(member(session).admin()).isTrue();
 
-		jdbc.update("UPDATE member_member SET role = 'USER' WHERE id = ?", session.memberId().value());
+		jdbc.update("UPDATE member_member SET role = 'USER' WHERE id = ?", kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value()));
 		assertThat(member(session).admin()).isFalse();
 	}
 
@@ -191,7 +191,7 @@ class MemberTokenLifecycleTests {
 
 	private int generation(AuthTestClient.Session session) {
 		return jdbc.queryForObject("SELECT max(generation) FROM member_login_session WHERE member_id = ?",
-				Integer.class, session.memberId().value());
+				Integer.class, kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value()));
 	}
 
 	private ResultActions me(String authorization) throws Exception {
