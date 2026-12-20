@@ -22,7 +22,6 @@ import org.springframework.stereotype.Component;
  * ./gradlew bootRun --args='--spring.main.web-application-type=none \
  *     --neighborhood.dataset.version=KMA-2607 \
  *     --neighborhood.dataset.codes=src/main/resources/neighborhood/kma/kma-administrative-dong-2607.csv'
- *     [--neighborhood.dataset.boundaries=/data/boundaries.geojson]   (선택: 경계가 있으면 포함 검사 우선)
  * </pre>
  *
  * 비교 보고서(신설·변경·폐지 코드 목록, 격자 검증 경고)를 로그로 남긴다. 운영 적재는 이 보고서를 확인한 뒤 진행한다(02 §3.2).
@@ -34,7 +33,6 @@ class DatasetLoadCommand implements ApplicationRunner {
 
 	static final String VERSION = "neighborhood.dataset.version";
 	static final String CODES = "neighborhood.dataset.codes";
-	static final String BOUNDARIES = "neighborhood.dataset.boundaries";
 
 	private final NeighborhoodDatasetLoader loader;
 	private final ConfigurableApplicationContext context;
@@ -52,15 +50,7 @@ class DatasetLoadCommand implements ApplicationRunner {
 		String version = single(args, VERSION);
 		DatasetLoadReport report;
 		try (Reader codes = Files.newBufferedReader(Path.of(single(args, CODES)), StandardCharsets.UTF_8)) {
-			if (args.containsOption(BOUNDARIES)) {
-				try (Reader boundaries = Files.newBufferedReader(Path.of(single(args, BOUNDARIES)),
-						StandardCharsets.UTF_8)) {
-					report = loader.load(version, codes, boundaries);
-				}
-			}
-			else {
-				report = loader.load(version, codes);
-			}
+			report = loader.load(version, codes);
 		}
 		log(report);
 		System.exit(SpringApplication.exit(context, () -> 0));

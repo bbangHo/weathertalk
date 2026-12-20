@@ -107,12 +107,12 @@ public abstract class FieldReportTestBase extends WeatherTestBase {
 
 	/** 구독자(notification)가 있는 이벤트는 발행 저장소에 영속화되고, 구독 처리가 끝나면 모두 완료로 기록된다(ADR 0002). */
 	protected void assertPublicationsCompleted(Class<?> type) {
-		org.assertj.core.api.Assertions.assertThat(jdbc.sql("SELECT count(*) FROM event_publication WHERE event_type = :type")
+		org.assertj.core.api.Assertions.assertThat(jdbc.sql("SELECT count(*) FROM EVENT_PUBLICATION WHERE event_type = :type")
 			.param("type", type.getName())
 			.query(Integer.class)
 			.single()).isPositive();
 		org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(10)).untilAsserted(() -> org.assertj.core.api.Assertions
-			.assertThat(jdbc.sql("SELECT count(*) FROM event_publication WHERE event_type = :type AND completion_date IS NULL")
+			.assertThat(jdbc.sql("SELECT count(*) FROM EVENT_PUBLICATION WHERE event_type = :type AND completion_date IS NULL")
 				.param("type", type.getName())
 				.query(Integer.class)
 				.single())

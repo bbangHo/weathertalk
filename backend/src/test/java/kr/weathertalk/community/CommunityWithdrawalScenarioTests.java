@@ -79,7 +79,7 @@ class CommunityWithdrawalScenarioTests extends CommunityTestBase {
 
 		// 이벤트는 구독자별로 완료 처리된다(실패 시 발행 저장소에서 재처리)
 		org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(jdbc
-			.sql("SELECT count(*) FROM event_publication WHERE event_type = :t AND serialized_event LIKE :m "
+			.sql("SELECT count(*) FROM EVENT_PUBLICATION WHERE event_type = :t AND serialized_event LIKE :m "
 					+ "AND completion_date IS NULL")
 			.param("t", MemberWithdrawn.class.getName())
 			.param("m", "%" + leavingId + "%")

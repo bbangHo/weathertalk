@@ -56,7 +56,7 @@ class PostWriteTests extends CommunityTestBase {
 
 		UUID mine = newPost(session, "재동의 전에 쓴 글");
 		jdbc.sql("INSERT INTO member_terms (kind, version, title, required, major_revision, effective_at, content_url) "
-				+ "VALUES ('SERVICE', 97, 'v97', true, true, '2026-01-02 00:00:00+09', 'about:blank')").update();
+				+ "VALUES ('SERVICE', 97, 'v97', true, true, '2026-01-02 00:00:00+09:00', 'about:blank')").update();
 		try {
 			createPost(session, "재동의 전").andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.code").value("TERMS_REAGREEMENT_REQUIRED"));
@@ -123,7 +123,7 @@ class PostWriteTests extends CommunityTestBase {
 				assertThat(e.neighborhoodId()).isEqualTo(N1);
 			});
 		// 구독자가 없는 이벤트는 발행 저장소에 미완료로 쌓이지 않는다(후순위 원칙 — M7에서 구독자를 붙인다)
-		assertThat(jdbc.sql("SELECT count(*) FROM event_publication WHERE event_type = :t AND completion_date IS NULL")
+		assertThat(jdbc.sql("SELECT count(*) FROM EVENT_PUBLICATION WHERE event_type = :t AND completion_date IS NULL")
 			.param("t", PostCreated.class.getName())
 			.query(Integer.class)
 			.single()).isZero();

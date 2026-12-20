@@ -140,11 +140,12 @@ public class ShortTermStore {
 	/** 모든 칸의 예보 시각이 지난 발표분을 지운다. 격자마다 마지막 발표분은 남긴다(FR-WEA-11). */
 	public int deletePast(Instant now) {
 		return jdbc.sql("""
-				DELETE FROM weather_short_term_issue i
+				DELETE i FROM weather_short_term_issue i
+				JOIN (SELECT grid_nx, grid_ny, max(issued_at) AS latest FROM weather_short_term_issue
+				      GROUP BY grid_nx, grid_ny) l ON l.grid_nx = i.grid_nx AND l.grid_ny = i.grid_ny
 				WHERE NOT EXISTS (SELECT 1 FROM weather_short_term_slot s WHERE s.grid_nx = i.grid_nx
 				                  AND s.grid_ny = i.grid_ny AND s.issued_at = i.issued_at AND s.forecast_at >= :now)
-				AND i.issued_at < (SELECT max(l.issued_at) FROM weather_short_term_issue l
-				                   WHERE l.grid_nx = i.grid_nx AND l.grid_ny = i.grid_ny)
+				AND i.issued_at < l.latest
 				""").param("now", ts(now)).update();
 	}
 

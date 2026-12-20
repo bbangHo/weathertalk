@@ -30,12 +30,12 @@ public class ObservationStore {
 		jdbc.sql("""
 				INSERT INTO weather_observation (grid_nx, grid_ny, observed_at, temperature, humidity, wind_speed,
 				    precip_lower, precip_upper, precip_lower_exclusive, precipitation_type, collected_at)
-				VALUES (:nx, :ny, :observedAt, :temperature, :humidity, :wind, :pl, :pu, :pe, :type, :collectedAt)
-				ON CONFLICT (grid_nx, grid_ny, observed_at) DO UPDATE SET
-				    temperature = EXCLUDED.temperature, humidity = EXCLUDED.humidity, wind_speed = EXCLUDED.wind_speed,
-				    precip_lower = EXCLUDED.precip_lower, precip_upper = EXCLUDED.precip_upper,
-				    precip_lower_exclusive = EXCLUDED.precip_lower_exclusive,
-				    precipitation_type = EXCLUDED.precipitation_type, collected_at = EXCLUDED.collected_at
+				VALUES (:nx, :ny, :observedAt, :temperature, :humidity, :wind, :pl, :pu, :pe, :type, :collectedAt) AS new
+				ON DUPLICATE KEY UPDATE
+				    temperature = new.temperature, humidity = new.humidity, wind_speed = new.wind_speed,
+				    precip_lower = new.precip_lower, precip_upper = new.precip_upper,
+				    precip_lower_exclusive = new.precip_lower_exclusive,
+				    precipitation_type = new.precipitation_type, collected_at = new.collected_at
 				""")
 			.param("nx", grid.nx())
 			.param("ny", grid.ny())
@@ -77,9 +77,10 @@ public class ObservationStore {
 	/** 보존 기간이 지난 관측을 지운다. 격자마다 마지막 정상값은 남긴다(FR-WEA-11). */
 	public int deleteOlderThan(Instant cutoff) {
 		return jdbc.sql("""
-				DELETE FROM weather_observation o WHERE o.observed_at < :cutoff
-				AND o.observed_at < (SELECT max(l.observed_at) FROM weather_observation l
-				                     WHERE l.grid_nx = o.grid_nx AND l.grid_ny = o.grid_ny)
+				DELETE o FROM weather_observation o
+				JOIN (SELECT grid_nx, grid_ny, max(observed_at) AS latest FROM weather_observation
+				      GROUP BY grid_nx, grid_ny) l ON l.grid_nx = o.grid_nx AND l.grid_ny = o.grid_ny
+				WHERE o.observed_at < :cutoff AND o.observed_at < l.latest
 				""").param("cutoff", ts(cutoff)).update();
 	}
 

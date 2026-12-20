@@ -51,7 +51,7 @@ class FieldReportTests extends FieldReportTestBase {
 			.getContentAsString(), "$.report.reportId");
 
 		jdbc.sql("INSERT INTO member_terms (kind, version, title, required, major_revision, effective_at, content_url) "
-				+ "VALUES ('SERVICE', 97, 'v97', true, true, '2026-01-02 00:00:00+09', 'about:blank')").update();
+				+ "VALUES ('SERVICE', 97, 'v97', true, true, '2026-01-02 00:00:00+09:00', 'about:blank')").update();
 		try {
 			submitViaApi(session, newKey(), "CLEAR", INSIDE_N1).andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.code").value("TERMS_REAGREEMENT_REQUIRED"));
@@ -221,7 +221,7 @@ class FieldReportTests extends FieldReportTestBase {
 
 	private java.sql.Timestamp replacedAt(UUID id) {
 		return jdbc.sql("SELECT replaced_at FROM weather_field_report WHERE id = :id")
-			.param("id", id)
+			.param("id", kr.weathertalk.shared.jdbc.UuidBytes.of(id))
 			.query((rs, n) -> rs.getTimestamp(1))
 			.single();
 	}

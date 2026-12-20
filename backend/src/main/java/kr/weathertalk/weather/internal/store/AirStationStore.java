@@ -16,7 +16,7 @@ import kr.weathertalk.weather.internal.source.SourceData;
 
 /**
  * 에어코리아 측정소 목록 (03 §3.6). 목록 동기화 결과를 통째로 반영하고(신설 추가·폐지 표시·재등장 복원),
- * 동네 대표 좌표에서 가까운 순 측정소를 PostGIS 최근접(geography, 미터)으로 계산한다.
+ * 동네 대표 좌표에서 가까운 순 측정소를 하버사인 거리(앱 app/src/location/localNeighborhood.ts와 같은 공식)로 계산한다.
  */
 @Repository
 public class AirStationStore {
@@ -38,15 +38,15 @@ public class AirStationStore {
 		int before = jdbc.sql("SELECT count(*) FROM weather_air_station").query(Integer.class).single();
 		named.batchUpdate("""
 				INSERT INTO weather_air_station (station_name, address, network_name, measured_items, installed_year,
-				    location, synced_at, closed_at)
+				    latitude, longitude, synced_at, closed_at)
 				VALUES (:name, :address, :network, :items, :year,
-				    CASE WHEN CAST(:lon AS double precision) IS NULL OR CAST(:lat AS double precision) IS NULL THEN NULL
-				         ELSE ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography END,
-				    :syncedAt, NULL)
-				ON CONFLICT (station_name) DO UPDATE SET
-				    address = EXCLUDED.address, network_name = EXCLUDED.network_name,
-				    measured_items = EXCLUDED.measured_items, installed_year = EXCLUDED.installed_year,
-				    location = EXCLUDED.location, synced_at = EXCLUDED.synced_at, closed_at = NULL
+				    CASE WHEN :lat IS NULL OR :lon IS NULL THEN NULL ELSE :lat END,
+				    CASE WHEN :lat IS NULL OR :lon IS NULL THEN NULL ELSE :lon END,
+				    :syncedAt, NULL) AS new
+				ON DUPLICATE KEY UPDATE
+				    address = new.address, network_name = new.network_name,
+				    measured_items = new.measured_items, installed_year = new.installed_year,
+				    latitude = new.latitude, longitude = new.longitude, synced_at = new.synced_at, closed_at = NULL
 				""", stations.stream()
 			.map(s -> new MapSqlParameterSource().addValue("name", s.name())
 				.addValue("address", s.address(), java.sql.Types.VARCHAR)
@@ -71,12 +71,18 @@ public class AirStationStore {
 			.single();
 	}
 
-	/** 대표 좌표에서 가까운 순 운영 중 측정소 이름(최대 limit곳). 좌표가 없는 측정소는 뺀다. */
+	/**
+	 * 대표 좌표에서 가까운 순 운영 중 측정소 이름(최대 limit곳). 좌표가 없는 측정소는 뺀다. 거리가 같으면 이름 순.
+	 * 거리 순서만 필요해 하버사인의 asin 안쪽 값으로 정렬한다(단조 증가라 순서가 같다).
+	 * shortcut: 운영 중 측정소(약 650곳)를 매번 전부 계산한다(색인 없음). 측정소가 수만 곳으로 늘면 위경도 범위로 먼저 거른다.
+	 */
 	public List<String> nearest(GeoPoint point, int limit) {
 		return jdbc.sql("""
 				SELECT station_name FROM weather_air_station
-				WHERE closed_at IS NULL AND location IS NOT NULL
-				ORDER BY location <-> ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, station_name
+				WHERE closed_at IS NULL AND latitude IS NOT NULL
+				ORDER BY POW(SIN(RADIANS(latitude - :lat) / 2), 2)
+				    + COS(RADIANS(:lat)) * COS(RADIANS(latitude)) * POW(SIN(RADIANS(longitude - :lon) / 2), 2),
+				    station_name
 				LIMIT :limit
 				""")
 			.param("lon", point.longitude())

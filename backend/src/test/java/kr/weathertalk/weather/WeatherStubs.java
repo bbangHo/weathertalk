@@ -65,11 +65,10 @@ public final class WeatherStubs {
 
 	/** 날씨 테이블·수집 점유·모의 서버를 비운다. weather 테이블은 날씨 테스트만 쓰므로 통째로 지운다. */
 	public static void resetAll(JdbcClient jdbc, StringRedisTemplate redis, WireMockServer server) {
-		jdbc.sql("""
-				TRUNCATE weather_collect_state, weather_observation, weather_short_term_slot, weather_short_term_issue,
-				    weather_mid_land, weather_mid_temperature, weather_air_measurement, weather_air_station,
-				    weather_uv_index, weather_field_report, weather_field_report_precip_publication, weather_precip_episode
-				""").update();
+		kr.weathertalk.TestTables.clear(jdbc, "weather_collect_state", "weather_observation", "weather_short_term_slot",
+				"weather_short_term_issue", "weather_mid_land", "weather_mid_temperature", "weather_air_measurement",
+				"weather_air_station", "weather_uv_index", "weather_field_report", "weather_field_report_precip_publication",
+				"weather_precip_episode");
 		for (String pattern : List.of("weather:collect:*", "weather:airkorea:*")) {
 			Set<String> keys = redis.keys(pattern);
 			if (keys != null && !keys.isEmpty()) {

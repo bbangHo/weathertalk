@@ -5,7 +5,7 @@ import java.time.Clock;
 import java.util.List;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import kr.weathertalk.neighborhood.ForecastGrid;
@@ -19,8 +19,8 @@ import kr.weathertalk.shared.Ids.NeighborhoodId;
  * ∪ 알림 구독 수가 1 이상인 동네(FR-NBR-10 — 비회원 기기만 구독한 동네도 사전 갱신·강수 시작 감시 대상이 된다).
  * 동네 수가 행정동 규모(수천)라 조회 시점에 계산한다. 비용이 커지면 사유 집계를 변경 시점에 갱신하는 방식으로 바꾼다(02 FR-NBR-09).
  */
-@Component
-class ActiveNeighborhoodQuery {
+@Repository
+class ActiveNeighborhoodRepository {
 
 	private static final String ACTIVE_CODES = """
 			WITH active_members AS (
@@ -40,7 +40,7 @@ class ActiveNeighborhoodQuery {
 	private final NeighborhoodProperties properties;
 	private final Clock clock;
 
-	ActiveNeighborhoodQuery(JdbcClient jdbc, NeighborhoodProperties properties, Clock clock) {
+	ActiveNeighborhoodRepository(JdbcClient jdbc, NeighborhoodProperties properties, Clock clock) {
 		this.jdbc = jdbc;
 		this.properties = properties;
 		this.clock = clock;
