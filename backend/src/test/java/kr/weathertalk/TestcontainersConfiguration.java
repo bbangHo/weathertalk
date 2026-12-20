@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 @TestConfiguration(proxyBeanMethods = false)
@@ -21,11 +21,8 @@ public class TestcontainersConfiguration {
 
 	@Bean
 	@ServiceConnection
-	PostgreSQLContainer postgresContainer() {
-		// PostGIS 이미지는 첫 기동 때 확장을 설치하느라 기본 대기 시간(60초)을 넘길 수 있다.
-		return new PostgreSQLContainer(
-				DockerImageName.parse("postgis/postgis:16-3.4").asCompatibleSubstituteFor("postgres"))
-			.withStartupTimeout(Duration.ofMinutes(3));
+	MySQLContainer mysqlContainer() {
+		return new MySQLContainer(DockerImageName.parse("mysql:8.4"));
 	}
 
 	@Bean
