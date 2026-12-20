@@ -15,6 +15,7 @@ import { termsStatus } from '@/auth/termsStatus';
 import { homeCache } from '@/home/homeCache';
 import { viewingStore } from '@/neighborhood/viewingStore';
 import { pendingActionStore, restoredActions } from '@/pending/pendingAction';
+import { openExternalLink } from '@/platform/openExternalLink';
 import { sessionStore } from '@/session/sessionStore';
 import { generalStore } from '@/storage';
 import { type FakeCall, jsonResponse, problem } from '@/test-utils/apiClient';
@@ -23,6 +24,14 @@ import { homeView, sensitivityFeelingsOk } from '@/test-utils/homeFixtures';
 
 const APP_DIR = 'src/app';
 jest.setTimeout(30000);
+
+let mockIsTossMiniApp = false;
+jest.mock('@/platform/features', () => ({
+  __esModule: true,
+  PUSH_NOTIFICATIONS_ENABLED: true,
+  get IS_TOSS_MINIAPP() { return mockIsTossMiniApp; },
+}));
+jest.mock('@/platform/openExternalLink', () => ({ openExternalLink: jest.fn().mockResolvedValue(undefined) }));
 
 // 기기 안 동네 판정은 이 테스트의 가상 동네 N1(역삼1동)로 둔다 — 서버로는 아무것도 보내지 않는다.
 jest.mock('@/location/localNeighborhood', () => ({
@@ -105,6 +114,8 @@ function server(route: Route) {
 }
 
 beforeEach(async () => {
+  mockIsTossMiniApp = false;
+  jest.mocked(openExternalLink).mockClear();
   await AsyncStorage.clear();
   (SecureStore as unknown as { __store: Map<string, string> }).__store.clear();
   sessionStore.becomeGuest();
@@ -119,6 +130,41 @@ beforeEach(async () => {
   await generalStore.set('lastViewedNeighborhood', { neighborhoodId: 'N1' });
   await generalStore.set('currentNeighborhood', { neighborhoodId: 'N1', resolvedAt: new Date().toISOString() });
   await generalStore.set('guestTemperatureSensitivity', 'NORMAL');
+});
+
+describe('토스 약관 보기와 동의', () => {
+  function renderReagreement(terms: TermsResponse[]) {
+    mockIsTossMiniApp = true;
+    termsStatus.update(true, terms);
+    return render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
+          <SignupScreen mode="reagree" />
+        </SafeAreaProvider>
+      </QueryClientProvider>,
+    );
+  }
+
+  it('Android용 2판을 받으면 토스용 3판 두 문서를 미리 보여주고 동의 버튼을 숨긴다', () => {
+    const view = renderReagreement([
+      { ...service, version: 2, contentUrl: 'https://bbangho-server.duckdns.org/legal/terms-google' },
+    ]);
+    fireEvent.press(view.getByText('이용약관 3판 보기'));
+    fireEvent.press(view.getByText('개인정보 처리방침 3판 보기'));
+    expect(openExternalLink).toHaveBeenNthCalledWith(1, 'https://bbangho-server.duckdns.org/legal/terms');
+    expect(openExternalLink).toHaveBeenNthCalledWith(2, 'https://bbangho-server.duckdns.org/legal/privacy');
+    expect(view.queryByTestId('terms-submit')).toBeNull();
+  });
+
+  it('서버가 토스용 3판을 활성화하면 본문을 열고 같은 버전으로 제출할 수 있다', () => {
+    const url = 'https://bbangho-server.duckdns.org/legal/terms';
+    const view = renderReagreement([{ ...service, version: 3, contentUrl: url }]);
+    fireEvent.press(view.getByRole('link'));
+    expect(openExternalLink).toHaveBeenCalledWith(url);
+    expect(view.getByTestId('terms-submit')).toBeDisabled();
+    fireEvent.press(view.getByTestId('terms-SERVICE'));
+    expect(view.getByTestId('terms-submit')).toBeEnabled();
+  });
 });
 
 async function openSignupFromFeedback() {

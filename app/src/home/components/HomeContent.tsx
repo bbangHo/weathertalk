@@ -15,6 +15,7 @@ import type { HomeView } from '../types';
 
 import { DivergenceBadges, FieldReportSection } from './FieldReportSections';
 import { PopularPostsSection } from './PopularPostsSection';
+import { TossTermsNotice } from './TossTermsNotice';
 import { CalibrationOfferCard, OutfitSection, SensitivityFeelingsSection, YesterdaySection } from './FeelingSections';
 import {
   CurrentWeatherSection,
@@ -176,6 +177,8 @@ export function HomeContent({
           </Pressable>
         ) : null}
       </View>
+
+      <TossTermsNotice />
 
       {cachedSavedAt ? (
         <View style={styles.notice} testID="cached-home-notice">

@@ -35,6 +35,8 @@ import kr.weathertalk.shared.error.ErrorCode;
 @IntegrationTest
 class MemberAccountTests {
 
+	private static final int TEST_REVISION = 96;
+
 	@Autowired
 	MockMvc mvc;
 
@@ -60,8 +62,8 @@ class MemberAccountTests {
 
 	@AfterEach
 	void removeRevisedTerms() {
-		jdbc.update("DELETE FROM member_terms_agreement WHERE version > 1");
-		jdbc.update("DELETE FROM member_terms WHERE version > 1");
+		jdbc.update("DELETE FROM member_terms_agreement WHERE version = ?", TEST_REVISION);
+		jdbc.update("DELETE FROM member_terms WHERE version = ?", TEST_REVISION);
 	}
 
 	/** legacy 07-#19, BR-MEM-15: 30일 1회, 중복 불가, 길이·문자 규칙. 거부 사유를 그대로 돌려준다. */
@@ -137,14 +139,14 @@ class MemberAccountTests {
 	@Test
 	void legacy01_6_majorRevisionRequiresReagreementUntilAgreed() throws Exception {
 		AuthTestClient.Session session = auth.signup();
-		insertTerms("SERVICE", 2, true);
+		insertTerms("SERVICE", TEST_REVISION, true);
 
 		assertThat(requester(session).termsReagreementRequired()).isTrue();
 		mvc.perform(get("/api/v1/members/me").header(HttpHeaders.AUTHORIZATION, session.bearer()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.termsReagreementRequired").value(true))
 			.andExpect(jsonPath("$.termsToReagree[0].kind").value("SERVICE"))
-			.andExpect(jsonPath("$.termsToReagree[0].version").value(2));
+			.andExpect(jsonPath("$.termsToReagree[0].version").value(TEST_REVISION));
 		changeSensitivity(session, "{\"temperatureSensitivity\":\"COLD_SENSITIVE\"}").andExpect(status().isOk());
 
 		reagree(session, "[{\"kind\":\"SERVICE\",\"version\":1,\"agreed\":true}]")
@@ -152,24 +154,25 @@ class MemberAccountTests {
 			.andExpect(jsonPath("$.code").value(ErrorCode.REQUIRED_TERMS_NOT_AGREED.name()));
 		assertThat(requester(session).termsReagreementRequired()).isTrue();
 
-		reagree(session, "[{\"kind\":\"SERVICE\",\"version\":2,\"agreed\":true}]").andExpect(status().isOk())
+		String currentAgreement = "[{\"kind\":\"SERVICE\",\"version\":%d,\"agreed\":true}]".formatted(TEST_REVISION);
+		reagree(session, currentAgreement).andExpect(status().isOk())
 			.andExpect(jsonPath("$.termsReagreementRequired").value(false));
 		assertThat(requester(session).termsReagreementRequired()).isFalse();
 
 		// legacy 01-#6: 같은 버전 재제출은 새 이력을 만들지 않는다((회원, 종류, 버전)당 1건).
-		reagree(session, "[{\"kind\":\"SERVICE\",\"version\":2,\"agreed\":true}]").andExpect(status().isOk());
+		reagree(session, currentAgreement).andExpect(status().isOk());
 		assertThat(jdbc.queryForObject(
-				"SELECT count(*) FROM member_terms_agreement WHERE member_id = ? AND kind = 'SERVICE' AND version = 2",
-				Integer.class, session.memberId().value())).isEqualTo(1);
+				"SELECT count(*) FROM member_terms_agreement WHERE member_id = ? AND kind = 'SERVICE' AND version = ?",
+				Integer.class, session.memberId().value(), TEST_REVISION)).isEqualTo(1);
 	}
 
 	@Test
 	void minorRevisionDoesNotRequireReagreementButNewSignupsAgreeToIt() throws Exception {
 		AuthTestClient.Session existing = auth.signup();
-		insertTerms("PRIVACY", 2, false);
+		insertTerms("PRIVACY", TEST_REVISION, false);
 
 		assertThat(requester(existing).termsReagreementRequired()).isFalse();
-		// 새 가입자는 현재 시행 버전(v2)에 동의해야 한다.
+		// 새 가입자는 현재 시행 중인 개정판에 동의해야 한다.
 		String ticket = auth.signupTicket(AuthTestClient.newProviderUserId());
 		auth.completeSignup(ticket, List.of(Map.of("kind", "SERVICE", "version", 1, "agreed", true),
 				Map.of("kind", "PRIVACY", "version", 1, "agreed", true)), "NORMAL")

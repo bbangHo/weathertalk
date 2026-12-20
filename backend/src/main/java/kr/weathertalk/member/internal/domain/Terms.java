@@ -5,6 +5,8 @@ import java.time.Instant;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.IdClass;
 import jakarta.persistence.Table;
@@ -16,6 +18,14 @@ import jakarta.persistence.Table;
 public class Terms {
 
 	public record Key(String kind, Integer version) implements Serializable {
+	}
+
+	public enum Audience {
+		COMMON, NATIVE, TOSS;
+
+		public static Audience forProvider(AuthProvider provider) {
+			return provider == AuthProvider.TOSS_ANON ? TOSS : NATIVE;
+		}
 	}
 
 	@Id
@@ -38,6 +48,10 @@ public class Terms {
 
 	@Column(nullable = false)
 	private String contentUrl;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false)
+	private Audience audience;
 
 	protected Terms() {
 	}
