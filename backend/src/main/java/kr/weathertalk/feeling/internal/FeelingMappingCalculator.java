@@ -82,6 +82,10 @@ final class FeelingMappingCalculator {
 	}
 
 	Result finish() {
+		return finish(List.of());
+	}
+
+	Result finish(List<MappingCell> baseline) {
 		int min = settings.minSamples();
 		List<MappingCell> cells = new ArrayList<>();
 		accumulators.forEach((key, acc) -> {
@@ -96,6 +100,8 @@ final class FeelingMappingCalculator {
 					humidity == null ? null : HumidityTag.of(humidity), wind == null ? null : WindTag.of(wind), acc.count,
 					acc.temperatureWeight));
 		});
+		var liveKeys = cells.stream().map(MappingCell::key).collect(java.util.stream.Collectors.toSet());
+		baseline.stream().filter(cell -> !liveKeys.contains(cell.key())).forEach(cells::add);
 
 		List<String> warnings = new ArrayList<>();
 		List<MappingCell> dropped = monotonicViolations(cells, warnings);
