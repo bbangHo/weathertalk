@@ -18,6 +18,8 @@ import kr.weathertalk.feeling.WindTag;
 import kr.weathertalk.member.TemperatureSensitivity;
 import tools.jackson.databind.json.JsonMapper;
 
+import kr.weathertalk.shared.lock.TransactionLockStore;
+
 /**
  * 체감 매핑 버전·셀 저장소 (feeling_mapping_version, feeling_mapping_cell). 설정값·검증 결과·적중률은 jsonb로 버전에 함께 둔다.
  */
@@ -40,17 +42,17 @@ class FeelingMappingRepository {
 
 	private final JdbcClient jdbc;
 	private final JsonMapper json;
+	private final TransactionLockStore locks;
 
-	FeelingMappingRepository(JdbcClient jdbc, JsonMapper json) {
+	FeelingMappingRepository(JdbcClient jdbc, JsonMapper json, TransactionLockStore locks) {
 		this.jdbc = jdbc;
 		this.json = json;
+		this.locks = locks;
 	}
 
 	/** 재계산을 트랜잭션 끝까지 한 줄로 세운다(정기 작업 잠금과 별개로, 운영 재실행이 겹쳐도 버전 번호가 엉키지 않게). */
 	void lock() {
-		jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended('feeling_mapping_version', 0))")
-			.query((rs, n) -> 1)
-			.single();
+		locks.lock("feeling_mapping_version");
 	}
 
 	int nextVersion() {

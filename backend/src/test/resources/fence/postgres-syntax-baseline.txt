@@ -3,12 +3,16 @@ src/main/java/kr/weathertalk/community/internal/LikeService.java|on-conflict|1
 src/main/java/kr/weathertalk/feeling/internal/CalibrationOfferRepository.java|on-conflict|2
 src/main/java/kr/weathertalk/feeling/internal/FeelingMappingRepository.java|cast-operator|3
 src/main/java/kr/weathertalk/feeling/internal/FeelingMappingRepository.java|jsonb|4
+src/main/java/kr/weathertalk/feeling/internal/FeelingMappingRepository.java|pg-sequence|1
 src/main/java/kr/weathertalk/neighborhood/internal/CurrentNeighborhoodService.java|on-conflict|1
+src/main/java/kr/weathertalk/neighborhood/internal/InterestNeighborhoodService.java|pg-advisory-lock|1
+src/main/java/kr/weathertalk/neighborhood/internal/InterestNeighborhoodService.java|pg-hash|1
 src/main/java/kr/weathertalk/neighborhood/internal/NeighborhoodRepository.java|ilike|5
 src/main/java/kr/weathertalk/neighborhood/internal/NotificationSubscriptionCounter.java|on-conflict|2
 src/main/java/kr/weathertalk/neighborhood/internal/dataset/NeighborhoodDatasetLoader.java|any-array|1
 src/main/java/kr/weathertalk/neighborhood/internal/dataset/NeighborhoodDatasetLoader.java|cast-operator|1
 src/main/java/kr/weathertalk/neighborhood/internal/dataset/NeighborhoodDatasetLoader.java|on-conflict|2
+src/main/java/kr/weathertalk/neighborhood/internal/dataset/NeighborhoodDatasetLoader.java|pg-advisory-lock|1
 src/main/java/kr/weathertalk/neighborhood/internal/dataset/NeighborhoodDatasetLoader.java|postgis|18
 src/main/java/kr/weathertalk/neighborhood/internal/dataset/NeighborhoodDatasetLoader.java|returning|1
 src/main/java/kr/weathertalk/notification/internal/CooldownStore.java|on-conflict|1
