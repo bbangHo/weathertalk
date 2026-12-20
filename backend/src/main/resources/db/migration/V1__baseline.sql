@@ -1,4 +1,4 @@
--- MySQL 8 기준선. PostgreSQL 시절 V1~V15를 한 파일로 다시 썼다(운영 데이터는 옮기지 않는다).
+-- MySQL 8 기준선. PostgreSQL 시절 V1~V17을 한 파일로 다시 썼다(운영 데이터는 옮기지 않는다).
 -- 공통 규칙
 --   식별자: BINARY(16). 시각: DATETIME(6), UTC로 저장(접속 설정 connectionTimeZone=UTC).
 --   조건부 유일성: 조건일 때만 값을 갖고 아니면 NULL인 생성 컬럼에 유일 인덱스를 건다(NULL은 유일성 검사에서 빠진다).
@@ -20,12 +20,15 @@ CREATE TABLE member_member (
     email                   VARCHAR(320),                        -- 선택 정보. 없으면 NULL ("null" 문자열 금지)
     joined_at               DATETIME(6)  NOT NULL,
     withdrawn_at            DATETIME(6),
+    retention_hold_until    DATETIME(6),                         -- 분쟁·수사 등으로 보유 기간 삭제를 미룰 때 그 기한
     CONSTRAINT member_member_nickname_uk UNIQUE (nickname),
     CONSTRAINT member_member_status_ck CHECK (status IN ('ACTIVE', 'WITHDRAWN')),
     CONSTRAINT member_member_role_ck CHECK (role IN ('USER', 'ADMIN')),
     CONSTRAINT member_member_email_ck CHECK (email IS NULL OR (email <> '' AND lower(email) <> 'null')),
     CONSTRAINT member_member_withdrawn_ck CHECK (status = 'ACTIVE' OR (nickname IS NULL AND email IS NULL))
 );
+-- 탈퇴 90일 뒤 정리 대상 찾기(WithdrawnMemberRetention)
+CREATE INDEX member_withdrawn_retention_idx ON member_member (status, withdrawn_at);
 
 -- 관리자 지정·해제는 운영 절차로만 한다(ADR 0012, FR-MEM-13). 앱·API 경로는 없다.
 --   지정: UPDATE member_member SET role = 'ADMIN' WHERE id = UNHEX(REPLACE('<회원 ID>', '-', '')) AND status = 'ACTIVE';
@@ -108,6 +111,22 @@ CREATE TABLE member_terms_agreement (
 INSERT INTO member_terms (kind, version, title, required, major_revision, effective_at, content_url) VALUES
     ('SERVICE', 1, '서비스 이용약관(자리표시)', true, true, '2025-12-31 15:00:00', 'about:blank#terms-service-v1-placeholder'),
     ('PRIVACY', 1, '개인정보 처리방침(자리표시)', true, true, '2025-12-31 15:00:00', 'about:blank#terms-privacy-v1-placeholder');
+-- 2판: 공개한 본문(2026-12-18 00:00 KST 시행). 앱 종류를 구분하지 않아 Android(Google Play)판으로 통일한다(2026-12-20 결정).
+-- 자리표시에 동의한 회원은 본문을 본 적이 없으므로 중대 개정으로 두어 다시 동의를 받는다.
+INSERT INTO member_terms (kind, version, title, required, major_revision, effective_at, content_url) VALUES
+    ('SERVICE', 2, '서비스 이용약관', true, true, '2026-12-17 15:00:00', 'https://bbangho-server.duckdns.org/legal/terms-google'),
+    ('PRIVACY', 2, '개인정보 처리방침', true, true, '2026-12-17 15:00:00', 'https://bbangho-server.duckdns.org/legal/privacy-google');
+
+-- 탈퇴 회원의 약관 동의 증빙. 회원 행이 지워진 뒤에도 탈퇴일(KST)로부터 1년 보관한다(회원 표를 참조하지 않는다).
+CREATE TABLE member_withdrawn_terms_evidence (
+    member_id  BINARY(16)  NOT NULL,
+    kind       VARCHAR(40) NOT NULL,
+    version    INT         NOT NULL,
+    agreed_at  DATETIME(6) NOT NULL,
+    expires_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (member_id, kind, version)
+);
+CREATE INDEX member_withdrawn_terms_evidence_expiry_idx ON member_withdrawn_terms_evidence (expires_at);
 
 -- 제공자 연결 해제 작업 (FR-MEM-09 규칙 3~5). 탈퇴·로그인 계정 해제 트랜잭션에서 기록하고, 커밋 후 비동기로 실행·재시도한다.
 -- 회원 ID는 남기지 않는다(탈퇴 후 추적 불가). 실행 직전 같은 로그인 계정이 다시 연결돼 있으면 취소한다.
@@ -410,8 +429,20 @@ CREATE INDEX feeling_record_neighborhood_recorded_idx ON feeling_record (neighbo
 -- 덮어쓰기 대상·최근 기록·마이페이지 목록
 CREATE INDEX feeling_record_member_idx ON feeling_record (member_id, neighborhood_code, created_at);
 CREATE INDEX feeling_record_member_recorded_idx ON feeling_record (member_id, recorded_at);
+-- (위 인덱스는 탈퇴로 회원 ID가 빈 기록의 1년 보유 기간 정리(member_id IS NULL AND recorded_at <= 기한)에도 쓴다)
 -- 매핑 입력(스냅샷 확보 기록, 기록 시각 범위)과 백필 대상(미확보, 기록 시각 범위)
 CREATE INDEX feeling_record_snapshot_recorded_idx ON feeling_record (snapshot_status, recorded_at);
+
+-- 그룹 대표 체감 (개인정보 보유 기간). 오래 남기는 값은 그룹·기온 구간·대표 단계뿐이다(개인 값·표본 수 없음).
+CREATE TABLE feeling_group_baseline (
+    temperature_sensitivity VARCHAR(20) NOT NULL,
+    temp_min                INT         NOT NULL,
+    temp_max                INT         NOT NULL,
+    bin_width               INT         NOT NULL,
+    temperature_bin         SMALLINT    NOT NULL,
+    temperature_level       SMALLINT    NOT NULL CHECK (temperature_level BETWEEN 1 AND 7),
+    PRIMARY KEY (temperature_sensitivity, temp_min, temp_max, bin_width, temperature_bin)
+);
 
 -- 매핑 버전 (§3.5): 한 번의 재계산 결과. 만들어진 뒤 셀은 바뀌지 않는다(불변식 6).
 -- 상태: CREATED → APPLIED(적용 중) → ARCHIVED(보관) → DISCARDED(폐기, 셀 삭제) / CREATED → REJECTED(거부)
@@ -587,9 +618,11 @@ CREATE TABLE community_admin_deletion (
     admin_id          BINARY(16)  NOT NULL,
     reason            TEXT        NOT NULL,
     deleted_at        DATETIME(6) NOT NULL,
+    retention_hold_until DATETIME(6),                  -- 분쟁·수사 등으로 1년 보유 기간 삭제를 미룰 때 그 기한
     CONSTRAINT community_admin_deletion_type_ck CHECK (target_type IN ('POST', 'COMMENT'))
 );
 CREATE INDEX community_admin_deletion_target_idx ON community_admin_deletion (target_type, target_id);
+CREATE INDEX community_admin_deletion_retention_idx ON community_admin_deletion (deleted_at);
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- notification 모듈 (docs/to-be/06-notification.md §3). 좌표는 저장하지 않는다(ADR 0009). 다른 모듈 테이블은 참조하지 않고 ID만 둔다.

@@ -41,4 +41,13 @@ class WeatherTalkApplicationTests {
 		assertThat(effectiveAt.toInstant()).isEqualTo(Instant.parse("2025-12-31T15:00:00Z"));
 	}
 
+	@Test
+	void secondTermsVersionPointsToPublishedAndroidPages() {
+		// 2026-12-18 00:00 KST 시행 = UTC 2026-12-17 15:00
+		assertThat(jdbc.queryForList("SELECT kind, content_url, effective_at FROM member_terms WHERE version = 2 ORDER BY kind"))
+			.extracting(row -> row.get("kind") + " " + row.get("content_url") + " " + row.get("effective_at"))
+			.containsExactly("PRIVACY https://bbangho-server.duckdns.org/legal/privacy-google 2026-12-17T15:00",
+					"SERVICE https://bbangho-server.duckdns.org/legal/terms-google 2026-12-17T15:00");
+	}
+
 }
