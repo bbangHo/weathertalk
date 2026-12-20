@@ -99,7 +99,7 @@ class SocialLoginTests {
 			.getContentAsString();
 		String memberId = JsonPath.read(signedUp, "$.member.memberId");
 		assertThat(jdbc.sql("SELECT email FROM member_member WHERE id = :id")
-			.param("id", UUID.fromString(memberId))
+			.param("id", kr.weathertalk.shared.jdbc.UuidBytes.of(UUID.fromString(memberId)))
 			.query(String.class)
 			.optional()).isEmpty();
 
@@ -107,7 +107,7 @@ class SocialLoginTests {
 			.andExpect(jsonPath("$.registered").value(true))
 			.andExpect(jsonPath("$.member.memberId").value(memberId));
 		assertThat(jdbc.sql("SELECT provider_user_id FROM member_login_account WHERE member_id = :id")
-			.param("id", UUID.fromString(memberId))
+			.param("id", kr.weathertalk.shared.jdbc.UuidBytes.of(UUID.fromString(memberId)))
 			.query(String.class)
 			.single()).isEqualTo(Long.toString(id));
 	}

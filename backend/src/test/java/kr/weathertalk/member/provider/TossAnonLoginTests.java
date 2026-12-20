@@ -91,8 +91,8 @@ class TossAnonLoginTests {
 		login("code-2").andExpect(status().isOk())
 			.andExpect(jsonPath("$.registered").value(true))
 			.andExpect(jsonPath("$.member.memberId").value(memberId));
-		assertThat(jdbc.sql("SELECT provider || ':' || provider_user_id FROM member_login_account WHERE member_id = :id")
-			.param("id", UUID.fromString(memberId))
+		assertThat(jdbc.sql("SELECT CONCAT(provider, ':', provider_user_id) FROM member_login_account WHERE member_id = :id")
+			.param("id", kr.weathertalk.shared.jdbc.UuidBytes.of(UUID.fromString(memberId)))
 			.query(String.class)
 			.single()).isEqualTo("TOSS_ANON:" + key);
 	}

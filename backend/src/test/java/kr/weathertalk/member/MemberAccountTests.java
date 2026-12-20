@@ -160,7 +160,7 @@ class MemberAccountTests {
 		reagree(session, "[{\"kind\":\"SERVICE\",\"version\":2,\"agreed\":true}]").andExpect(status().isOk());
 		assertThat(jdbc.queryForObject(
 				"SELECT count(*) FROM member_terms_agreement WHERE member_id = ? AND kind = 'SERVICE' AND version = 2",
-				Integer.class, session.memberId().value())).isEqualTo(1);
+				Integer.class, kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value()))).isEqualTo(1);
 	}
 
 	@Test
