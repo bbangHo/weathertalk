@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import kr.weathertalk.AuthTestClient;
 import kr.weathertalk.IntegrationTest;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 
 /**
  * 관리자 삭제 (FR-COM-15, BR-COM-17, ADR 0012). 관리자 여부는 요청자 해석의 관리자 여부로만 판정한다.
@@ -36,7 +37,7 @@ class AdminDeletionTests extends CommunityTestBase {
 
 	private AuthTestClient.Session admin() throws Exception {
 		AuthTestClient.Session session = member();
-		jdbc.sql("UPDATE member_member SET role = 'ADMIN' WHERE id = :id").param("id", session.memberId().value()).update();
+		jdbc.sql("UPDATE member_member SET role = 'ADMIN' WHERE id = :id").param("id", UuidBytes.of(session.memberId().value())).update();
 		return session;
 	}
 
@@ -79,10 +80,10 @@ class AdminDeletionTests extends CommunityTestBase {
 		assertThat(imageStatus(image)).isEqualTo("DISPOSABLE");
 		Map<String, Object> row = jdbc.sql("SELECT * FROM community_admin_deletion").query().singleRow();
 		assertThat(row.get("target_type")).isEqualTo("POST");
-		assertThat(row.get("target_id")).isEqualTo(postId);
-		assertThat(row.get("target_author_id")).isEqualTo(author.memberId().value());
+		assertThat(UuidBytes.from((byte[]) row.get("target_id"))).isEqualTo(postId);
+		assertThat(UuidBytes.from((byte[]) row.get("target_author_id"))).isEqualTo(author.memberId().value());
 		assertThat(row.get("neighborhood_code")).isEqualTo(N1.value());
-		assertThat(row.get("admin_id")).isEqualTo(admin.memberId().value());
+		assertThat(UuidBytes.from((byte[]) row.get("admin_id"))).isEqualTo(admin.memberId().value());
 		assertThat(row.get("reason")).isEqualTo("불법 촬영물");
 		assertThat(row.keySet()).noneMatch(column -> column.contains("body") || column.contains("image"));
 
@@ -108,7 +109,7 @@ class AdminDeletionTests extends CommunityTestBase {
 			.andExpect(jsonPath("$.comments.items[0].replies.length()").value(1));
 		Map<String, Object> row = jdbc.sql("SELECT * FROM community_admin_deletion").query().singleRow();
 		assertThat(row.get("target_type")).isEqualTo("COMMENT");
-		assertThat(row.get("target_author_id")).isEqualTo(troll.memberId().value());
+		assertThat(UuidBytes.from((byte[]) row.get("target_author_id"))).isEqualTo(troll.memberId().value());
 		assertThat(row.get("neighborhood_code")).isEqualTo(N1.value());
 		// 자리만 남은 댓글은 이미 지워진 것으로 본다
 		adminDelete(admin, "COMMENT", bad, "다시").andExpect(status().isNoContent());

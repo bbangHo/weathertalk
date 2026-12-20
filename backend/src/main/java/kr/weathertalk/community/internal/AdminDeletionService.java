@@ -1,6 +1,5 @@
 package kr.weathertalk.community.internal;
 
-import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -8,7 +7,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,17 +35,17 @@ public class AdminDeletionService {
 	private final CommentRepository comments;
 	private final PostService postService;
 	private final CommentService commentService;
-	private final JdbcClient jdbc;
+	private final AdminDeletionRepository deletions;
 	private final CommunityProperties properties;
 	private final Clock clock;
 
 	AdminDeletionService(PostRepository posts, CommentRepository comments, PostService postService,
-			CommentService commentService, JdbcClient jdbc, CommunityProperties properties, Clock clock) {
+			CommentService commentService, AdminDeletionRepository deletions, CommunityProperties properties, Clock clock) {
 		this.posts = posts;
 		this.comments = comments;
 		this.postService = postService;
 		this.commentService = commentService;
-		this.jdbc = jdbc;
+		this.deletions = deletions;
 		this.properties = properties;
 		this.clock = clock;
 	}
@@ -91,17 +89,7 @@ public class AdminDeletionService {
 
 	private void record(TargetType type, UUID targetId, UUID authorId, String neighborhoodCode,
 			Requester.Member admin, String reason) {
-		jdbc.sql("INSERT INTO community_admin_deletion (id, target_type, target_id, target_author_id, neighborhood_code, "
-				+ "admin_id, reason, deleted_at) VALUES (:id, :type, :target, :author, :nbr, :admin, :reason, :at)")
-			.param("id", UUID.randomUUID())
-			.param("type", type.name())
-			.param("target", targetId)
-			.param("author", authorId)
-			.param("nbr", neighborhoodCode)
-			.param("admin", admin.memberId().value())
-			.param("reason", reason)
-			.param("at", Timestamp.from(now()))
-			.update();
+		deletions.insert(type.name(), targetId, authorId, neighborhoodCode, admin.memberId().value(), reason, now());
 	}
 
 	private String reason(String reason) {

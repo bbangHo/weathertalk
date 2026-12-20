@@ -28,6 +28,7 @@ import kr.weathertalk.IntegrationTest;
 import kr.weathertalk.feeling.FeelingRecordSource;
 import kr.weathertalk.member.TemperatureSensitivity;
 import kr.weathertalk.shared.idempotency.IdempotencyKey;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 
 /**
  * 게시글 작성·수정·삭제 (FR-COM-02·03·04, BR-COM-01·03·04·06·07·09·12).
@@ -84,7 +85,7 @@ class PostWriteTests extends CommunityTestBase {
 		createPost(session, "🌧".repeat(1000)).andExpect(status().isOk());
 		createPost(session, "가".repeat(1000)).andExpect(status().isOk());
 		UUID one = newPost(session, "  비  ");
-		assertThat(jdbc.sql("SELECT body FROM community_post WHERE id = :id").param("id", one).query(String.class).single())
+		assertThat(jdbc.sql("SELECT body FROM community_post WHERE id = :id").param("id", UuidBytes.of(one)).query(String.class).single())
 			.isEqualTo("비");
 		assertThat(count("community_post")).isEqualTo(3);
 	}
@@ -189,7 +190,7 @@ class PostWriteTests extends CommunityTestBase {
 			.andExpect(jsonPath("$.post.attachedFeelingRecord.temperature").value("SLIGHTLY_COLD"))
 			.andExpect(jsonPath("$.post.attachedFeelingRecord.temperatureSensitivity").value("NORMAL"));
 		// 첨부된 기록을 조회할 수 없으면 첨부 없이 보여준다(FR-COM-05 규칙 6)
-		jdbc.sql("DELETE FROM feeling_record WHERE id = :id").param("id", ok).update();
+		jdbc.sql("DELETE FROM feeling_record WHERE id = :id").param("id", UuidBytes.of(ok)).update();
 		detail(null, postId).andExpect(status().isOk()).andExpect(jsonPath("$.post.attachedFeelingRecord").doesNotExist());
 	}
 

@@ -22,6 +22,7 @@ import com.jayway.jsonpath.JsonPath;
 
 import kr.weathertalk.AuthTestClient;
 import kr.weathertalk.IntegrationTest;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 
 /**
  * 댓글·답글 (FR-COM-07~10, BR-COM-02, §3.3 삭제 전이).
@@ -122,7 +123,7 @@ class CommentTests extends CommunityTestBase {
 			.andExpect(jsonPath("$.comments.items[0].author").doesNotExist())
 			.andExpect(jsonPath("$.comments.items[0].replies[0].body").value("답글"));
 		assertThat(jdbc.sql("SELECT author_id IS NULL AND body IS NULL FROM community_comment WHERE id = :id")
-			.param("id", commentId)
+			.param("id", UuidBytes.of(commentId))
 			.query(Boolean.class)
 			.single()).isTrue();
 
@@ -167,9 +168,9 @@ class CommentTests extends CommunityTestBase {
 		for (int i = 0; i < 31; i++) {
 			jdbc.sql("INSERT INTO community_comment (id, post_id, author_id, body, status, created_at) "
 					+ "VALUES (:id, :post, :author, :body, 'ACTIVE', :at)")
-				.param("id", UUID.randomUUID())
-				.param("post", postId)
-				.param("author", author.memberId().value())
+				.param("id", UuidBytes.of(UUID.randomUUID()))
+				.param("post", UuidBytes.of(postId))
+				.param("author", UuidBytes.of(author.memberId().value()))
 				.param("body", "댓글 " + i)
 				.param("at", Timestamp.from(NOW))
 				.update();

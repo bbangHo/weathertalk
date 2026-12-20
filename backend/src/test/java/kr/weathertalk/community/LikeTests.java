@@ -22,6 +22,7 @@ import kr.weathertalk.AuthTestClient;
 import kr.weathertalk.IntegrationTest;
 import kr.weathertalk.IntegrationTestConfiguration;
 import kr.weathertalk.member.MemberApi;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 
 /**
  * 좋아요 (FR-COM-11, BR-COM-10·11, legacy 03-#9·#10).
@@ -63,7 +64,7 @@ class LikeTests extends CommunityTestBase {
 				assertThat(result.get()).isEqualTo(200);
 			}
 		}
-		assertThat(jdbc.sql("SELECT count(*) FROM community_like WHERE post_id = :p").param("p", postId)
+		assertThat(jdbc.sql("SELECT count(*) FROM community_like WHERE post_id = :p").param("p", UuidBytes.of(postId))
 			.query(Integer.class).single()).isEqualTo(1);
 		assertThat(recorder.of(PostLiked.class).stream().filter(e -> e.postId().value().equals(postId))).hasSize(1);
 		like(fan, postId, true).andExpect(status().isOk())

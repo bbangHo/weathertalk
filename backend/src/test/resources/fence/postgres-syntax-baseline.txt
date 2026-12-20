@@ -1,5 +1,3 @@
-src/main/java/kr/weathertalk/community/internal/LikeRepository.java|on-conflict|1
-src/main/java/kr/weathertalk/community/internal/LikeService.java|on-conflict|1
 src/main/java/kr/weathertalk/notification/internal/CooldownStore.java|on-conflict|1
 src/main/java/kr/weathertalk/notification/internal/CooldownStore.java|returning|1
 src/main/java/kr/weathertalk/notification/internal/DailyWeatherAlerts.java|on-conflict|1

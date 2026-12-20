@@ -26,6 +26,7 @@ import kr.weathertalk.member.TemperatureSensitivity;
 import kr.weathertalk.neighborhood.NeighborhoodTestData;
 import kr.weathertalk.shared.Ids.NeighborhoodId;
 import kr.weathertalk.shared.idempotency.IdempotencyKey;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 
 /**
  * 커뮤니티 통합 테스트 공통: 체감 테스트 초기화(시각·동네·날씨·체감 기록) + 커뮤니티 테이블 비우기, 게시글·댓글·좋아요 요청 도우미.
@@ -35,8 +36,8 @@ public abstract class CommunityTestBase extends FeelingTestBase {
 
 	@BeforeEach
 	void resetCommunity() {
-		jdbc.sql("TRUNCATE community_post_image, community_like, community_comment, community_post, "
-				+ "community_admin_deletion").update();
+		kr.weathertalk.TestTables.clear(jdbc, "community_post_image", "community_like", "community_comment", "community_post",
+				"community_admin_deletion");
 	}
 
 	protected AuthTestClient.Session member() throws Exception {
@@ -132,8 +133,8 @@ public abstract class CommunityTestBase extends FeelingTestBase {
 	protected UUID insertPost(UUID authorId, NeighborhoodId neighborhood, Instant createdAt, UUID id) {
 		jdbc.sql("INSERT INTO community_post (id, author_id, neighborhood_code, body, created_at) "
 				+ "VALUES (:id, :author, :nbr, :body, :at)")
-			.param("id", id)
-			.param("author", authorId)
+			.param("id", UuidBytes.of(id))
+			.param("author", UuidBytes.of(authorId))
 			.param("nbr", neighborhood.value())
 			.param("body", "글 " + id)
 			.param("at", Timestamp.from(createdAt))
@@ -144,8 +145,8 @@ public abstract class CommunityTestBase extends FeelingTestBase {
 	protected void insertLikes(UUID postId, int count) {
 		for (int i = 0; i < count; i++) {
 			jdbc.sql("INSERT INTO community_like (post_id, member_id, created_at) VALUES (:p, :m, :at)")
-				.param("p", postId)
-				.param("m", UUID.randomUUID())
+				.param("p", UuidBytes.of(postId))
+				.param("m", UuidBytes.of(UUID.randomUUID()))
 				.param("at", Timestamp.from(clock.instant()))
 				.update();
 		}
@@ -157,8 +158,8 @@ public abstract class CommunityTestBase extends FeelingTestBase {
 		jdbc.sql("INSERT INTO community_post_image (id, uploader_id, status, upload_key, object_key, content_type, "
 				+ "size_bytes, width, height, created_at, uploaded_at) VALUES (:id, :u, 'UNATTACHED', :up, :obj, "
 				+ "'image/jpeg', 10, 1, 1, :at, :at)")
-			.param("id", id)
-			.param("u", uploaderId)
+			.param("id", UuidBytes.of(id))
+			.param("u", UuidBytes.of(uploaderId))
 			.param("up", "uploads/" + id)
 			.param("obj", "images/" + id + ".jpg")
 			.param("at", Timestamp.from(clock.instant()))
@@ -168,7 +169,7 @@ public abstract class CommunityTestBase extends FeelingTestBase {
 
 	protected String imageStatus(UUID imageId) {
 		return jdbc.sql("SELECT status FROM community_post_image WHERE id = :id")
-			.param("id", imageId)
+			.param("id", UuidBytes.of(imageId))
 			.query(String.class)
 			.optional()
 			.orElse(null);
