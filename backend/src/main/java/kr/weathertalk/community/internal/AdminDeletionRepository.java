@@ -34,4 +34,15 @@ class AdminDeletionRepository {
 			.update();
 	}
 
+	/** 기한(cutoff) 이전 삭제 기록을 지운다. 보관 기한(retention_hold_until)이 남은 기록은 둔다. */
+	void deleteExpired(Instant cutoff, Instant now) {
+		jdbc.sql("""
+				DELETE FROM community_admin_deletion
+				WHERE deleted_at <= :cutoff AND COALESCE(retention_hold_until, :now) <= :now
+				""")
+			.param("cutoff", Timestamp.from(cutoff))
+			.param("now", Timestamp.from(now))
+			.update();
+	}
+
 }
