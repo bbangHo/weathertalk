@@ -40,6 +40,7 @@ import kr.weathertalk.member.internal.domain.Member;
 import kr.weathertalk.member.internal.domain.MemberRepository;
 import kr.weathertalk.member.internal.domain.SignupTicket;
 import kr.weathertalk.member.internal.domain.SignupTicketRepository;
+import kr.weathertalk.member.internal.domain.Terms.Audience;
 import kr.weathertalk.shared.error.DomainException;
 import kr.weathertalk.shared.error.ErrorCode;
 
@@ -132,7 +133,7 @@ public class AuthService {
 			Instant expiresAt = now.plus(properties.signupTicketTtl());
 			tickets.save(SignupTicket.issue(hash(ticket), account.provider(), account.providerUserId(), account.email(),
 					encrypted, now, expiresAt));
-			return new LoginOutcome.SignupRequired(ticket, expiresAt, termsService.currentTerms());
+			return new LoginOutcome.SignupRequired(ticket, expiresAt, termsService.currentTerms(Audience.forProvider(account.provider())));
 		});
 	}
 
@@ -166,7 +167,7 @@ public class AuthService {
 		}
 
 		Member member = members.save(Member.register(uniqueNickname(), sensitivity, ticket.email(), now));
-		termsService.recordSignupAgreements(member.id(), agreements);
+		termsService.recordSignupAgreements(member.id(), ticket.provider(), agreements);
 		accounts.save(LoginAccount.link(member.id(), ticket.provider(), ticket.providerUserId(),
 				ticket.unlinkCredential(), now));
 		ticket.markUsed(now);

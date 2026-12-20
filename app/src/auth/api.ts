@@ -2,6 +2,7 @@
 // member/internal/dev/DevLoginController). 응답 형식은 백엔드 레코드를 그대로 옮겼다.
 import type { ApiClient } from '@/api/client';
 import { DEV_ENTRY_ENABLED } from '@/config/env';
+import { IS_TOSS_MINIAPP } from '@/platform/features';
 import type { TemperatureSensitivity } from '@/storage';
 
 /** 백엔드 LoginResponse.TermsResponse */
@@ -94,7 +95,8 @@ export function completeSignup(
 }
 
 export function getTerms(api: ApiClient): Promise<TermsResponse[]> {
-  return api.get<TermsResponse[]>('/api/v1/terms', { auth: false });
+  const path = IS_TOSS_MINIAPP ? '/api/v1/terms?platform=TOSS' : '/api/v1/terms';
+  return api.get<TermsResponse[]>(path, { auth: false });
 }
 
 export function getMyProfile(api: ApiClient): Promise<MyProfile> {

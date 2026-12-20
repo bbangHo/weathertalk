@@ -2,3 +2,5 @@
 
 /** 푸시 알림 구독(FCM). */
 export const PUSH_NOTIFICATIONS_ENABLED = true;
+
+export const IS_TOSS_MINIAPP: boolean = false;

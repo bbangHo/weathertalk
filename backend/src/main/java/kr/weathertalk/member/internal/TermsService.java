@@ -8,13 +8,17 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import kr.weathertalk.member.internal.domain.AuthProvider;
+import kr.weathertalk.member.internal.domain.LoginAccountRepository;
 import kr.weathertalk.member.internal.domain.Terms;
+import kr.weathertalk.member.internal.domain.Terms.Audience;
 import kr.weathertalk.member.internal.domain.TermsAgreement;
 import kr.weathertalk.member.internal.domain.TermsAgreementRepository;
 import kr.weathertalk.member.internal.domain.TermsRepository;
@@ -37,27 +41,37 @@ public class TermsService {
 
 	private final TermsRepository termsRepository;
 	private final TermsAgreementRepository agreementRepository;
+	private final LoginAccountRepository accounts;
 	private final Clock clock;
 
-	TermsService(TermsRepository termsRepository, TermsAgreementRepository agreementRepository, Clock clock) {
+	TermsService(TermsRepository termsRepository, TermsAgreementRepository agreementRepository,
+			LoginAccountRepository accounts, Clock clock) {
 		this.termsRepository = termsRepository;
 		this.agreementRepository = agreementRepository;
+		this.accounts = accounts;
 		this.clock = clock;
 	}
 
 	/** 종류별 현재 시행 버전. */
 	@Transactional(readOnly = true)
-	public List<Terms> currentTerms() {
-		return currentByKind(termsRepository.findEffective(clock.instant())).values().stream().toList();
+	public List<Terms> currentTerms(Audience audience) {
+		return List.copyOf(currentByKind(effectiveTerms(audience)).values());
 	}
 
 	/** 재동의가 필요한 필수 약관(현재 시행 버전). 비어 있으면 재동의 불필요. */
 	@Transactional(readOnly = true)
 	public List<Terms> termsRequiringReagreement(UUID memberId) {
-		List<Terms> effective = termsRepository.findEffective(clock.instant());
+		return termsRequiringReagreement(memberId, effectiveTerms(audienceForMember(memberId)));
+	}
+
+	private List<Terms> termsRequiringReagreement(UUID memberId, List<Terms> effective) {
 		Map<String, Terms> current = currentByKind(effective);
+		Set<Terms.Key> applicable = effective.stream()
+			.map(terms -> new Terms.Key(terms.kind(), terms.version()))
+			.collect(Collectors.toSet());
 		Map<String, Integer> agreedMax = agreementRepository.findByMemberId(memberId)
 			.stream()
+			.filter(agreement -> applicable.contains(new Terms.Key(agreement.kind(), agreement.version())))
 			.collect(Collectors.toMap(TermsAgreement::kind, TermsAgreement::version, Math::max));
 		List<Terms> result = new ArrayList<>();
 		for (Terms terms : current.values()) {
@@ -86,8 +100,8 @@ public class TermsService {
 	 * 가입 완료: 현재 시행 중인 필수 약관 전부에 현재 버전으로 동의했는지 서버가 검사하고(BR-MEM-06, legacy 01-#5),
 	 * 동의한 현재 버전 약관(필수·선택)의 이력을 남긴다. 호출자의 트랜잭션 안에서 실행된다.
 	 */
-	public void recordSignupAgreements(UUID memberId, Collection<AgreementInput> inputs) {
-		List<Terms> current = currentTerms();
+	public void recordSignupAgreements(UUID memberId, AuthProvider provider, Collection<AgreementInput> inputs) {
+		List<Terms> current = currentTerms(Audience.forProvider(provider));
 		requireAgreed(current.stream().filter(Terms::required).toList(), inputs);
 		record(memberId, current, inputs);
 	}
@@ -95,8 +109,17 @@ public class TermsService {
 	/** 약관 재동의 (FR-MEM-12): 재동의가 필요한 필수 약관 전부가 현재 버전으로 동의돼야 한다. */
 	@Transactional
 	public void reagree(UUID memberId, Collection<AgreementInput> inputs) {
-		requireAgreed(termsRequiringReagreement(memberId), inputs);
-		record(memberId, currentTerms(), inputs);
+		List<Terms> effective = effectiveTerms(audienceForMember(memberId));
+		requireAgreed(termsRequiringReagreement(memberId, effective), inputs);
+		record(memberId, List.copyOf(currentByKind(effective).values()), inputs);
+	}
+
+	private Audience audienceForMember(UUID memberId) {
+		return accounts.existsByMemberIdAndProvider(memberId, AuthProvider.TOSS_ANON) ? Audience.TOSS : Audience.NATIVE;
+	}
+
+	private List<Terms> effectiveTerms(Audience audience) {
+		return termsRepository.findEffective(clock.instant(), Audience.COMMON, audience);
 	}
 
 	private static void requireAgreed(List<Terms> mustAgree, Collection<AgreementInput> inputs) {

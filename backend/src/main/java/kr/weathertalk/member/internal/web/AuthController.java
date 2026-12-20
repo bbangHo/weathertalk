@@ -21,6 +21,7 @@ import kr.weathertalk.member.internal.AuthService;
 import kr.weathertalk.member.internal.TermsService;
 import kr.weathertalk.member.internal.auth.ProviderCredential;
 import kr.weathertalk.member.internal.domain.AuthProvider;
+import kr.weathertalk.member.internal.domain.Terms.Audience;
 import kr.weathertalk.member.internal.web.LoginResponse.TermsResponse;
 import kr.weathertalk.member.internal.web.LoginResponse.TokenResponse;
 import kr.weathertalk.shared.error.DomainException;
@@ -138,8 +139,8 @@ class AuthController {
 
 	/** 현재 시행 중인 약관 (가입·재동의 화면용, 비회원 공개). */
 	@GetMapping("/api/v1/terms")
-	List<TermsResponse> terms() {
-		return TermsResponse.from(termsService.currentTerms());
+	List<TermsResponse> terms(@RequestParam(defaultValue = "ANDROID") Platform platform) {
+		return TermsResponse.from(termsService.currentTerms(platform == Platform.TOSS ? Audience.TOSS : Audience.NATIVE));
 	}
 
 }
