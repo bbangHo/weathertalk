@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -53,22 +54,28 @@ class CalibrationOfferRepository {
 	/** @return 넣었으면 true. 이미 '제안됨'이 있으면 넣지 않는다 */
 	boolean insertOffered(UUID memberId, CalibrationOffer offer, int mappingVersion) {
 		Map<TemperatureSensitivity, Double> e = offer.errors();
-		// 키 충돌(회원당 '제안됨' 하나, member_id_when_offered 유일 인덱스)만 날 수 있는 문장이라 IGNORE로 건너뛴다
-		return jdbc.sql("INSERT IGNORE INTO feeling_calibration_offer (" + COLUMNS + ") VALUES (:id, :member, :current, "
-				+ ":suggested, :count, :weighted, :eHeat, :eNormal, :eCold, :version, :judged, :expires, 'OFFERED')")
-			.param("id", UuidBytes.of(offer.offerId()))
-			.param("member", UuidBytes.of(memberId))
-			.param("current", offer.currentGroup().name())
-			.param("suggested", offer.suggestedGroup().name())
-			.param("count", offer.recordCount())
-			.param("weighted", offer.weightedRecordCount())
-			.param("eHeat", e.get(TemperatureSensitivity.HEAT_SENSITIVE))
-			.param("eNormal", e.get(TemperatureSensitivity.NORMAL))
-			.param("eCold", e.get(TemperatureSensitivity.COLD_SENSITIVE))
-			.param("version", mappingVersion)
-			.param("judged", Timestamp.from(offer.judgedAt()))
-			.param("expires", Timestamp.from(offer.expiresAt()))
-			.update() == 1;
+		try {
+			jdbc.sql("INSERT INTO feeling_calibration_offer (" + COLUMNS + ") VALUES (:id, :member, :current, "
+					+ ":suggested, :count, :weighted, :eHeat, :eNormal, :eCold, :version, :judged, :expires, 'OFFERED')")
+				.param("id", UuidBytes.of(offer.offerId()))
+				.param("member", UuidBytes.of(memberId))
+				.param("current", offer.currentGroup().name())
+				.param("suggested", offer.suggestedGroup().name())
+				.param("count", offer.recordCount())
+				.param("weighted", offer.weightedRecordCount())
+				.param("eHeat", e.get(TemperatureSensitivity.HEAT_SENSITIVE))
+				.param("eNormal", e.get(TemperatureSensitivity.NORMAL))
+				.param("eCold", e.get(TemperatureSensitivity.COLD_SENSITIVE))
+				.param("version", mappingVersion)
+				.param("judged", Timestamp.from(offer.judgedAt()))
+				.param("expires", Timestamp.from(offer.expiresAt()))
+				.update();
+			return true;
+		}
+		catch (DuplicateKeyException ex) {
+			// 회원당 '제안됨' 하나(member_id_when_offered 유일 인덱스). INSERT IGNORE는 NOT NULL·CHECK 오류까지 경고로 삼켜 쓰지 않는다
+			return false;
+		}
 	}
 
 	/** 아직 유효한 '제안됨'(만료 전). */
