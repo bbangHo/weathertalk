@@ -168,5 +168,5 @@ del compose.pg.yaml app-pg.jar backup.pg.ps1
 전환 후 문제가 없으면 **전환일로부터 30일 뒤** 지운다(2026-12-20 사용자 결정). 되돌릴 여유를 두되 처리방침의 가장 짧은 보유 기간(오류 로그 30일)을 넘기지 않기 위해서다.
 
 ```
-rmdir /s /q C:SERSSERWEATHERTALK-PG-FINAL
+rmdir /s /q C:\Users\user\weathertalk-pg-final
 ```
