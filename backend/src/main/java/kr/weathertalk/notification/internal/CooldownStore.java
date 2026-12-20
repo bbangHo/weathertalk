@@ -29,7 +29,7 @@ public class CooldownStore {
 	public boolean claim(NotificationKind kind, String targetKey, UUID deviceId, UUID holder, Instant now,
 			Instant until) {
 		// 없으면 넣고, 있으면 쿨다운이 끝난 것만 가져온다. holder를 먼저 바꾸므로 두 IF 모두 원래 until로 판정한다.
-		// 이 문장이 행을 잠가 두므로 바로 뒤에 읽은 holder가 이번 선점 결과다.
+		// 이 문장이 행을 잠가 두므로 바로 뒤에 읽은 holder가 이번 선점 결과다(같은 트랜잭션이라 격리 수준과 무관하게 자기 쓰기를 본다).
 		jdbc.sql("""
 				INSERT INTO noti_cooldown (kind, target_key, device_id, until, holder)
 				VALUES (:kind, :target, :device, :until, :holder) AS new
