@@ -13,7 +13,8 @@ import { isApiError } from '@/api/errors';
 import { AppText, Button } from '@/components/ui';
 import { DEV_ENTRY_ENABLED } from '@/config/env';
 import { pendingActionStore, type PendingKind } from '@/pending/pendingAction';
-import { termsLink } from '@/auth/termsLink';
+import { canAgreeToTossTerms, termsLink, TOSS_TERMS_V3 } from '@/auth/termsLink';
+import { IS_TOSS_MINIAPP } from '@/platform/features';
 import { openExternalLink } from '@/platform/openExternalLink';
 import { restoreAfterSignup } from '@/pending/restore';
 import { queryKeys } from '@/query/queryKeys';
@@ -217,19 +218,23 @@ export function SignupScreen({
           ) : null}
 
           {state.step === 'terms' ? (
-            <SignupTermsStep
-              terms={state.terms}
-              pendingKind={pendingKind}
-              error={error}
-              onSubmit={(agreed, sensitivity) => signUp(toAgreements(state.terms, agreed), sensitivity)}
-            />
+            IS_TOSS_MINIAPP && !canAgreeToTossTerms(state.terms) ? (
+              <TossTermsPreview onClose={cancel} closeLabel="닫기" />
+            ) : (
+              <SignupTermsStep
+                terms={state.terms}
+                pendingKind={pendingKind}
+                error={error}
+                onSubmit={(agreed, sensitivity) => signUp(toAgreements(state.terms, agreed), sensitivity)}
+              />
+            )
           ) : null}
 
           {state.step === 'reagree' ? (
             <ReagreeStep
               terms={state.terms}
-              onAgree={async (agreed) => {
-                const profile = await reagreeTerms(api, toAgreements(state.terms, agreed));
+              onAgree={async (agreements) => {
+                const profile = await reagreeTerms(api, agreements);
                 termsStatus.update(profile.termsReagreementRequired, profile.termsToReagree);
                 queryClient.setQueryData(queryKeys.me.profile(), profile);
                 dispatch({ type: 'REAGREED' });
@@ -640,7 +645,7 @@ function ReagreeStep({
   onLater,
 }: {
   terms: TermsResponse[];
-  onAgree: (agreed: Set<string>) => Promise<void>;
+  onAgree: (agreements: AgreementInput[]) => Promise<void>;
   onLater: () => void;
 }) {
   const [terms, setTerms] = useState(initialTerms);
@@ -657,6 +662,11 @@ function ReagreeStep({
       })
       .catch((cause) => setError(errorMessage(cause, '바뀐 약관을 불러오지 못했어요.')));
   }, [initialTerms]);
+
+  if (IS_TOSS_MINIAPP && !canAgreeToTossTerms(terms)) {
+    return <TossTermsPreview onClose={onLater} closeLabel="나중에" />;
+  }
+
   return (
     <TermsStep
       title="약관이 바뀌었어요"
@@ -666,13 +676,33 @@ function ReagreeStep({
       onSubmit={async (agreed) => {
         setError(null);
         try {
-          await onAgree(agreed);
+          await onAgree(toAgreements(terms, agreed));
         } catch (cause) {
           setError(errorMessage(cause, '동의를 저장하지 못했어요. 다시 시도해 주세요.'));
         }
       }}
       secondary={{ title: '나중에', onPress: onLater }}
     />
+  );
+}
+
+function TossTermsPreview({ onClose, closeLabel }: { onClose: () => void | Promise<void>; closeLabel: string }) {
+  return (
+    <View style={styles.block} testID="toss-terms-preview">
+      <AppText variant="display">토스용 약관을 확인해 주세요</AppText>
+      <AppText tone="secondary">3판 문서를 먼저 볼 수 있어요. 동의는 새 약관이 적용된 뒤에 할 수 있어요.</AppText>
+      <Button
+        title="이용약관 3판 보기"
+        variant="secondary"
+        onPress={() => openExternalLink(TOSS_TERMS_V3.SERVICE).catch(() => undefined)}
+      />
+      <Button
+        title="개인정보 처리방침 3판 보기"
+        variant="secondary"
+        onPress={() => openExternalLink(TOSS_TERMS_V3.PRIVACY).catch(() => undefined)}
+      />
+      <Button title={closeLabel} variant="secondary" onPress={onClose} />
+    </View>
   );
 }
 

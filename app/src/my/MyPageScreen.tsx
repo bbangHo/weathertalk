@@ -19,7 +19,7 @@ import {
   SENSITIVITY_LABEL,
   SENSITIVITY_ORDER,
 } from '@/auth/api';
-import { termsLink } from '@/auth/termsLink';
+import { termsLink, TOSS_TERMS_V3 } from '@/auth/termsLink';
 import { AppText, Button, ListGroup, ListRow, type ListRowProps, Screen, SectionState } from '@/components/ui';
 import { fetchMyPosts } from '@/community/api';
 import { codePointLength } from '@/community/format';
@@ -474,11 +474,13 @@ function LoginAccounts({ profile }: { profile: MyProfile }) {
 
 function Menu() {
   const version = appVersionText();
-  const terms = useQuery({ queryKey: queryKeys.terms.all, queryFn: () => getTerms(api) });
-  const serviceUrl = termsLink(terms.data?.find((item) => item.kind === 'SERVICE')?.contentUrl)
-    ?? (IS_TOSS_MINIAPP ? null : termsLink(TERMS_OF_SERVICE_URL));
-  const privacyUrl = termsLink(terms.data?.find((item) => item.kind === 'PRIVACY')?.contentUrl)
-    ?? (IS_TOSS_MINIAPP ? null : termsLink(PRIVACY_POLICY_URL));
+  const terms = useQuery({ queryKey: queryKeys.terms.all, queryFn: () => getTerms(api), enabled: !IS_TOSS_MINIAPP });
+  const serviceUrl = IS_TOSS_MINIAPP
+    ? TOSS_TERMS_V3.SERVICE
+    : termsLink(terms.data?.find((item) => item.kind === 'SERVICE')?.contentUrl) ?? termsLink(TERMS_OF_SERVICE_URL);
+  const privacyUrl = IS_TOSS_MINIAPP
+    ? TOSS_TERMS_V3.PRIVACY
+    : termsLink(terms.data?.find((item) => item.kind === 'PRIVACY')?.contentUrl) ?? termsLink(PRIVACY_POLICY_URL);
   const open = (url: string | null) => {
     if (url) {
       openExternalLink(url).catch(() => undefined);

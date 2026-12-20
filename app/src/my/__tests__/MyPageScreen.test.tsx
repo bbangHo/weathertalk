@@ -143,22 +143,19 @@ describe('비회원 마이페이지', () => {
     expect(calls.map(pathOf)).toEqual(['/api/v1/terms']);
   });
 
-  it('토스 빌드는 토스용 약관을 조회하고 해당 링크를 연다', async () => {
+  it('토스 빌드는 약관 API와 무관하게 공개된 토스용 3판 문서를 연다', () => {
     mockIsTossMiniApp = true;
-    const termsUrl = 'https://example.test/legal/terms';
-    const privacyUrl = 'https://example.test/legal/privacy';
     const { calls } = installFetch(() => jsonResponse(200, [
-      { kind: 'SERVICE', version: 3, contentUrl: termsUrl },
-      { kind: 'PRIVACY', version: 3, contentUrl: privacyUrl },
+      { kind: 'SERVICE', version: 2, contentUrl: 'https://bbangho-server.duckdns.org/legal/terms-google' },
+      { kind: 'PRIVACY', version: 2, contentUrl: 'https://bbangho-server.duckdns.org/legal/privacy-google' },
     ]));
     renderWithClient(<MyPageScreen />);
 
-    await waitFor(() => expect(screen.queryByText('준비 중')).toBeNull());
-    expect(calls.map(({ url }) => new URL(url).searchParams.get('platform'))).toEqual(['TOSS']);
     fireEvent.press(screen.getByText('이용약관'));
     fireEvent.press(screen.getByText('개인정보처리방침'));
-    expect(openExternalLink).toHaveBeenNthCalledWith(1, termsUrl);
-    expect(openExternalLink).toHaveBeenNthCalledWith(2, privacyUrl);
+    expect(openExternalLink).toHaveBeenNthCalledWith(1, 'https://bbangho-server.duckdns.org/legal/terms');
+    expect(openExternalLink).toHaveBeenNthCalledWith(2, 'https://bbangho-server.duckdns.org/legal/privacy');
+    expect(calls.map(pathOf)).not.toContain('/api/v1/terms');
   });
 
   it('기기 민감도를 고르면 기기에 저장한다', async () => {

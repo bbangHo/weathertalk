@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { TOSS_TERMS_V3 } from '@/auth/termsLink';
 import { AppText } from '@/components/ui';
 import { IS_TOSS_MINIAPP } from '@/platform/features';
 import { openExternalLink } from '@/platform/openExternalLink';
@@ -9,8 +10,8 @@ import { colors, radii, spacing } from '@/theme';
 const EFFECTIVE_AT = Date.parse('2027-01-04T00:00:00+09:00');
 
 const documents = [
-  { label: '이용약관 3판', url: 'https://bbangho-server.duckdns.org/legal/terms' },
-  { label: '개인정보 처리방침 3판', url: 'https://bbangho-server.duckdns.org/legal/privacy' },
+  { label: '이용약관 3판', url: TOSS_TERMS_V3.SERVICE },
+  { label: '개인정보 처리방침 3판', url: TOSS_TERMS_V3.PRIVACY },
 ];
 
 export function TossTermsNotice() {
