@@ -1,0 +1,64 @@
+# 날씨톡톡 운영 백엔드 (미니 PC, 앱인토스 소프트 런칭). 외부 공개는 Caddy(80/443)만 한다.
+name: weathertalk-prod
+x-backend-env: &backend-env
+  SPRING_PROFILES_ACTIVE: prod
+  DB_URL: jdbc:postgresql://postgres:5432/weathertalk
+  DB_USERNAME: weathertalk
+  REDIS_URL: redis://redis:6379
+  S3_ENDPOINT: http://seaweedfs:8333
+  TZ: Asia/Seoul
+  # 처음 보는 동네는 기상청 수집이 2초(기본값)를 넘겨 홈 섹션이 실패로 뜬다
+  HOME_SECTION_TIMEOUT: 10s
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    env_file: .env
+    environment:
+      POSTGRES_DB: weathertalk
+      POSTGRES_USER: weathertalk
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: pg_isready -U weathertalk
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+  redis:
+    image: redis:7.4
+    restart: unless-stopped
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.47
+    env_file: .env
+    entrypoint: [/bin/sh, -c, 'AWS_ACCESS_KEY_ID="$$S3_ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$$S3_SECRET_KEY" exec /entrypoint.sh "$$@"', seaweedfs]
+    command: [server, -dir=/data, -s3, -master.volumeSizeLimitMB=1024, -volume.max=0]
+    volumes: [seaweedfs-data:/data]
+    restart: unless-stopped
+  backend:
+    image: eclipse-temurin:21-jre
+    command: [java, -jar, /app/app.jar]
+    volumes: [./app.jar:/app/app.jar:ro, backend-logs:/var/log/weathertalk, ./kma-2607.csv:/data/kma-2607.csv:ro, ./secrets:/secrets:ro]
+    env_file: .env
+    environment:
+      <<: *backend-env
+      LOGGING_FILE_NAME: /var/log/weathertalk/backend.log
+      LOGGING_THRESHOLD_CONSOLE: 'OFF'
+      LOGGING_LOGBACK_ROLLINGPOLICY_MAXHISTORY: '29'
+      LOGGING_LOGBACK_ROLLINGPOLICY_MAXFILESIZE: 10MB
+      LOGGING_LOGBACK_ROLLINGPOLICY_TOTALSIZECAP: 100MB
+      LOGGING_LOGBACK_ROLLINGPOLICY_CLEANHISTORYONSTART: 'true'
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_started}
+    restart: unless-stopped
+  caddy:
+    image: caddy:2.11.9-alpine
+    ports: ["80:80", "443:443"]
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy-data:/data, caddy-config:/config]
+    depends_on: [backend, seaweedfs]
+    restart: unless-stopped
+volumes:
+  pgdata:
+  seaweedfs-data:
+  caddy-data:
+  caddy-config:
+  backend-logs:
