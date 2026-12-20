@@ -105,7 +105,8 @@ class TossAnonLoginTests {
 
 	@Test
 	void tossLinksAndRecordedAgreementUseTheSameVersionAfterActivation() throws Exception {
-		clock.set(Instant.parse("2026-12-20T00:00:00Z"));
+		Instant effectiveAt = Instant.parse("2027-01-03T15:00:00Z");
+		clock.set(effectiveAt.minusSeconds(1));
 		try {
 			AuthTestClient auth = new AuthTestClient(mvc);
 			List<Map<String, Object>> androidAgreements = auth.agreeAll();
@@ -116,11 +117,16 @@ class TossAnonLoginTests {
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 			AuthTestClient.Session beta = AuthTestClient.session(betaSignup, betaKey);
 
-			jdbc.sql("UPDATE member_terms SET effective_at = '2026-12-20 08:00:00+09' WHERE audience = 'TOSS'").update();
+			mvc.perform(get("/api/v1/terms").param("platform", "TOSS"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[*].version", Matchers.contains(2, 2)));
+
+			clock.set(effectiveAt);
 
 			mvc.perform(get("/api/v1/terms").param("platform", "TOSS"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[*].version", Matchers.contains(3, 3)))
+				.andExpect(jsonPath("$[*].effectiveAt", Matchers.contains(effectiveAt.toString(), effectiveAt.toString())))
 				.andExpect(jsonPath("$[*].contentUrl", Matchers.contains(
 						"https://bbangho-server.duckdns.org/legal/privacy", "https://bbangho-server.duckdns.org/legal/terms")));
 			mvc.perform(get("/api/v1/terms").param("platform", "ANDROID"))
@@ -157,7 +163,6 @@ class TossAnonLoginTests {
 			assertThat(agreementVersions(android)).containsExactly(2, 2);
 		}
 		finally {
-			jdbc.sql("UPDATE member_terms SET effective_at = 'infinity' WHERE audience = 'TOSS'").update();
 			clock.reset();
 		}
 	}
