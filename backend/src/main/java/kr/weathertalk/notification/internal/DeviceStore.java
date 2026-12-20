@@ -16,6 +16,7 @@ import kr.weathertalk.member.TemperatureSensitivity;
 import kr.weathertalk.notification.DevicePlatform;
 import kr.weathertalk.notification.DeviceStatus;
 import kr.weathertalk.notification.OsNotificationPermission;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 
 /** 기기·외출 시각 저장소 (06 §3.1, noti_device·noti_departure_time). */
 @Repository
@@ -45,26 +46,26 @@ public class DeviceStore {
 	}
 
 	public Optional<Device> lock(UUID id) {
-		return jdbc.sql("SELECT * FROM noti_device WHERE id = :id FOR UPDATE").param("id", id).query(DeviceStore::map)
+		return jdbc.sql("SELECT * FROM noti_device WHERE id = :id FOR UPDATE").param("id", UuidBytes.of(id)).query(DeviceStore::map)
 			.optional();
 	}
 
 	public Optional<Device> find(UUID id) {
-		return jdbc.sql("SELECT * FROM noti_device WHERE id = :id").param("id", id).query(DeviceStore::map).optional();
+		return jdbc.sql("SELECT * FROM noti_device WHERE id = :id").param("id", UuidBytes.of(id)).query(DeviceStore::map).optional();
 	}
 
 	public List<UUID> idsWithToken(String pushToken, UUID except) {
-		return jdbc.sql("SELECT id FROM noti_device WHERE push_token = :token AND id <> :except FOR UPDATE")
+		return jdbc.sql("SELECT id FROM noti_device WHERE push_token_hash = UNHEX(SHA2(:token, 256)) AND id <> :except FOR UPDATE")
 			.param("token", pushToken)
-			.param("except", except)
-			.query(UUID.class)
+			.param("except", UuidBytes.of(except))
+			.query((rs, n) -> UuidBytes.read(rs, 1))
 			.list();
 	}
 
 	public List<UUID> idsOfMember(UUID memberId) {
 		return jdbc.sql("SELECT id FROM noti_device WHERE member_id = :member ORDER BY id")
-			.param("member", memberId)
-			.query(UUID.class)
+			.param("member", UuidBytes.of(memberId))
+			.query((rs, n) -> UuidBytes.read(rs, 1))
 			.list();
 	}
 
@@ -75,11 +76,11 @@ public class DeviceStore {
 				    os_permission, status, registered_at, last_confirmed_at)
 				VALUES (:id, :keyHash, :platform, :token, :member, 'NORMAL', :comment, :permission, 'ACTIVE', :now, :now)
 				""")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.param("keyHash", keyHash)
 			.param("platform", platform.name())
 			.param("token", pushToken)
-			.param("member", memberId)
+			.param("member", UuidBytes.of(memberId))
 			.param("comment", commentEnabled)
 			.param("permission", permission.name())
 			.param("now", Timestamp.from(now))
@@ -92,7 +93,7 @@ public class DeviceStore {
 				    platform = COALESCE(:platform, platform), os_permission = COALESCE(:permission, os_permission)
 				WHERE id = :id
 				""")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.param("platform", platform == null ? null : platform.name())
 			.param("permission", permission == null ? null : permission.name())
 			.param("now", Timestamp.from(now))
@@ -100,13 +101,13 @@ public class DeviceStore {
 	}
 
 	public void updateToken(UUID id, String pushToken) {
-		jdbc.sql("UPDATE noti_device SET push_token = :token WHERE id = :id").param("id", id).param("token", pushToken)
+		jdbc.sql("UPDATE noti_device SET push_token = :token WHERE id = :id").param("id", UuidBytes.of(id)).param("token", pushToken)
 			.update();
 	}
 
 	public void activate(UUID id) {
 		jdbc.sql("UPDATE noti_device SET status = 'ACTIVE', suspended_reason = NULL, suspended_at = NULL WHERE id = :id")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.update();
 	}
 
@@ -114,9 +115,9 @@ public class DeviceStore {
 	public int suspend(UUID id, SuspendReason reason, String ifToken, Instant now) {
 		return jdbc.sql("""
 				UPDATE noti_device SET status = 'SUSPENDED', suspended_reason = :reason, suspended_at = :now
-				WHERE id = :id AND status = 'ACTIVE' AND (CAST(:token AS varchar) IS NULL OR push_token = :token)
+				WHERE id = :id AND status = 'ACTIVE' AND (:token IS NULL OR push_token_hash = UNHEX(SHA2(:token, 256)))
 				""")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.param("reason", reason.name())
 			.param("token", ifToken)
 			.param("now", Timestamp.from(now))
@@ -125,45 +126,45 @@ public class DeviceStore {
 
 	public void link(UUID id, UUID memberId, boolean commentEnabled) {
 		jdbc.sql("UPDATE noti_device SET member_id = :member, comment_enabled = :comment WHERE id = :id")
-			.param("id", id)
-			.param("member", memberId)
+			.param("id", UuidBytes.of(id))
+			.param("member", UuidBytes.of(memberId))
 			.param("comment", commentEnabled)
 			.update();
 	}
 
 	public void setNeighborhood(UUID id, String code) {
-		jdbc.sql("UPDATE noti_device SET neighborhood_code = :code WHERE id = :id").param("id", id).param("code", code)
+		jdbc.sql("UPDATE noti_device SET neighborhood_code = :code WHERE id = :id").param("id", UuidBytes.of(id)).param("code", code)
 			.update();
 	}
 
 	public void setGuestSensitivity(UUID id, TemperatureSensitivity sensitivity) {
 		jdbc.sql("UPDATE noti_device SET guest_sensitivity = :s WHERE id = :id")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.param("s", sensitivity.name())
 			.update();
 	}
 
 	public void setCommentEnabled(UUID id, boolean enabled) {
-		jdbc.sql("UPDATE noti_device SET comment_enabled = :c WHERE id = :id").param("id", id).param("c", enabled)
+		jdbc.sql("UPDATE noti_device SET comment_enabled = :c WHERE id = :id").param("id", UuidBytes.of(id)).param("c", enabled)
 			.update();
 	}
 
 	public void delete(UUID id) {
-		jdbc.sql("DELETE FROM noti_device WHERE id = :id").param("id", id).update();
+		jdbc.sql("DELETE FROM noti_device WHERE id = :id").param("id", UuidBytes.of(id)).update();
 	}
 
 	public List<LocalTime> departureTimes(UUID id) {
 		return jdbc.sql("SELECT departure_time FROM noti_departure_time WHERE device_id = :id ORDER BY departure_time")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.query((rs, n) -> rs.getObject(1, LocalTime.class))
 			.list();
 	}
 
 	public void replaceDepartureTimes(UUID id, List<LocalTime> times) {
-		jdbc.sql("DELETE FROM noti_departure_time WHERE device_id = :id").param("id", id).update();
+		jdbc.sql("DELETE FROM noti_departure_time WHERE device_id = :id").param("id", UuidBytes.of(id)).update();
 		for (LocalTime time : times) {
 			jdbc.sql("INSERT INTO noti_departure_time (device_id, departure_time) VALUES (:id, :time)")
-				.param("id", id)
+				.param("id", UuidBytes.of(id))
 				.param("time", time)
 				.update();
 		}
@@ -180,15 +181,15 @@ public class DeviceStore {
 	public List<UUID> suspendedBefore(Instant before) {
 		return jdbc.sql("SELECT id FROM noti_device WHERE status = 'SUSPENDED' AND suspended_at < :before ORDER BY id")
 			.param("before", Timestamp.from(before))
-			.query(UUID.class)
+			.query((rs, n) -> UuidBytes.read(rs, 1))
 			.list();
 	}
 
 	private static Device map(ResultSet rs, int row) throws SQLException {
 		String reason = rs.getString("suspended_reason");
-		return new Device(rs.getObject("id", UUID.class), rs.getString("key_hash"),
+		return new Device(UuidBytes.read(rs, "id"), rs.getString("key_hash"),
 				DevicePlatform.valueOf(rs.getString("platform")), rs.getString("push_token"),
-				rs.getObject("member_id", UUID.class), rs.getString("neighborhood_code"),
+				UuidBytes.read(rs, "member_id"), rs.getString("neighborhood_code"),
 				TemperatureSensitivity.valueOf(rs.getString("guest_sensitivity")), rs.getBoolean("comment_enabled"),
 				OsNotificationPermission.valueOf(rs.getString("os_permission")),
 				DeviceStatus.valueOf(rs.getString("status")), reason == null ? null : SuspendReason.valueOf(reason),

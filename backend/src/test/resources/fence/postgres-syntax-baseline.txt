@@ -1,6 +1,0 @@
-src/main/java/kr/weathertalk/notification/internal/CooldownStore.java|on-conflict|1
-src/main/java/kr/weathertalk/notification/internal/CooldownStore.java|returning|1
-src/main/java/kr/weathertalk/notification/internal/DailyWeatherAlerts.java|on-conflict|1
-src/main/java/kr/weathertalk/notification/internal/DailyWeatherAlerts.java|returning|1
-src/main/java/kr/weathertalk/notification/internal/DeliveryStore.java|on-conflict|1
-src/main/java/kr/weathertalk/notification/internal/DeliveryStore.java|returning|2

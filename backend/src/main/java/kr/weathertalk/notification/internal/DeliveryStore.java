@@ -6,11 +6,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import kr.weathertalk.notification.DevicePlatform;
 import kr.weathertalk.notification.DeviceStatus;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 
 /**
  * 발송 기록 (06 §3.4). 발송 키 (종류, 회차 키, 실제 동네 또는 게시글, 기기)가 유일해 다중 인스턴스·이벤트 재전달에도 한 번만 예약된다(BR-NOTI-10).
@@ -66,25 +69,30 @@ public class DeliveryStore {
 
 	private Optional<UUID> insert(NotificationKind kind, String roundKey, String targetKey, UUID deviceId,
 			Status status, SkipReason reason, String templateId, Instant deadline, Instant now) {
-		return jdbc.sql("""
+		UUID id = UUID.randomUUID();
+		try {
+			jdbc.sql("""
 				INSERT INTO noti_delivery (id, kind, round_key, target_key, device_id, status, skip_reason, template_id,
 				    attempts, deadline_at, created_at, updated_at)
 				VALUES (:id, :kind, :round, :target, :device, :status, :reason, :template, 0, :deadline, :now, :now)
-				ON CONFLICT (kind, round_key, target_key, device_id) DO NOTHING
-				RETURNING id
 				""")
-			.param("id", UUID.randomUUID())
+			.param("id", UuidBytes.of(id))
 			.param("kind", kind.name())
 			.param("round", roundKey)
 			.param("target", targetKey)
-			.param("device", deviceId)
+			.param("device", UuidBytes.of(deviceId))
 			.param("status", status.name())
 			.param("reason", reason == null ? null : reason.name())
 			.param("template", templateId)
 			.param("deadline", deadline == null ? null : Timestamp.from(deadline))
 			.param("now", Timestamp.from(now))
-			.query(UUID.class)
-			.optional();
+			.update();
+			return Optional.of(id);
+		}
+		catch (DuplicateKeyException e) {
+			// 같은 발송 키가 이미 있다. INSERT IGNORE는 외래 키 위반(기기 삭제)까지 삼켜서 쓰지 않는다
+			return Optional.empty();
+		}
 	}
 
 	public void skip(UUID id, SkipReason reason, Instant now) {
@@ -95,7 +103,7 @@ public class DeliveryStore {
 		jdbc.sql("""
 				UPDATE noti_delivery SET status = 'SUCCEEDED', skip_reason = NULL, attempts = attempts + 1, last_response = NULL, payload = NULL,
 				    next_attempt_at = NULL, lease_until = NULL, updated_at = :now WHERE id = :id
-				""").param("id", id).param("now", Timestamp.from(now)).update();
+				""").param("id", UuidBytes.of(id)).param("now", Timestamp.from(now)).update();
 	}
 
 	public void fail(UUID id, SkipReason reason, String response, Instant now) {
@@ -103,7 +111,7 @@ public class DeliveryStore {
 				UPDATE noti_delivery SET status = 'FAILED', skip_reason = :reason, attempts = attempts + 1, last_response = :response,
 				    payload = NULL, next_attempt_at = NULL, lease_until = NULL, updated_at = :now WHERE id = :id
 				""")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.param("reason", reason.name())
 			.param("response", truncate(response))
 			.param("now", Timestamp.from(now))
@@ -120,7 +128,7 @@ public class DeliveryStore {
 				UPDATE noti_delivery SET status = 'RETRY_WAIT', attempts = attempts + 1, last_response = :response,
 				    payload = :payload, next_attempt_at = :next, lease_until = NULL, updated_at = :now WHERE id = :id
 				""")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.param("response", truncate(response))
 			.param("payload", payload)
 			.param("next", Timestamp.from(nextAttemptAt))
@@ -134,7 +142,7 @@ public class DeliveryStore {
 				UPDATE noti_delivery SET status = 'HELD', skip_reason = 'QUIET_HOURS', payload = :payload, next_attempt_at = :next,
 				    deadline_at = :deadline, lease_until = NULL, updated_at = :now WHERE id = :id
 				""")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.param("payload", payload)
 			.param("next", Timestamp.from(releaseAt))
 			.param("deadline", Timestamp.from(deadline))
@@ -143,29 +151,37 @@ public class DeliveryStore {
 	}
 
 	/** 다시 보낼 차례가 된 재시도·보류 건을 점유한다(SKIP LOCKED + 점유 시각 — 인스턴스끼리 같은 건을 나눠 갖지 않게). */
+	@Transactional
 	public List<Pending> claimDue(Instant now, Instant leaseUntil, int limit) {
-		return jdbc.sql("""
-				WITH due AS (
-				    SELECT id FROM noti_delivery
-				    WHERE status IN ('RETRY_WAIT', 'HELD') AND next_attempt_at <= :now AND (lease_until IS NULL OR lease_until < :now)
-				    ORDER BY next_attempt_at LIMIT :limit FOR UPDATE SKIP LOCKED
-				)
-				UPDATE noti_delivery d SET lease_until = :lease FROM due WHERE d.id = due.id
-				RETURNING d.id, d.kind, d.round_key, d.target_key, d.device_id, d.status, d.template_id, d.attempts, d.payload,
-				    d.deadline_at,
-				    (SELECT push_token FROM noti_device v WHERE v.id = d.device_id) AS push_token,
-				    (SELECT platform FROM noti_device v WHERE v.id = d.device_id) AS platform,
-				    (SELECT status FROM noti_device v WHERE v.id = d.device_id) AS device_status
+		List<byte[]> ids = jdbc.sql("""
+				SELECT id FROM noti_delivery
+				WHERE status IN ('RETRY_WAIT', 'HELD') AND next_attempt_at <= :now AND (lease_until IS NULL OR lease_until < :now)
+				ORDER BY next_attempt_at LIMIT :limit FOR UPDATE SKIP LOCKED
 				""")
 			.param("now", Timestamp.from(now))
-			.param("lease", Timestamp.from(leaseUntil))
 			.param("limit", limit)
+			.query((rs, n) -> rs.getBytes(1))
+			.list();
+		if (ids.isEmpty()) {
+			return List.of();
+		}
+		jdbc.sql("UPDATE noti_delivery SET lease_until = :lease WHERE id IN (:ids)")
+			.param("lease", Timestamp.from(leaseUntil))
+			.param("ids", ids)
+			.update();
+		return jdbc.sql("""
+				SELECT d.id, d.kind, d.round_key, d.target_key, d.device_id, d.status, d.template_id, d.attempts, d.payload,
+				    d.deadline_at, v.push_token, v.platform, v.status AS device_status
+				FROM noti_delivery d LEFT JOIN noti_device v ON v.id = d.device_id
+				WHERE d.id IN (:ids)
+				""")
+			.param("ids", ids)
 			.query((rs, n) -> {
 				Timestamp deadline = rs.getTimestamp("deadline_at");
 				String platform = rs.getString("platform");
 				String deviceStatus = rs.getString("device_status");
-				return new Pending(rs.getObject("id", UUID.class), NotificationKind.valueOf(rs.getString("kind")),
-						rs.getString("round_key"), rs.getString("target_key"), rs.getObject("device_id", UUID.class),
+				return new Pending(UuidBytes.read(rs, "id"), NotificationKind.valueOf(rs.getString("kind")),
+						rs.getString("round_key"), rs.getString("target_key"), UuidBytes.read(rs, "device_id"),
 						Status.valueOf(rs.getString("status")), rs.getString("template_id"), rs.getInt("attempts"),
 						rs.getString("payload"), deadline == null ? null : deadline.toInstant(),
 						rs.getString("push_token"), platform == null ? null : DevicePlatform.valueOf(platform),
@@ -177,7 +193,7 @@ public class DeliveryStore {
 	/** 보류 건을 다음 금지 종료 시각으로 다시 미룬다. */
 	public void reschedule(UUID id, Instant next, Instant now) {
 		jdbc.sql("UPDATE noti_delivery SET next_attempt_at = :next, lease_until = NULL, updated_at = :now WHERE id = :id")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.param("next", Timestamp.from(next))
 			.param("now", Timestamp.from(now))
 			.update();
@@ -195,7 +211,7 @@ public class DeliveryStore {
 				UPDATE noti_delivery SET status = :status, skip_reason = :reason, last_response = COALESCE(:response, last_response),
 				    payload = NULL, next_attempt_at = NULL, lease_until = NULL, updated_at = :now WHERE id = :id
 				""")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.param("status", status.name())
 			.param("reason", reason == null ? null : reason.name())
 			.param("response", response)

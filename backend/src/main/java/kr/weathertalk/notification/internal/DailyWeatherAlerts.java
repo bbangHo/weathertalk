@@ -1,6 +1,5 @@
 package kr.weathertalk.notification.internal;
 
-import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -19,7 +18,6 @@ import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 import kr.weathertalk.feeling.FeelingApi;
@@ -74,13 +72,13 @@ public class DailyWeatherAlerts {
 	private final FeelingApi feelingApi;
 	private final OutfitApi outfitApi;
 	private final NotificationProperties properties;
-	private final JdbcClient jdbc;
+	private final DailyRoundStore rounds;
 	private final Clock clock;
 	private final Set<Instant> warmed = Collections.synchronizedSet(new LinkedHashSet<>());
 
 	DailyWeatherAlerts(Subscribers subscribers, Dispatcher dispatcher, MessageTemplates templates,
 			NeighborhoodApi neighborhoodApi, WeatherApi weatherApi, FeelingApi feelingApi, OutfitApi outfitApi,
-			NotificationProperties properties, JdbcClient jdbc, Clock clock) {
+			NotificationProperties properties, DailyRoundStore rounds, Clock clock) {
 		this.subscribers = subscribers;
 		this.dispatcher = dispatcher;
 		this.templates = templates;
@@ -89,7 +87,7 @@ public class DailyWeatherAlerts {
 		this.feelingApi = feelingApi;
 		this.outfitApi = outfitApi;
 		this.properties = properties;
-		this.jdbc = jdbc;
+		this.rounds = rounds;
 		this.clock = clock;
 	}
 
@@ -126,16 +124,7 @@ public class DailyWeatherAlerts {
 		Instant now = clock.instant();
 		Instant roundAt = round.toInstant();
 		boolean late = now.isAfter(roundAt.plus(properties.daily().maxDelay()));
-		boolean opened = jdbc.sql("""
-				INSERT INTO noti_daily_round (round_at, opened_at, late) VALUES (:round, :now, :late)
-				ON CONFLICT (round_at) DO NOTHING RETURNING round_at
-				""")
-			.param("round", Timestamp.from(roundAt))
-			.param("now", Timestamp.from(now))
-			.param("late", late)
-			.query(Timestamp.class)
-			.optional()
-			.isPresent();
+		boolean opened = rounds.open(roundAt, now, late);
 		if (!opened) {
 			return Optional.empty();
 		}

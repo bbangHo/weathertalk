@@ -26,6 +26,7 @@ import org.springframework.modulith.test.Scenario;
 import kr.weathertalk.AuthTestClient;
 import kr.weathertalk.IntegrationTest;
 import kr.weathertalk.notification.internal.NotificationMaintenance;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 
 /**
  * 기기 확인·알림 구독·외출 시각 (FR-NOTI-01~08, 13, 14, 17, 18)과 알림 구독 동네 반영(FR-NBR-10).
@@ -41,7 +42,7 @@ class DeviceAndSubscriptionTests extends NotificationTestBase {
 	void confirmRegistersOnceAndVerifiesDeviceKey() throws Exception {
 		DeviceHandle device = guestDevice();
 		assertThat(device.key()).isNotBlank();
-		assertThat(jdbc.sql("SELECT key_hash FROM noti_device WHERE id = :id").param("id", device.id())
+		assertThat(jdbc.sql("SELECT key_hash FROM noti_device WHERE id = :id").param("id", UuidBytes.of(device.id()))
 			.query(String.class)
 			.single()).isNotEqualTo(device.key()).hasSize(64);
 
@@ -63,7 +64,7 @@ class DeviceAndSubscriptionTests extends NotificationTestBase {
 		assertThat(subscriptionCount(N3)).isEqualTo(1);
 
 		DeviceHandle reinstalled = registerDevice("shared-token", null);
-		assertThat(jdbc.sql("SELECT count(*) FROM noti_device WHERE id = :id").param("id", old.id())
+		assertThat(jdbc.sql("SELECT count(*) FROM noti_device WHERE id = :id").param("id", UuidBytes.of(old.id()))
 			.query(Integer.class)
 			.single()).isZero();
 		// 지운 기기의 구독 동네도 반영에서 빠진다(FR-NBR-10)
@@ -128,15 +129,15 @@ class DeviceAndSubscriptionTests extends NotificationTestBase {
 		})
 			.andWaitAtMost(Duration.ofSeconds(10))
 			.andWaitForStateChange(() -> jdbc.sql("SELECT count(*) FROM noti_device WHERE member_id = :m")
-				.param("m", session.memberId().value())
+				.param("m", UuidBytes.of(session.memberId().value()))
 				.query(Integer.class)
 				.single(), count -> count == 0)
 			.andVerify(count -> {
-				assertThat(jdbc.sql("SELECT comment_enabled FROM noti_device WHERE id = :id").param("id", device.id())
+				assertThat(jdbc.sql("SELECT comment_enabled FROM noti_device WHERE id = :id").param("id", UuidBytes.of(device.id()))
 					.query(Boolean.class)
 					.single()).isFalse();
 				assertThat(jdbc.sql("SELECT count(*) FROM noti_subscription WHERE device_id = :id")
-					.param("id", device.id())
+					.param("id", UuidBytes.of(device.id()))
 					.query(Integer.class)
 					.single()).isEqualTo(1);
 			});
@@ -172,7 +173,7 @@ class DeviceAndSubscriptionTests extends NotificationTestBase {
 			.andExpect(jsonPath("$.violations[0]").value("SUBSCRIPTION_LIMIT"));
 		// 같은 구독 동네는 생성이 아니라 변경
 		subscribe(device, "FIXED", N2, false, List.of(), true, true).andExpect(status().isOk());
-		assertThat(jdbc.sql("SELECT count(*) FROM noti_subscription WHERE device_id = :id").param("id", device.id())
+		assertThat(jdbc.sql("SELECT count(*) FROM noti_subscription WHERE device_id = :id").param("id", UuidBytes.of(device.id()))
 			.query(Integer.class)
 			.single()).isEqualTo(3);
 	}
@@ -270,12 +271,12 @@ class DeviceAndSubscriptionTests extends NotificationTestBase {
 		subscribeFixed(device, N2, null, true, false);
 		clock.advance(Duration.ofDays(61));
 		assertThat(maintenance.cleanUpStaleDevices()[0]).isEqualTo(1);
-		assertThat(jdbc.sql("SELECT status FROM noti_device WHERE id = :id").param("id", device.id())
+		assertThat(jdbc.sql("SELECT status FROM noti_device WHERE id = :id").param("id", UuidBytes.of(device.id()))
 			.query(String.class)
 			.single()).isEqualTo("SUSPENDED");
 		clock.advance(Duration.ofDays(31));
 		maintenance.cleanUpStaleDevices();
-		assertThat(jdbc.sql("SELECT count(*) FROM noti_device WHERE id = :id").param("id", device.id())
+		assertThat(jdbc.sql("SELECT count(*) FROM noti_device WHERE id = :id").param("id", UuidBytes.of(device.id()))
 			.query(Integer.class)
 			.single()).isZero();
 		assertThat(subscriptionCount(N2)).isZero();
