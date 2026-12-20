@@ -13,6 +13,7 @@ import { isApiError } from '@/api/errors';
 import { AppText, Button } from '@/components/ui';
 import { DEV_ENTRY_ENABLED } from '@/config/env';
 import { pendingActionStore, type PendingKind } from '@/pending/pendingAction';
+import { termsLink } from '@/auth/termsLink';
 import { openExternalLink } from '@/platform/openExternalLink';
 import { restoreAfterSignup } from '@/pending/restore';
 import { queryKeys } from '@/query/queryKeys';
@@ -451,6 +452,7 @@ function TermsList({
     <>
       {terms.map((item) => {
         const key = termsKey(item);
+        const contentUrl = termsLink(item.contentUrl);
         return (
           <View key={key} style={styles.termRow}>
             <Check
@@ -459,10 +461,10 @@ function TermsList({
               onPress={() => onToggle(key)}
               testID={`terms-${item.kind}`}
             />
-            {item.contentUrl ? (
+            {contentUrl ? (
               <Pressable
                 accessibilityRole="link"
-                onPress={() => openExternalLink(item.contentUrl!).catch(() => undefined)}
+                onPress={() => openExternalLink(contentUrl).catch(() => undefined)}
                 style={styles.view}
               >
                 <AppText tone="secondary">보기</AppText>

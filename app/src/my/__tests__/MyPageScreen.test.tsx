@@ -9,6 +9,7 @@ import { signupSheet } from '@/auth/signupSheet';
 import { termsStatus } from '@/auth/termsStatus';
 import { viewingStore } from '@/neighborhood/viewingStore';
 import { pendingActionStore } from '@/pending/pendingAction';
+import { openExternalLink } from '@/platform/openExternalLink';
 import { sessionStore } from '@/session/sessionStore';
 import { generalStore } from '@/storage';
 import { jsonResponse, problem, tokens, type FakeCall } from '@/test-utils/apiClient';
@@ -26,6 +27,13 @@ import { LOGOUT_CONFIRM, type SignOutDeps, WITHDRAW_DONE } from '../signOut';
 // 팩토리 안에서는 import를 쓸 수 없다(호이스팅).
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 jest.mock('expo-router', () => require('@/test-utils/routerMock').expoRouterMock());
+
+let mockIsTossMiniApp = false;
+jest.mock('@/platform/features', () => ({
+  get IS_TOSS_MINIAPP() { return mockIsTossMiniApp; },
+  PUSH_NOTIFICATIONS_ENABLED: true,
+}));
+jest.mock('@/platform/openExternalLink', () => ({ openExternalLink: jest.fn().mockResolvedValue(undefined) }));
 
 const PROFILE: MyProfile = {
   memberId: 'm1',
@@ -84,6 +92,8 @@ function memberServer(overrides: (call: FakeCall) => Response | null = () => nul
       return custom;
     }
     switch (pathOf(call)) {
+      case '/api/v1/terms':
+        return jsonResponse(200, []);
       case '/api/v1/members/me':
         return jsonResponse(200, PROFILE);
       case '/api/v1/members/me/calibration-offer':
@@ -99,6 +109,8 @@ function memberServer(overrides: (call: FakeCall) => Response | null = () => nul
 }
 
 beforeEach(async () => {
+  mockIsTossMiniApp = false;
+  jest.mocked(openExternalLink).mockClear();
   await AsyncStorage.clear();
   (SecureStore as unknown as { __store: Map<string, string> }).__store.clear();
   sessionStore.becomeGuest();
@@ -113,7 +125,7 @@ afterEach(() => alertSpy.mockRestore());
 
 describe('비회원 마이페이지', () => {
   it('가입 카드와 기기 설정만 보여주고, 가입은 보류 행동 없이 시트를 연다', async () => {
-    const { calls } = installFetch(() => problem(500, 'X'));
+    const { calls } = installFetch(() => jsonResponse(200, []));
     renderWithClient(<MyPageScreen />);
 
     expect(screen.getByTestId('guest-signup-card')).toBeTruthy();
@@ -128,7 +140,25 @@ describe('비회원 마이페이지', () => {
     fireEvent.press(screen.getByTestId('guest-signup'));
     expect(mockRouter.push).toHaveBeenCalledWith('/signup');
     expect(await pendingActionStore.load()).toBeNull();
-    expect(calls).toHaveLength(0);
+    expect(calls.map(pathOf)).toEqual(['/api/v1/terms']);
+  });
+
+  it('토스 빌드는 토스용 약관을 조회하고 해당 링크를 연다', async () => {
+    mockIsTossMiniApp = true;
+    const termsUrl = 'https://example.test/legal/terms';
+    const privacyUrl = 'https://example.test/legal/privacy';
+    const { calls } = installFetch(() => jsonResponse(200, [
+      { kind: 'SERVICE', version: 3, contentUrl: termsUrl },
+      { kind: 'PRIVACY', version: 3, contentUrl: privacyUrl },
+    ]));
+    renderWithClient(<MyPageScreen />);
+
+    await waitFor(() => expect(screen.queryByText('준비 중')).toBeNull());
+    expect(calls.map(({ url }) => new URL(url).searchParams.get('platform'))).toEqual(['TOSS']);
+    fireEvent.press(screen.getByText('이용약관'));
+    fireEvent.press(screen.getByText('개인정보처리방침'));
+    expect(openExternalLink).toHaveBeenNthCalledWith(1, termsUrl);
+    expect(openExternalLink).toHaveBeenNthCalledWith(2, privacyUrl);
   });
 
   it('기기 민감도를 고르면 기기에 저장한다', async () => {

@@ -14,10 +14,12 @@ import {
   type AuthProvider,
   changeTemperatureSensitivity,
   getMyProfile,
+  getTerms,
   type MyProfile,
   SENSITIVITY_LABEL,
   SENSITIVITY_ORDER,
 } from '@/auth/api';
+import { termsLink } from '@/auth/termsLink';
 import { AppText, Button, ListGroup, ListRow, type ListRowProps, Screen, SectionState } from '@/components/ui';
 import { fetchMyPosts } from '@/community/api';
 import { codePointLength } from '@/community/format';
@@ -27,7 +29,7 @@ import { CalibrationOfferCard } from '@/home/components/FeelingSections';
 import { routes } from '@/navigation/routes';
 import { writeGate } from '@/pending/writeGate';
 import { Alert } from '@/platform/alert';
-import { PUSH_NOTIFICATIONS_ENABLED } from '@/platform/features';
+import { IS_TOSS_MINIAPP, PUSH_NOTIFICATIONS_ENABLED } from '@/platform/features';
 import { openExternalLink } from '@/platform/openExternalLink';
 import { queryKeys } from '@/query/queryKeys';
 import { useSession } from '@/session/useSession';
@@ -472,6 +474,11 @@ function LoginAccounts({ profile }: { profile: MyProfile }) {
 
 function Menu() {
   const version = appVersionText();
+  const terms = useQuery({ queryKey: queryKeys.terms.all, queryFn: () => getTerms(api) });
+  const serviceUrl = termsLink(terms.data?.find((item) => item.kind === 'SERVICE')?.contentUrl)
+    ?? (IS_TOSS_MINIAPP ? null : termsLink(TERMS_OF_SERVICE_URL));
+  const privacyUrl = termsLink(terms.data?.find((item) => item.kind === 'PRIVACY')?.contentUrl)
+    ?? (IS_TOSS_MINIAPP ? null : termsLink(PRIVACY_POLICY_URL));
   const open = (url: string | null) => {
     if (url) {
       openExternalLink(url).catch(() => undefined);
@@ -490,14 +497,14 @@ function Menu() {
       <MenuRow
         icon="document-text-outline"
         label="이용약관"
-        detail={TERMS_OF_SERVICE_URL ? undefined : '준비 중'}
-        onPress={TERMS_OF_SERVICE_URL ? () => open(TERMS_OF_SERVICE_URL) : undefined}
+        detail={serviceUrl ? undefined : '준비 중'}
+        onPress={serviceUrl ? () => open(serviceUrl) : undefined}
       />
       <MenuRow
         icon="shield-checkmark-outline"
         label="개인정보처리방침"
-        detail={PRIVACY_POLICY_URL ? undefined : '준비 중'}
-        onPress={PRIVACY_POLICY_URL ? () => open(PRIVACY_POLICY_URL) : undefined}
+        detail={privacyUrl ? undefined : '준비 중'}
+        onPress={privacyUrl ? () => open(privacyUrl) : undefined}
       />
       <MenuRow icon="information-circle-outline" label="앱 버전" detail={version ?? '정보 없음'} testID="app-version" />
     </ListGroup>

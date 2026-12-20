@@ -14,6 +14,8 @@ public interface LoginAccountRepository extends JpaRepository<LoginAccount, UUID
 
 	boolean existsByProviderAndProviderUserId(AuthProvider provider, String providerUserId);
 
+	boolean existsByMemberIdAndProvider(UUID memberId, AuthProvider provider);
+
 	List<LoginAccount> findByMemberId(UUID memberId);
 
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
