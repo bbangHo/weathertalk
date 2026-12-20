@@ -16,6 +16,7 @@ import org.springframework.test.context.TestPropertySource;
 import kr.weathertalk.IntegrationTest;
 import kr.weathertalk.feeling.internal.FeelingMappingRecalculation;
 import kr.weathertalk.member.TemperatureSensitivity;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 
 @IntegrationTest
 @TestPropertySource(properties = "privacy.retention.enabled=true")
@@ -49,7 +50,7 @@ class FeelingRetentionTests extends FeelingTestBase {
 		clock.set(now.plus(Duration.ofDays(365)));
 		var result = recalculation.recalculate();
 		assertThat(groupEstimate()).containsExactly(4);
-		assertThat(jdbc.sql("SELECT id FROM feeling_record").query(UUID.class).list()).containsExactly(activeRecord);
+		assertThat(jdbc.sql("SELECT id FROM feeling_record").query((rs, n) -> UuidBytes.read(rs, 1)).list()).containsExactly(activeRecord);
 		assertThat(jdbc.sql("SELECT temperature_level FROM feeling_mapping_cell WHERE version = :version AND layer = 'COARSE'")
 			.param("version", result.version()).query(Integer.class).single()).isEqualTo(4);
 	}
