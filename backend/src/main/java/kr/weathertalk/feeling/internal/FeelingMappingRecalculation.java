@@ -10,6 +10,7 @@ import java.util.Objects;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,13 +47,15 @@ public class FeelingMappingRecalculation {
 	private final FeelingMappingRepository mappings;
 	private final FeelingProperties properties;
 	private final Clock clock;
+	private final boolean retentionEnabled;
 
 	FeelingMappingRecalculation(FeelingRecordRepository records, FeelingMappingRepository mappings,
-			FeelingProperties properties, Clock clock) {
+			FeelingProperties properties, Clock clock, @Value("${privacy.retention.enabled:false}") boolean retentionEnabled) {
 		this.records = records;
 		this.mappings = mappings;
 		this.properties = properties;
 		this.clock = clock;
+		this.retentionEnabled = retentionEnabled;
 	}
 
 	@Transactional
@@ -63,9 +66,13 @@ public class FeelingMappingRecalculation {
 		Instant from = now.minus(config.lookback());
 		MappingSettings settings = MappingSettings.from(config);
 
+		if (retentionEnabled) {
+			mappings.captureGroupBaseline(from, now, settings);
+			mappings.purgeExpiredUnlinkedRecords(now);
+		}
 		FeelingMappingCalculator calculator = new FeelingMappingCalculator(settings, config.maxDroppedRatio());
 		records.forEachSecuredSample(from, now, calculator::add);
-		FeelingMappingCalculator.Result result = calculator.finish();
+		FeelingMappingCalculator.Result result = calculator.finish(mappings.groupBaseline(settings));
 		List<HitRate> hitRate = hitRate(mappings.lastCreatedAt().filter(at -> at.isAfter(from)).orElse(from), now);
 
 		int version = mappings.nextVersion();

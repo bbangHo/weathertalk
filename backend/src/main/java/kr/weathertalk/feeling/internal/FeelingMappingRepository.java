@@ -1,6 +1,7 @@
 package kr.weathertalk.feeling.internal;
 
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,6 +25,8 @@ import kr.weathertalk.shared.lock.TransactionLockStore;
  */
 @Repository
 class FeelingMappingRepository {
+
+	private static final int MIN_BASELINE_CONTRIBUTORS = 30;
 
 	/** 매핑 버전 상태 (04 §3.5). */
 	enum Status {
@@ -56,6 +59,61 @@ class FeelingMappingRepository {
 		// 한 줄짜리 번호 표(V1__baseline.sql). LAST_INSERT_ID(값)은 이 커넥션에만 값을 남기므로 다른 요청과 섞이지 않는다
 		jdbc.sql("UPDATE feeling_mapping_version_seq SET next_val = LAST_INSERT_ID(next_val + 1)").update();
 		return jdbc.sql("SELECT LAST_INSERT_ID()").query(Integer.class).single();
+	}
+
+	/** 각 그룹·기온 구간에 회원당 중앙값 한 표만 반영한다. 보존 표에는 개인 값과 표본 수를 저장하지 않는다. */
+	void captureGroupBaseline(Instant from, Instant to, MappingSettings settings) {
+		jdbc.sql("""
+				WITH per_member AS (
+				    SELECT member_id, temperature_sensitivity,
+				           CASE WHEN snapshot_temperature < :min THEN 0
+				                WHEN snapshot_temperature >= :max THEN :last
+				                ELSE 1 + floor((snapshot_temperature - :min) / :width)::int END AS bin,
+				           percentile_disc(0.5) WITHIN GROUP (ORDER BY temperature_level) AS level
+				    FROM feeling_record
+				    WHERE member_id IS NOT NULL AND source = 'DIRECT' AND snapshot_status = 'SECURED'
+				      AND snapshot_temperature > '-Infinity'::double precision
+				      AND snapshot_temperature < 'Infinity'::double precision
+				      AND recorded_at > :from AND recorded_at <= :to
+				    GROUP BY member_id, temperature_sensitivity, bin
+				)
+				INSERT INTO feeling_group_baseline
+				    (temperature_sensitivity, temp_min, temp_max, bin_width, temperature_bin, temperature_level)
+				SELECT temperature_sensitivity, :min, :max, :width, bin,
+				       percentile_disc(0.5) WITHIN GROUP (ORDER BY level)
+				FROM per_member
+				GROUP BY temperature_sensitivity, bin
+				HAVING count(*) >= :contributors
+				ON CONFLICT DO NOTHING
+				""")
+			.param("min", settings.tempMin())
+			.param("max", settings.tempMax())
+			.param("width", settings.tempBinWidth())
+			.param("last", settings.temperatureBinCount() - 1)
+			.param("from", Timestamp.from(from))
+			.param("to", Timestamp.from(to))
+			.param("contributors", MIN_BASELINE_CONTRIBUTORS)
+			.update();
+	}
+
+	List<MappingCell> groupBaseline(MappingSettings settings) {
+		return jdbc.sql("""
+				SELECT temperature_sensitivity, temperature_bin, temperature_level FROM feeling_group_baseline
+				WHERE temp_min = :min AND temp_max = :max AND bin_width = :width
+				""")
+			.param("min", settings.tempMin())
+			.param("max", settings.tempMax())
+			.param("width", settings.tempBinWidth())
+			.query((rs, n) -> new MappingCell(
+					MappingCell.Key.coarse(TemperatureSensitivity.valueOf(rs.getString(1)), rs.getInt(2)),
+					TemperatureTag.of(rs.getInt(3)), null, null, MIN_BASELINE_CONTRIBUTORS, MIN_BASELINE_CONTRIBUTORS))
+			.list();
+	}
+
+	void purgeExpiredUnlinkedRecords(Instant now) {
+		jdbc.sql("DELETE FROM feeling_record WHERE member_id IS NULL AND recorded_at <= :cutoff")
+			.param("cutoff", Timestamp.from(now.minus(Duration.ofDays(365))))
+			.update();
 	}
 
 	Optional<Instant> lastCreatedAt() {
