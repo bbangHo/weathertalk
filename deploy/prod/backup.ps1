@@ -2,12 +2,12 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Security
 
 $backupRoot = Join-Path $env:USERPROFILE 'weathertalk-backups'
-$postgres = 'weathertalk-prod-postgres-1'
+$mysql = 'weathertalk-prod-mysql-1'
 $seaweed = 'weathertalk-prod-seaweedfs-1'
 $bucket = 'weathertalk-images'
 $started = [DateTime]::UtcNow
 $stamp = $started.ToString('yyyyMMddTHHmmssfffZ')
-$containerDump = "/tmp/weathertalk-backup-$stamp.dump"
+$containerDump = "/tmp/weathertalk-backup-$stamp.sql"
 $staging = Join-Path $backupRoot "pending-$stamp"
 $published = Join-Path $backupRoot "backup-$stamp"
 
@@ -46,6 +46,41 @@ function Save-EncryptedDockerOutput([string[]]$Arguments, [string]$Destination, 
     }
 }
 
+# One VALUES tuple of a mysqldump INSERT line (--skip-extended-insert) -> raw values. Quoted strings are unescaped.
+function Split-SqlValues([string]$Tuple) {
+    $values = [Collections.Generic.List[string]]::new()
+    $i = 0
+    while ($i -lt $Tuple.Length) {
+        if ($Tuple[$i] -eq "'") {
+            $text = [Text.StringBuilder]::new()
+            $i++
+            while ($true) {
+                if ($i -ge $Tuple.Length) { throw 'Unterminated string in database dump.' }
+                $c = $Tuple[$i]
+                if ($c -eq '\') { [void]$text.Append($Tuple[$i + 1]); $i += 2; continue }
+                if ($c -eq "'") {
+                    if ($i + 1 -lt $Tuple.Length -and $Tuple[$i + 1] -eq "'") { [void]$text.Append("'"); $i += 2; continue }
+                    $i++
+                    break
+                }
+                [void]$text.Append($c)
+                $i++
+            }
+            $values.Add($text.ToString())
+        } else {
+            $end = $Tuple.IndexOf(',', $i)
+            if ($end -lt 0) { $end = $Tuple.Length }
+            $values.Add($Tuple.Substring($i, $end - $i))
+            $i = $end
+        }
+        if ($i -lt $Tuple.Length) {
+            if ($Tuple[$i] -ne ',') { throw 'Unexpected value separator in database dump.' }
+            $i++
+        }
+    }
+    , $values.ToArray()
+}
+
 function Remove-BackupDirectory([IO.DirectoryInfo]$Directory) {
     $resolved = (Resolve-Path -LiteralPath $Directory.FullName).ProviderPath
     if ((Split-Path -Parent $resolved) -ne $backupRoot -or
@@ -66,31 +101,32 @@ if ((Resolve-Path -LiteralPath $backupRoot).ProviderPath -ne $backupRoot -or
 
 New-Item -ItemType Directory -Path $staging | Out-Null
 try {
-    $dumpCommand = 'umask 077; exec pg_dump -U $POSTGRES_USER -d $POSTGRES_DB --format=custom -f ' + $containerDump
-    Invoke-Docker @('exec', $postgres, 'sh', '-lc', $dumpCommand) | Out-Null
-    $toc = Invoke-Docker @('exec', $postgres, 'pg_restore', '--list', $containerDump)
-    if (-not ($toc -match 'TABLE DATA public community_post_image ')) {
-        throw 'The database archive does not include the image table.'
-    }
-    $imageRows = Invoke-Docker @('exec', $postgres, 'pg_restore', '--data-only', '--table=community_post_image', '--file=-', $containerDump)
+    # --skip-extended-insert: one row per INSERT line so the image rows below can be read from this same snapshot.
+    $dumpCommand = 'umask 077; export MYSQL_PWD=$MYSQL_PASSWORD; exec mysqldump -u $MYSQL_USER --single-transaction --no-tablespaces --hex-blob --skip-extended-insert --complete-insert --default-character-set=utf8mb4 $MYSQL_DATABASE > ' + $containerDump
+    Invoke-Docker @('exec', $mysql, 'sh', '-c', $dumpCommand) | Out-Null
+    $tail = Invoke-Docker @('exec', $mysql, 'tail', '-n', '1', $containerDump)
+    if (-not ($tail -match '^-- Dump completed')) { throw 'The database dump is incomplete.' }
+    $tables = Invoke-Docker @('exec', $mysql, 'grep', '-c', '-F', 'CREATE TABLE `community_post_image`', $containerDump)
+    if ($tables -ne '1') { throw 'The database dump does not include the image table.' }
+    # Strings in the dump keep newlines escaped, so a line that starts with this prefix is exactly one image row.
+    $imagePrefix = 'INSERT INTO `community_post_image` ('
+    # grep exits 1 when the table is empty; that is a valid backup with no photos.
+    $imageRows = @(& docker.exe exec $mysql grep -F $imagePrefix $containerDump) | Where-Object { $_.StartsWith($imagePrefix) }
+    if ($LASTEXITCODE -gt 1) { throw "Docker command failed with exit code $LASTEXITCODE." }
     $photos = @{}
-    $columns = $null
     foreach ($line in $imageRows) {
-        if ($line -match '^COPY public\.community_post_image \(([^)]+)\) FROM stdin;$') {
-            $columns = $Matches[1] -split ',\s*'
-            break
+        if ($line -notmatch '^INSERT INTO `community_post_image` \(([^)]+)\) VALUES \((.*)\);$') {
+            throw 'Unexpected image row in database dump.'
         }
-    }
-    if (-not $columns) { throw 'Image rows could not be read from the database archive.' }
-    $statusIndex = [Array]::IndexOf($columns, 'status')
-    $keyIndex = [Array]::IndexOf($columns, 'object_key')
-    $sizeIndex = [Array]::IndexOf($columns, 'size_bytes')
-    if ($statusIndex -lt 0 -or $keyIndex -lt 0 -or $sizeIndex -lt 0) {
-        throw 'The database image table has unexpected columns.'
-    }
-    foreach ($line in $imageRows) {
-        $values = $line -split "`t"
-        if ($values.Length -ne $columns.Length -or $values[$statusIndex] -ne 'ATTACHED') { continue }
+        $columns = ($Matches[1] -split ',\s*') | ForEach-Object { $_.Trim('`') }
+        $values = Split-SqlValues $Matches[2]
+        $statusIndex = [Array]::IndexOf($columns, 'status')
+        $keyIndex = [Array]::IndexOf($columns, 'object_key')
+        $sizeIndex = [Array]::IndexOf($columns, 'size_bytes')
+        if ($statusIndex -lt 0 -or $keyIndex -lt 0 -or $sizeIndex -lt 0 -or $values.Length -ne $columns.Length) {
+            throw 'The database image table has unexpected columns.'
+        }
+        if ($values[$statusIndex] -ne 'ATTACHED') { continue }
         $key = $values[$keyIndex]
         if ($key -cnotmatch '^[a-zA-Z0-9._/-]+$' -or $key -match '(^|/)\.{1,2}(/|$)|^/|//|\.$') {
             throw 'Unexpected image object key.'
@@ -98,8 +134,8 @@ try {
         $photos[$key] = [long]$values[$sizeIndex]
     }
 
-    $databaseFile = Join-Path $staging 'database.dump.dpapi'
-    Save-EncryptedDockerOutput @('exec', $postgres, 'cat', $containerDump) $databaseFile
+    $databaseFile = Join-Path $staging 'database.sql.dpapi'
+    Save-EncryptedDockerOutput @('exec', $mysql, 'cat', $containerDump) $databaseFile
     foreach ($key in $photos.Keys) {
         $photoFile = Join-Path $staging ('photos/' + $key + '.dpapi')
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $photoFile) | Out-Null
@@ -111,7 +147,7 @@ try {
     Move-Item -LiteralPath $staging -Destination $published
     Write-Output "Backup completed: $stamp ($($photos.Count) attached images)"
 } finally {
-    & docker.exe exec $postgres rm -f -- $containerDump | Out-Null
+    & docker.exe exec $mysql rm -f -- $containerDump | Out-Null
     if (Test-Path -LiteralPath $staging) { Remove-BackupDirectory (Get-Item -LiteralPath $staging) }
     $cutoff = [DateTime]::UtcNow.AddDays(-14)
     Get-ChildItem -LiteralPath $backupRoot -Directory | Where-Object {
