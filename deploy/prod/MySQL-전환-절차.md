@@ -165,4 +165,8 @@ del compose.pg.yaml app-pg.jar backup.pg.ps1
 ```
 
 `C:\Users\user\weathertalk-pg-final`(마지막 PG 백업)은 개인정보가 담겨 있다.
-처리방침의 보유 기간에 맞춰 지울 날짜를 정하고 그날 지운다.
+전환 후 문제가 없으면 **전환일로부터 30일 뒤** 지운다(2026-12-20 사용자 결정). 되돌릴 여유를 두되 처리방침의 가장 짧은 보유 기간(오류 로그 30일)을 넘기지 않기 위해서다.
+
+```
+rmdir /s /q C:SERSSERWEATHERTALK-PG-FINAL
+```
