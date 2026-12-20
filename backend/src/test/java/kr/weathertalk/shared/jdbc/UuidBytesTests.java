@@ -20,4 +20,15 @@ class UuidBytesTests {
 		assertThat(UuidBytes.from(null)).isNull();
 	}
 
+	/** 첫 바이트가 0x80 이상이면 BINARY(16)에서는 뒤에 오지만 UUID.compareTo에서는 앞에 온다(부호 있는 long). */
+	@Test
+	void binaryOrderMatchesUnsignedBytes() {
+		UUID low = UUID.fromString("7fffffff-ffff-ffff-ffff-ffffffffffff");
+		UUID high = UUID.fromString("80000000-0000-0000-0000-000000000000");
+
+		assertThat(high.compareTo(low)).isNegative();
+		assertThat(UuidBytes.BINARY_ORDER.compare(high, low)).isPositive();
+		assertThat(UuidBytes.BINARY_ORDER.compare(low, low)).isZero();
+	}
+
 }

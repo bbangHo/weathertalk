@@ -4,6 +4,7 @@ import java.nio.ByteBuffer;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -15,6 +16,11 @@ public final class UuidBytes {
 
 	private UuidBytes() {
 	}
+
+	/** BINARY(16) 열의 정렬 순서(부호 없는 바이트 비교). UUID.compareTo는 부호 있는 long으로 비교해 순서가 다르다. */
+	public static final Comparator<UUID> BINARY_ORDER = Comparator
+		.comparing((UUID id) -> id.getMostSignificantBits(), Long::compareUnsigned)
+		.thenComparing(UUID::getLeastSignificantBits, Long::compareUnsigned);
 
 	public static byte[] of(UUID id) {
 		if (id == null) {
