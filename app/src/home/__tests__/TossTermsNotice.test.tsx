@@ -22,8 +22,8 @@ it('시행 전에 토스용 공지에서 두 문서의 공개 주소를 연다',
   render(<TossTermsNotice />);
   fireEvent.press(screen.getByRole('link', { name: '이용약관 3판' }));
   fireEvent.press(screen.getByRole('link', { name: '개인정보 처리방침 3판' }));
-  expect(openExternalLink).toHaveBeenNthCalledWith(1, 'https://bbangho-server.duckdns.org/legal/terms');
-  expect(openExternalLink).toHaveBeenNthCalledWith(2, 'https://bbangho-server.duckdns.org/legal/privacy');
+  expect(openExternalLink).toHaveBeenNthCalledWith(1, 'https://weather-talk.shop/legal/terms');
+  expect(openExternalLink).toHaveBeenNthCalledWith(2, 'https://weather-talk.shop/legal/privacy');
 });
 
 it('Android에서는 토스용 공지를 표시하지 않는다', () => {

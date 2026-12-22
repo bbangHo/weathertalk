@@ -128,13 +128,13 @@ class TossAnonLoginTests {
 				.andExpect(jsonPath("$[*].version", Matchers.contains(3, 3)))
 				.andExpect(jsonPath("$[*].effectiveAt", Matchers.contains(effectiveAt.toString(), effectiveAt.toString())))
 				.andExpect(jsonPath("$[*].contentUrl", Matchers.contains(
-						"https://bbangho-server.duckdns.org/legal/privacy", "https://bbangho-server.duckdns.org/legal/terms")));
+						"https://weather-talk.shop/legal/privacy", "https://weather-talk.shop/legal/terms")));
 			mvc.perform(get("/api/v1/terms").param("platform", "ANDROID"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[*].version", Matchers.contains(2, 2)))
 				.andExpect(jsonPath("$[*].contentUrl", Matchers.contains(
-						"https://bbangho-server.duckdns.org/legal/privacy-google",
-						"https://bbangho-server.duckdns.org/legal/terms-google")));
+						"https://weather-talk.shop/legal/privacy-google",
+						"https://weather-talk.shop/legal/terms-google")));
 			assertThat(auth.agreeAll()).isEqualTo(androidAgreements);
 
 			String key = anonKey();
@@ -142,7 +142,7 @@ class TossAnonLoginTests {
 			String initial = login("new-toss").andExpect(status().isOk())
 				.andExpect(jsonPath("$.terms[*].version", Matchers.contains(3, 3)))
 				.andExpect(jsonPath("$.terms[*].contentUrl", Matchers.contains(
-						"https://bbangho-server.duckdns.org/legal/privacy", "https://bbangho-server.duckdns.org/legal/terms")))
+						"https://weather-talk.shop/legal/privacy", "https://weather-talk.shop/legal/terms")))
 				.andReturn().getResponse().getContentAsString();
 			String ticket = JsonPath.read(initial, "$.signupTicket.ticket");
 			auth.completeSignup(ticket, androidAgreements, "NORMAL").andExpect(status().isUnprocessableContent());
