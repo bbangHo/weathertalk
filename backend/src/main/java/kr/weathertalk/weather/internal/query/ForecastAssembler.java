@@ -152,7 +152,13 @@ class ForecastAssembler {
 			LocalDate date = today.plusDays(i);
 			List<SourceData.ShortTermSlot> slots = shortByDate.getOrDefault(date, List.of());
 			if (coversRestOfDay(slots)) {
-				days.add(fromShortTerm(date, slots, shortTerm.issuedAt()));
+				// 오늘은 지난 칸이 빠져 있어 최고·최저만은 앞선 발표분까지 본다
+				List<SourceData.ShortTermSlot> range = i == 0
+						? shortTerms.findSlotsBetween(neighborhood.forecastGrid(),
+								date.atStartOfDay(TimeConfig.SEOUL).toInstant(),
+								date.plusDays(1).atStartOfDay(TimeConfig.SEOUL).toInstant(), now)
+						: slots;
+				days.add(fromShortTerm(date, slots, range, shortTerm.issuedAt()));
 				overall = overall == null ? shortTerm.freshness() : overall.worse(shortTerm.freshness());
 			}
 			else if (landDays.containsKey(date) || temperatureDays.containsKey(date)) {
@@ -182,15 +188,23 @@ class ForecastAssembler {
 				&& slots.get(slots.size() - 1).forecastAt().atZone(TimeConfig.SEOUL).getHour() == LAST_HOUR;
 	}
 
-	/** 최고·최저는 TMX·TMN, 없으면 그 날 칸들의 최대·최소(03 §3.5). 화면은 이 하나의 정의만 쓴다(legacy 04-#27). */
+	/**
+	 * 최고·최저는 TMX·TMN, 없으면 그 날 칸들의 최대·최소(03 §3.5). 화면은 이 하나의 정의만 쓴다(legacy 04-#27).
+	 * @param range 최고·최저를 구할 칸, 최근 발표분 먼저. 같은 시각은 첫 칸의 기온만 쓴다.
+	 */
 	private static DailyForecastDay fromShortTerm(LocalDate date, List<SourceData.ShortTermSlot> slots,
-			Instant issuedAt) {
-		Double max = slots.stream().map(SourceData.ShortTermSlot::dailyMax).filter(Objects::nonNull).findFirst()
-			.orElse(slots.stream().map(SourceData.ShortTermSlot::temperature).filter(Objects::nonNull)
-				.max(Double::compare).orElse(null));
-		Double min = slots.stream().map(SourceData.ShortTermSlot::dailyMin).filter(Objects::nonNull).findFirst()
-			.orElse(slots.stream().map(SourceData.ShortTermSlot::temperature).filter(Objects::nonNull)
-				.min(Double::compare).orElse(null));
+			List<SourceData.ShortTermSlot> range, Instant issuedAt) {
+		List<Double> temperatures = range.stream()
+			.collect(Collectors.toMap(SourceData.ShortTermSlot::forecastAt, Function.identity(), (latest, older) -> latest))
+			.values()
+			.stream()
+			.map(SourceData.ShortTermSlot::temperature)
+			.filter(Objects::nonNull)
+			.toList();
+		Double max = range.stream().map(SourceData.ShortTermSlot::dailyMax).filter(Objects::nonNull).findFirst()
+			.orElse(temperatures.stream().max(Double::compare).orElse(null));
+		Double min = range.stream().map(SourceData.ShortTermSlot::dailyMin).filter(Objects::nonNull).findFirst()
+			.orElse(temperatures.stream().min(Double::compare).orElse(null));
 		List<SourceData.ShortTermSlot> am = slots.stream().filter(s -> hourOf(s) < NOON).toList();
 		List<SourceData.ShortTermSlot> pm = slots.stream().filter(s -> hourOf(s) >= NOON).toList();
 		return new DailyForecastDay(date, min, max, sky(am, AM_REPRESENTATIVE_HOUR), sky(pm, PM_REPRESENTATIVE_HOUR),

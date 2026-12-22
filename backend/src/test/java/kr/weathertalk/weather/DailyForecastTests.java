@@ -102,6 +102,32 @@ class DailyForecastTests extends WeatherTestBase {
 		assertThat(day8.pmPrecipitationProbability()).isEqualTo(30);
 	}
 
+	/** 낮이 지나도 오늘 최고·최저는 내려가지 않는다 — 앞선 발표분의 지난 칸까지 본다. */
+	@Test
+	void todayRangeKeepsPastHoursFromEarlierIssues() {
+		clock.set(kst("2026-10-13T05:15"));
+		stubs.shortTerm(N7_GRID, kst("2026-10-13T05:00"), 66, at -> {
+			if (at.getDayOfMonth() == 13 && at.getHour() == 15) {
+				return Map.of("TMX", "24.0");
+			}
+			if (at.getDayOfMonth() == 13 && at.getHour() == 6) {
+				return Map.of("TMN", "2.0");
+			}
+			return Map.of();
+		});
+		stubMidTerm();
+		weatherApi.findDailyForecast(N7);
+
+		clock.set(kst("2026-10-13T17:15"));
+		stubs.shortTerm(N7_GRID, kst("2026-10-13T17:00"), 54, at -> Map.of());
+
+		DailyForecastDay today = weatherApi.findDailyForecast(N7).days().get(0);
+
+		assertThat(today.issuedAt()).isEqualTo(kst("2026-10-13T17:00"));
+		assertThat(today.maxTemperature()).isEqualTo(24.0);
+		assertThat(today.minTemperature()).isEqualTo(2.0);
+	}
+
 	/** FR-WEA-03 실패 케이스: 중기 부분이 '없음'이면 단기로 만든 날만 돌려준다. */
 	@Test
 	void midTermNoneReturnsOnlyShortTermDays() {
