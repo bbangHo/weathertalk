@@ -7,9 +7,10 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { type ReactElement, useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
+import { useTabBarSpace } from '@/components/navigation/tabBar';
 import { AppText, Button, SectionState, SkyBackground } from '@/components/ui';
 import { getAppParams } from '@/config/appParams';
 import type { HomeView } from '@/home/types';
@@ -67,7 +68,7 @@ export function FeedScreen() {
   const likes = useLikeAction(FEED_ROUTE);
   const [pulling, setPulling] = useState(false);
   const wide = useWideLayout();
-  const insets = useSafeAreaInsets();
+  const tabSpace = useTabBarSpace();
   // 넓은 화면: 목록 옆에 고른 글을 연다. 고르기 전에는 맨 위 글.
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -146,8 +147,17 @@ export function FeedScreen() {
     body = (
       <SectionState
         status="empty"
+        fill
+        icon="chatbubble-ellipses-outline"
         emptyMessage={FEED_EMPTY}
-        emptyAction={isCurrent ? <Button title="첫 글 쓰기" onPress={write} testID="feed-first-post" /> : null}
+        description={isCurrent ? '오늘 날씨 이야기를 먼저 꺼내 보세요' : undefined}
+        emptyAction={
+          isCurrent ? (
+            <Button title="첫 글 쓰기" onPress={write} testID="feed-first-post" />
+          ) : (
+            <Button title="동네 바꾸기" onPress={() => router.push(routes.neighborhoodSwitch())} />
+          )
+        }
       />
     );
   }
@@ -158,12 +168,13 @@ export function FeedScreen() {
       testID="feed-list"
       data={body ? [] : posts}
       keyExtractor={(item) => item.postId}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: tabSpace + FAB_SPACE }, body && styles.grow]}
+      ListHeaderComponentStyle={body ? styles.grow : undefined}
       ListHeaderComponent={
-        <>
+        <View style={body ? styles.grow : undefined}>
           {header}
           {body}
-        </>
+        </View>
       }
       renderItem={({ item }) => (
         <View style={wide && item.postId === shown ? styles.selected : undefined}>
@@ -207,7 +218,7 @@ export function FeedScreen() {
       onPress={write}
       style={({ pressed }) => [
         styles.fab,
-        { bottom: wide ? spacing.xl : insets.bottom + FAB_ABOVE_TAB_BAR },
+        { bottom: wide ? spacing.xl : tabSpace + spacing.md },
         !isCurrent && styles.fabDisabled,
         pressed && styles.fabPressed,
       ]}
@@ -246,8 +257,8 @@ export function FeedScreen() {
   );
 }
 
-/** 떠 있는 탭바(높이 64 + 아래 여백 12) 위로 12 띄운다 */
-const FAB_ABOVE_TAB_BAR = 64 + 12 + 12;
+/** 마지막 글이 글쓰기 버튼에 가리지 않게 두는 높이 */
+const FAB_SPACE = 80;
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
@@ -261,8 +272,8 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
     backgroundColor: colors.background,
   },
-  // 아래 여백: 마지막 글이 글쓰기 버튼·탭바에 가리지 않게
-  content: { padding: spacing.lg, paddingBottom: 160, gap: spacing.md },
+  content: { padding: spacing.lg, gap: spacing.md },
+  grow: { flexGrow: 1 },
   header: { gap: spacing.md, marginBottom: spacing.sm, alignItems: 'flex-start' },
   // 동네 고르기 알약(흰 판)
   pill: {

@@ -3,6 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { type ComponentProps, useCallback, useEffect, useRef } from 'react';
 import { type LayoutChangeEvent, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
+import { useTabBarSpace } from '@/components/navigation/tabBar';
 import { AppText, Button } from '@/components/ui';
 import type { ViewingKind } from '@/neighborhood/viewingStore';
 import type { HomeFocus } from '@/navigation/routes';
@@ -61,6 +62,7 @@ export function HomeContent({
   focus = null,
 }: HomeContentProps) {
   const wide = useWideLayout();
+  const tabSpace = useTabBarSpace();
   const scrollRef = useRef<ScrollView>(null);
   const feelingsY = useRef(0);
   const positions = useRef<Partial<Record<HomeFocus, number>>>({});
@@ -141,7 +143,7 @@ export function HomeContent({
   return (
     <ScrollView
       ref={scrollRef}
-      contentContainerStyle={[styles.content, wide && styles.contentWide]}
+      contentContainerStyle={[styles.content, wide && styles.contentWide, { paddingBottom: spacing.lg + tabSpace }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       testID="home-scroll"
     >

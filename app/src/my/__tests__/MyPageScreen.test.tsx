@@ -130,8 +130,9 @@ describe('비회원 마이페이지', () => {
 
     expect(screen.getByTestId('guest-signup-card')).toBeTruthy();
     expect(screen.getByTestId('guest-sensitivity')).toBeTruthy();
-    expect(screen.getByText('관심 동네 관리')).toBeTruthy();
-    expect(screen.getByText('알림 구독 설정')).toBeTruthy();
+    expect(screen.getByText('관심 동네')).toBeTruthy();
+    expect(screen.getByText('알림')).toBeTruthy();
+    expect(screen.queryByText(/곧 열려요/)).toBeNull();
     expect(screen.getByTestId('app-version')).toBeTruthy();
     expect(screen.queryByTestId('profile-card')).toBeNull();
     expect(screen.queryByTestId('logout')).toBeNull();
@@ -327,6 +328,8 @@ describe('SCR-13·14', () => {
     memberServer((call) => (pathOf(call) === '/api/v1/members/me/posts' ? jsonResponse(200, page([])) : null));
     renderWithClient(<MyPostsScreen />);
     expect(await screen.findByText(MY_POSTS_EMPTY)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('my-posts-write'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/post-editor');
   });
 
   it('내가 쓴 글 카드는 동네와 함께 보이고 상세로 간다', async () => {
@@ -349,12 +352,13 @@ describe('SCR-13·14', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/feeling-record');
   });
 
-  it('현재 동네를 모르면 빈 상태에 기록 버튼이 없다', async () => {
+  it('현재 동네를 몰라도 빈 상태에서 기록 화면으로 보낸다(동네 확인은 그 화면이 한다)', async () => {
     const empty = { records: [], pattern: { ...RECORDS.pattern, recordCount: 0, temperatureDistribution: {} } };
     memberServer((call) => (pathOf(call) === '/api/v1/members/me/feeling-records' ? jsonResponse(200, empty) : null));
     renderWithClient(<MyFeelingRecordsScreen />);
     expect(await screen.findByText(MY_RECORDS_EMPTY)).toBeTruthy();
-    expect(screen.queryByTestId('records-write')).toBeNull();
+    fireEvent.press(screen.getByTestId('records-write'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/feeling-record');
   });
 
   it('내 체감 기록은 시각·동네·태그·출처를 보여준다', async () => {

@@ -78,6 +78,7 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
   // A′: 시트 제목(전환) · 현재 동네 · 관심 동네 묶음(끌어서 순서, 왼쪽으로 밀어 지우기) · 동네 추가
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content} scrollEnabled={!dragging}>
+      {mode === 'switch' ? <View style={styles.grabber} /> : null}
       {mode === 'switch' ? (
         <View style={styles.titleRow}>
           <AppText variant="title" style={styles.flex}>
@@ -120,7 +121,14 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
           onRetry={() => interests.query.refetch()}
         />
       ) : interests.query.isPending ? null : list.length === 0 ? (
-        <SectionState status="empty" emptyMessage="자주 보는 동네를 추가해 보세요" />
+        <SectionState
+          status="empty"
+          icon="location-outline"
+          emptyMessage="자주 보는 동네를 추가해 보세요"
+          emptyAction={
+            <Button title="동네 추가" onPress={() => router.push(routes.neighborhoodSearch())} testID="interest-add" />
+          }
+        />
       ) : (
         <View style={styles.group}>
           {list.map((item, index) => (
@@ -147,6 +155,7 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
         </AppText>
       ) : null}
 
+      {interests.query.data?.length === 0 ? null : (
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: full || interests.query.isError }}
@@ -164,6 +173,7 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
           동네 추가
         </AppText>
       </Pressable>
+      )}
       {renaming ? (
         <AliasSheet
           neighborhood={renaming}
@@ -276,9 +286,6 @@ function CurrentNeighborhoodRow({
     return (
       <View style={styles.row} testID="current-row-off">
         <View style={styles.rowText}>
-          <AppText variant="caption" tone="secondary">
-            현재 동네
-          </AppText>
           <AppText>위치 사용 안 함</AppText>
           {suggest ? (
             <AppText variant="caption" tone="secondary">
@@ -318,9 +325,9 @@ function CurrentNeighborhoodRow({
         </View>
         <View style={styles.rowText}>
           <AppText variant="button">{currentId === null ? '아직 찾지 못했어요' : (name ?? '불러오는 중')}</AppText>
-          {isViewing ? (
-            <AppText variant="caption" style={styles.viewingText}>
-              보는 중
+          {detail.data ? (
+            <AppText variant="caption" style={isViewing && styles.viewingText} tone="secondary">
+              {`${detail.data.sidoName} ${detail.data.sigunguName}${isViewing ? ' · 지금 보는 중' : ''}`}
             </AppText>
           ) : null}
           {message ? (
@@ -633,6 +640,7 @@ const styles = StyleSheet.create({
   },
   rowViewing: {},
   flex: { flex: 1 },
+  grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: radii.pill, backgroundColor: colors.textDisabled },
   titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
   editText: { color: colors.primaryText },
   // 관심 동네 묶음: 흰 판 하나에 줄을 잇고, 구분선은 아이콘 오른쪽부터

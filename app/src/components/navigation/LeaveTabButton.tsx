@@ -11,7 +11,7 @@ import { useViewingState } from '@/neighborhood/viewingStore';
 import { routes } from '@/navigation/routes';
 import { colors, radii, spacing } from '@/theme';
 
-import { TAB_ICON_SIZE, tabLabelStyle } from './tabBar';
+import { TAB_ICON_SIZE, TAB_LABEL_MAX_SCALE, tabLabelStyle } from './tabBar';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -62,7 +62,12 @@ export function LeaveTabButton({ wide = false }: { wide?: boolean }) {
         style={wide ? styles.wideButton : styles.tabButton}
       >
         <Ionicons name="add" size={wide ? 20 : TAB_ICON_SIZE} color={wide ? colors.onPrimary : colors.textSecondary} />
-        <Text style={wide ? styles.wideLabel : [tabLabelStyle, styles.tabLabel]}>남기기</Text>
+        <Text
+          style={wide ? styles.wideLabel : [tabLabelStyle, styles.tabLabel]}
+          maxFontSizeMultiplier={wide ? undefined : TAB_LABEL_MAX_SCALE}
+        >
+          남기기
+        </Text>
       </Pressable>
 
       <Modal visible={open} transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={() => setOpen(false)}>

@@ -1,6 +1,8 @@
 // 디자인 토큰. 라이트 모드만(app.json userInterfaceStyle: light).
 // 홈 시안 D(테두리 없는 흰 카드 + 연회색 바탕, 파랑 강조 하나, 굵은 글씨로 위계)를 따른다.
 
+import { Platform, type ViewStyle } from 'react-native';
+
 export const colors = {
   primary: '#2F6FED',
   primaryPressed: '#2459C4',
@@ -101,12 +103,19 @@ export const radii = {
 /** 말풍선 꼬리 모서리 */
 export const BUBBLE_TAIL_RADIUS = 4;
 
+// Android의 elevation은 반투명 카드 안으로 그림자가 사각형으로 비친다. 그래서 Android만 boxShadow를 쓴다.
+function shadow(opacity: number, radius: number, offsetY: number): ViewStyle {
+  return Platform.OS === 'android'
+    ? { boxShadow: `0px ${offsetY}px ${radius}px rgba(27, 58, 107, ${opacity})` }
+    : { shadowColor: colors.shadow, shadowOpacity: opacity, shadowRadius: radius, shadowOffset: { width: 0, height: offsetY } };
+}
+
 /** 하늘 바탕 위 카드 그림자(시안 A′ 값) */
 export const shadows = {
-  card: { shadowColor: colors.shadow, shadowOpacity: 0.06, shadowRadius: 16, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
-  hero: { shadowColor: colors.shadow, shadowOpacity: 0.08, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
-  tabBar: { shadowColor: colors.shadow, shadowOpacity: 0.14, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
-} as const;
+  card: shadow(0.06, 16, 4),
+  hero: shadow(0.08, 24, 8),
+  tabBar: shadow(0.14, 24, 8),
+};
 
 export const typography = {
   display: { fontSize: 28, lineHeight: 36, fontWeight: '800' },

@@ -23,7 +23,7 @@ import { uiStatus } from '../hourly';
 import type { HomeSection, HomeView, Outfit } from '../types';
 import { NOT_CURRENT_FEEDBACK, useFeelingFeedback } from '../useFeelingFeedback';
 
-import { Card } from './WeatherSections';
+import { Card, Reload } from './WeatherSections';
 
 type Retry = () => void | Promise<unknown>;
 
@@ -355,6 +355,8 @@ export function OutfitSection({
       <SectionState
         status={uiStatus(outfit)}
         emptyMessage="옷 추천 정보가 없어요"
+        emptyAction={<Reload onPress={onRetry} />}
+        plain
         failedMessage={failedText(outfit)}
         onRetry={onRetry}
       >
@@ -429,6 +431,7 @@ export function YesterdaySection({ home, onRetry }: { home: HomeView; onRetry: R
       <SectionState
         status={status}
         emptyMessage="어제와 비교할 정보가 없어요"
+        plain
         failedMessage={failedText(section)}
         onRetry={onRetry}
       >

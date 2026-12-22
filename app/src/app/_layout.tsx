@@ -15,7 +15,7 @@ import { stackScreenOptions } from '@/navigation/stackOptions';
 import { AlertHost } from '@/platform/alert';
 import { useWideLayout } from '@/platform/wideLayout';
 import { AppProviders } from '@/providers/AppProviders';
-import { colors, spacing } from '@/theme';
+import { colors, radii, spacing } from '@/theme';
 
 // 세션 복원·기기 저장값 읽기가 끝날 때까지 스플래시를 유지한다(07 §2-9). 내리는 곳은 AppLifecycle.
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -68,6 +68,7 @@ export default function RootLayout() {
               presentation: 'formSheet',
               title: '동네 전환',
               sheetAllowedDetents: [0.5, 1],
+              sheetCornerRadius: radii.xl,
               headerShown: false,
             }}
           />
