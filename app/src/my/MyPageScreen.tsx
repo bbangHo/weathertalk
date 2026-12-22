@@ -106,13 +106,9 @@ function GuestMyPage() {
         </AppText>
         <Button title="가입하기" onPress={() => writeGate.openSignup()} testID="guest-signup" />
       </Card>
+      <SectionTitle>내 기준</SectionTitle>
       <Card>
-        <AppText variant="heading">이 기기 설정</AppText>
         <GuestSensitivity />
-      </Card>
-      <Card>
-        <AppText variant="heading">외출 시각</AppText>
-        <AppText tone="secondary">외출 시각 설정은 곧 열려요</AppText>
       </Card>
       <Menu />
     </Screen>
@@ -164,15 +160,15 @@ function MemberMyPage({ signOutDeps }: { signOutDeps?: SignOutDeps }) {
       <MyTitle />
       <Card testID="profile-card">
         <NicknameEditor profile={me} />
+      </Card>
+      <SectionTitle>내 기준</SectionTitle>
+      <Card>
         <MemberSensitivity profile={me} />
       </Card>
       <MyCalibrationOffer />
+      <SectionTitle>내 활동</SectionTitle>
       <MyPostsPreview />
       <MyFeelingPreview />
-      <Card>
-        <AppText variant="heading">외출 시각(이 기기)</AppText>
-        <AppText tone="secondary">외출 시각 설정은 곧 열려요</AppText>
-      </Card>
       <LoginAccounts profile={me} />
       <Menu />
       <AccountActions signOutDeps={signOutDeps} />
@@ -396,7 +392,14 @@ function MyPostsPreview() {
       {posts.isError ? (
         <SectionState status="failed" failedMessage="글을 불러오지 못했어요" onRetry={() => posts.refetch()} />
       ) : null}
-      {posts.data && items.length === 0 ? <AppText tone="secondary">아직 쓴 글이 없어요</AppText> : null}
+      {posts.data && items.length === 0 ? (
+        <SectionState
+          status="empty"
+          plain
+          emptyMessage="아직 쓴 글이 없어요"
+          emptyAction={<Button title="첫 글 쓰기" variant="secondary" onPress={() => router.push(routes.postEditor())} />}
+        />
+      ) : null}
       {items.slice(0, size).map((post) => (
         <MyPostRow key={post.postId} post={post} onOpen={() => router.push(routes.postDetail(post.postId))} />
       ))}
@@ -421,7 +424,14 @@ function MyFeelingPreview() {
       ) : null}
       {records.data ? <FeelingPatternView pattern={records.data.pattern} /> : null}
       {records.data && items.length === 0 ? (
-        <AppText tone="secondary">최근 30일 동안 남긴 기록이 없어요</AppText>
+        <SectionState
+          status="empty"
+          plain
+          emptyMessage="최근 30일 동안 남긴 기록이 없어요"
+          emptyAction={
+            <Button title="체감 기록 남기기" variant="secondary" onPress={() => router.push(routes.feelingRecord())} />
+          }
+        />
       ) : null}
       {items.slice(0, size).map((record) => (
         <FeelingRecordRow key={record.id.value} record={record} />
@@ -461,8 +471,6 @@ function LoginAccounts({ profile }: { profile: MyProfile }) {
           </Pressable>
         </View>
       ))}
-      {/* 다른 제공자 계정 연결은 소셜 로그인과 함께 붙인다(A5). */}
-      <Button title="다른 계정 연결 (준비 중)" variant="secondary" disabled onPress={() => undefined} />
       {error ? (
         <AppText tone="danger" accessibilityRole="alert" testID="accounts-error">
           {error}
@@ -487,15 +495,15 @@ function Menu() {
     }
   };
   return (
-    <ListGroup testID="my-menu">
+    <ListGroup title="설정" testID="my-menu">
       {PUSH_NOTIFICATIONS_ENABLED ? (
         <MenuRow
           icon="notifications-outline"
-          label="알림 구독 설정"
+          label="알림"
           onPress={() => router.push(routes.notificationSettings())}
         />
       ) : null}
-      <MenuRow icon="location" label="관심 동네 관리" onPress={() => router.push(routes.interestNeighborhoods())} />
+      <MenuRow icon="location" label="관심 동네" onPress={() => router.push(routes.interestNeighborhoods())} />
       <MenuRow
         icon="document-text-outline"
         label="이용약관"
@@ -631,6 +639,15 @@ function MenuRow({
   );
 }
 
+/** A′ 묶음 위 작은 회색 제목(ListGroup 제목과 같은 모양) */
+function SectionTitle({ children }: { children: string }) {
+  return (
+    <AppText variant="caption" tone="secondary" style={styles.sectionTitle}>
+      {children}
+    </AppText>
+  );
+}
+
 /** A′ 탭 첫 화면 큰 제목 */
 function MyTitle() {
   return (
@@ -642,6 +659,7 @@ function MyTitle() {
 
 const styles = StyleSheet.create({
   loading: { marginTop: spacing.xl },
+  sectionTitle: { fontWeight: '700', paddingHorizontal: spacing.sm, marginBottom: -spacing.xs },
   title: { paddingHorizontal: spacing.xs, paddingTop: spacing.sm },
   // A′ 흰 카드: 모서리 24 · 안쪽 20
   card: {

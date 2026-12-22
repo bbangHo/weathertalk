@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.weather2",
-      "versionCode": 18,
+      "versionCode": 19,
       "adaptiveIcon": {
         "backgroundColor": "#2F6FED",
         "foregroundImage": "./assets/android-icon-foreground.png",

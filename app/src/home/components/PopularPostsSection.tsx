@@ -56,9 +56,12 @@ export function PopularPostsSection({
         emptyMessage={FEED_EMPTY}
         emptyAction={
           isCurrent ? (
-            <Button title="글쓰기" onPress={() => router.push(routes.postEditor())} testID="popular-write" />
-          ) : null
+            <Button title="첫 글 쓰기" onPress={() => router.push(routes.postEditor())} testID="popular-write" />
+          ) : (
+            <Button title="동네 바꾸기" variant="secondary" onPress={() => router.push(routes.neighborhoodSwitch())} />
+          )
         }
+        icon="chatbubble-ellipses-outline"
         onRetry={onRetry}
       >
         <View style={styles.list}>
