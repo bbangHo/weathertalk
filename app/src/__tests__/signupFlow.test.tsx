@@ -151,13 +151,15 @@ describe('토스 약관 보기와 동의', () => {
     ]);
     fireEvent.press(view.getByText('이용약관 3판 보기'));
     fireEvent.press(view.getByText('개인정보 처리방침 3판 보기'));
-    expect(openExternalLink).toHaveBeenNthCalledWith(1, 'https://bbangho-server.duckdns.org/legal/terms');
-    expect(openExternalLink).toHaveBeenNthCalledWith(2, 'https://bbangho-server.duckdns.org/legal/privacy');
+    expect(openExternalLink).toHaveBeenNthCalledWith(1, 'https://weather-talk.shop/legal/terms');
+    expect(openExternalLink).toHaveBeenNthCalledWith(2, 'https://weather-talk.shop/legal/privacy');
     expect(view.queryByTestId('terms-submit')).toBeNull();
   });
 
-  it('서버가 토스용 3판을 활성화하면 본문을 열고 같은 버전으로 제출할 수 있다', () => {
-    const url = 'https://bbangho-server.duckdns.org/legal/terms';
+  it.each([
+    'https://weather-talk.shop/legal/terms',
+    'https://bbangho-server.duckdns.org/legal/terms',
+  ])('서버가 토스용 3판을 활성화하면 %s를 열고 같은 버전으로 제출할 수 있다', (url) => {
     const view = renderReagreement([{ ...service, version: 3, contentUrl: url }]);
     fireEvent.press(view.getByRole('link'));
     expect(openExternalLink).toHaveBeenCalledWith(url);

@@ -153,8 +153,8 @@ describe('비회원 마이페이지', () => {
 
     fireEvent.press(screen.getByText('이용약관'));
     fireEvent.press(screen.getByText('개인정보처리방침'));
-    expect(openExternalLink).toHaveBeenNthCalledWith(1, 'https://bbangho-server.duckdns.org/legal/terms');
-    expect(openExternalLink).toHaveBeenNthCalledWith(2, 'https://bbangho-server.duckdns.org/legal/privacy');
+    expect(openExternalLink).toHaveBeenNthCalledWith(1, 'https://weather-talk.shop/legal/terms');
+    expect(openExternalLink).toHaveBeenNthCalledWith(2, 'https://weather-talk.shop/legal/privacy');
     expect(calls.map(pathOf)).not.toContain('/api/v1/terms');
   });
 
