@@ -35,7 +35,7 @@ jobs:
       - run: npm ci
 
       - name: app/.env 만들기
-        run: echo 'EXPO_PUBLIC_API_BASE_URL=https://bbangho-server.duckdns.org' > .env
+        run: echo 'EXPO_PUBLIC_API_BASE_URL=https://weather-talk.shop' > .env
 
       - run: npm run build:ait
 
