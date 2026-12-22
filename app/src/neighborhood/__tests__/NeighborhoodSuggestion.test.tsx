@@ -1,8 +1,10 @@
 // 자동 판정 제안(ADR 0009): 제안만으로는 보는 동네·현재 동네·서버가 바뀌지 않고, "볼게요"를 누른 뒤에만 바뀌고 요청한다
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
 
+import { confirmNeighborhood } from '@/location/confirmNeighborhood';
+import { Alert } from '@/platform/alert';
 import { sessionStore } from '@/session/sessionStore';
 import { generalStore } from '@/storage';
 import { jsonResponse, tokens } from '@/test-utils/apiClient';
@@ -80,4 +82,23 @@ it('회원이 "볼게요"를 누르면 그때 보는·현재 동네를 바꾸고
   const puts = calls.filter((call) => pathOf(call) === CURRENT_PATH);
   expect(puts).toHaveLength(1);
   expect(puts[0].body).toEqual({ neighborhoodId: BANPO2.id });
+});
+
+it('동네 확인 창이 열려 있으면 배너를 겹쳐 그리지 않고, 창이 닫히면 제안을 버린다', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  renderWithClient(<NeighborhoodSuggestion />);
+
+  let answer!: Promise<boolean>;
+  act(() => {
+    answer = confirmNeighborhood('지금 위치는 반포2동이에요', '이 동네로 볼까요?', '볼게요');
+    viewingStore.suggest(BANPO2);
+  });
+  expect(screen.queryByTestId('neighborhood-suggestion')).toBeNull();
+
+  await act(async () => {
+    alert.mock.calls[0][2]?.[0].onPress?.();
+    await answer;
+  });
+  expect(viewingStore.getState().suggestion).toBeNull();
+  alert.mockRestore();
 });

@@ -252,6 +252,10 @@ describe('주간 예보', () => {
     expect(within(days[0]).getByText('10°')).toBeTruthy();
     expect(within(days[0]).getByText('20°')).toBeTruthy();
     expect(within(days[1]).getByText('정보 없음')).toBeTruthy();
+    // 날짜 칸은 요일 + 월.일(전체 날짜는 읽어 주기로), 온도가 있는 날만 범위 막대
+    expect(within(days[1]).getByLabelText('10월 16일 (금)')).toBeTruthy();
+    expect(within(days[1]).getByText('10.16')).toBeTruthy();
+    expect(screen.getAllByTestId('daily-range-bar')).toHaveLength(1);
   });
 });
 

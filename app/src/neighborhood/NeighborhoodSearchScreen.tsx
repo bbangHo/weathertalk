@@ -160,7 +160,13 @@ export function NeighborhoodSearchScreen() {
       ) : search.isError ? (
         <SectionState status="failed" failedMessage="검색하지 못했어요" onRetry={() => search.refetch()} />
       ) : search.data.length === 0 ? (
-        <SectionState status="empty" emptyMessage="찾는 동네가 없어요. 읍면동 이름으로 검색해 보세요" />
+        <SectionState
+          status="empty"
+          fill
+          icon="search"
+          emptyMessage="찾는 동네가 없어요. 읍면동 이름으로 검색해 보세요"
+          emptyAction={<Button title="검색어 지우기" onPress={() => setText('')} />}
+        />
       ) : (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
           <ListGroup iconInset title={`검색 결과 ${search.data.length}`}>

@@ -3,7 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppText, SectionState } from '@/components/ui';
+import { AppText, Button, SectionState } from '@/components/ui';
 import { colors, radii, shadows, spacing } from '@/theme';
 
 import {
@@ -13,6 +13,7 @@ import {
   kstTimeText,
   NO_DATA,
   percentText,
+  shortDate,
   precipitationTypeText,
   rawNumberText,
   temperatureText,
@@ -50,6 +51,11 @@ export function Card({
       {children}
     </View>
   );
+}
+
+/** 빈 섹션의 다음 행동: 홈을 다시 부른다 */
+export function Reload({ onPress }: { onPress: () => void | Promise<unknown> }) {
+  return <Button title="다시 불러오기" variant="secondary" onPress={onPress} />;
 }
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -163,7 +169,7 @@ export function CurrentWeatherSection({
   const today = daily?.days.find((day) => day.date === kstToday()) ?? null;
   return (
     <View style={styles.glassCard} testID="section-current-weather" accessibilityLabel="지금 날씨">
-      <SectionState status={uiStatus(section)} emptyMessage="지금 날씨 정보가 없어요" onRetry={onRetry}>
+      <SectionState status={uiStatus(section)} emptyMessage="지금 날씨 정보가 없어요" emptyAction={<Reload onPress={onRetry} />} onRetry={onRetry} plain>
         {observation ? (
           <CurrentWeatherBody observation={observation} today={today} hourly={hourly}>
             {children}
@@ -319,7 +325,7 @@ export function HourlyForecastSection({
   const forecast = section.data;
   return (
     <Card title="시간별 예보" testID="section-hourly" emphasized={emphasized}>
-      <SectionState status={uiStatus(section)} emptyMessage="시간별 예보가 아직 없어요" onRetry={onRetry}>
+      <SectionState status={uiStatus(section)} emptyMessage="시간별 예보가 아직 없어요" emptyAction={<Reload onPress={onRetry} />} onRetry={onRetry} plain>
         {forecast ? <HourlyBody forecast={forecast} emphasized={emphasized} /> : null}
       </SectionState>
     </Card>
@@ -379,13 +385,18 @@ function HourlyBody({ forecast, emphasized }: { forecast: HourlyForecast; emphas
 
 export function DailyForecastSection({ section, onRetry }: SectionProps<DailyForecast>) {
   const forecast = section.data;
+  // 막대의 기준: 받은 기간 전체의 가장 낮은 최저 ~ 가장 높은 최고
+  const temps = (forecast?.days ?? [])
+    .flatMap((day) => [day.minTemperature, day.maxTemperature])
+    .filter((value): value is number => value !== null);
+  const range = { low: Math.min(...temps), high: Math.max(...temps) };
   return (
     <Card title="주간 예보" testID="section-daily">
-      <SectionState status={uiStatus(section)} emptyMessage="주간 예보가 아직 없어요" onRetry={onRetry}>
+      <SectionState status={uiStatus(section)} emptyMessage="주간 예보가 아직 없어요" emptyAction={<Reload onPress={onRetry} />} onRetry={onRetry} plain>
         {forecast ? (
           <View style={styles.body}>
             {forecast.days.map((day) => (
-              <DailyRow key={day.date} day={day} />
+              <DailyRow key={day.date} day={day} range={range} />
             ))}
             {freshnessText(forecast.freshness) ? (
               <AppText variant="caption" tone="secondary">
@@ -399,11 +410,19 @@ export function DailyForecastSection({ section, onRetry }: SectionProps<DailyFor
   );
 }
 
-/** 주간 예보 한 줄: 날짜 | 오전·오후 하늘 | 최저 / 최고 */
-function DailyRow({ day }: { day: DailyForecastDay }) {
+/** 주간 예보 한 줄: 요일 날짜 | 오전·오후 하늘 | 최저 · 온도 범위 막대 · 최고 */
+function DailyRow({ day, range }: { day: DailyForecastDay; range: { low: number; high: number } }) {
+  const short = shortDate(day.date);
+  const span = range.high - range.low || 1;
+  const { minTemperature: min, maxTemperature: max } = day;
   return (
     <View style={styles.dailyRow} testID="daily-day">
-      <AppText style={styles.dailyDate}>{dateLabel(day.date)}</AppText>
+      <View style={styles.dailyDate} accessible accessibilityLabel={dateLabel(day.date)}>
+        <AppText style={styles.dailyWeekday}>{day.date === kstToday() ? '오늘' : short.weekday}</AppText>
+        <AppText variant="caption" tone="secondary">
+          {short.monthDay}
+        </AppText>
+      </View>
       {day.source === null ? (
         <AppText tone="secondary">{NO_DATA}</AppText>
       ) : (
@@ -412,13 +431,21 @@ function DailyRow({ day }: { day: DailyForecastDay }) {
             <WeatherIcon sky={day.amSky} precipitationType={day.amPrecipitationType} labelPrefix="오전" />
             <WeatherIcon sky={day.pmSky} precipitationType={day.pmPrecipitationType} labelPrefix="오후" />
           </View>
-          <View style={styles.dailyTemps}>
-            <AppText tone="secondary" style={styles.dailyTemp}>
-              {temperatureText(day.minTemperature, 0)}
-            </AppText>
-            <AppText tone="secondary">/</AppText>
-            <AppText style={styles.dailyTemp}>{temperatureText(day.maxTemperature, 0)}</AppText>
+          <AppText tone="secondary" style={styles.dailyTemp}>
+            {temperatureText(min, 0)}
+          </AppText>
+          <View style={styles.dailyTrack}>
+            {min !== null && max !== null ? (
+              <View
+                style={[
+                  styles.dailyBar,
+                  { left: `${((min - range.low) / span) * 100}%`, width: `${((max - min) / span) * 100}%` },
+                ]}
+                testID="daily-range-bar"
+              />
+            ) : null}
           </View>
+          <AppText style={styles.dailyTemp}>{temperatureText(max, 0)}</AppText>
         </>
       )}
     </View>
@@ -509,14 +536,11 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     minHeight: 32,
   },
-  dailyDate: { flex: 1 },
+  dailyDate: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs, width: 72 },
+  dailyWeekday: { fontWeight: '700' },
   dailyIcons: { flexDirection: 'row', gap: spacing.xs },
-  dailyTemps: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: spacing.xs,
-    width: 80,
-  },
+  dailyTrack: { flex: 1, height: 4, borderRadius: radii.pill, backgroundColor: colors.surfaceMuted },
+  dailyBar: { position: 'absolute', top: 0, bottom: 0, minWidth: 4, borderRadius: radii.pill, backgroundColor: colors.primary },
   dailyTemp: { minWidth: 32, textAlign: 'right' },
   attribution: { textAlign: 'center' },
 });

@@ -1,12 +1,18 @@
 // 판정한 동네를 쓰기 전에 사용자에게 묻는 확인 창 (ADR 0009: 서버로 가는 동네 ID는 사용자가 고르거나 확인한 값만).
+import { viewingStore } from '@/neighborhood/viewingStore';
 import { Alert } from '@/platform/alert';
 
 /** 확인하면 true, 아니요·창 닫기면 false. */
 export function confirmNeighborhood(title: string, message: string, confirmText: string): Promise<boolean> {
+  viewingStore.startConfirm();
   return new Promise((resolve) => {
+    const answer = (confirmed: boolean) => {
+      viewingStore.endConfirm();
+      resolve(confirmed);
+    };
     Alert.alert(title, message, [
-      { text: '아니요', style: 'cancel', onPress: () => resolve(false) },
-      { text: confirmText, onPress: () => resolve(true) },
+      { text: '아니요', style: 'cancel', onPress: () => answer(false) },
+      { text: confirmText, onPress: () => answer(true) },
     ]);
   });
 }

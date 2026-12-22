@@ -268,9 +268,14 @@ export function PostDetailScreen({
             {/* 각 댓글 위 구분선 중 첫 줄 것은 판 밖으로 밀어 가린다 */}
             <View style={styles.commentsInner}>
               {allComments.length === 0 ? (
-                <AppText tone="secondary" style={styles.noComments}>
-                  첫 댓글을 남겨 보세요
-                </AppText>
+                <View style={styles.noComments}>
+                  <SectionState
+                    status="empty"
+                    plain
+                    emptyMessage="첫 댓글을 남겨 보세요"
+                    emptyAction={<Button title="댓글 쓰기" onPress={() => composerRef.current?.focus()} />}
+                  />
+                </View>
               ) : null}
               {allComments.map((comment) => (
                 <CommentItem
@@ -366,7 +371,7 @@ function CommentItem({
   );
 }
 
-type ComposerHandle = { replyTo: (comment: CommentView) => void };
+type ComposerHandle = { replyTo: (comment: CommentView) => void; focus: () => void };
 
 const CommentComposer = forwardRef<
   ComposerHandle,
@@ -380,7 +385,10 @@ const CommentComposer = forwardRef<
   const [notice, setNotice] = useState<string | null>(null);
   const max = getAppParams().commentMaxLength;
 
+  const input = useRef<TextInput>(null);
+
   useImperativeHandle(ref, () => ({
+    focus: () => input.current?.focus(),
     replyTo: (comment) => {
       setParentId(comment.commentId);
       setError(null);
@@ -465,6 +473,7 @@ const CommentComposer = forwardRef<
       ) : null}
       <View style={styles.composerRow}>
         <TextInput
+          ref={input}
           style={styles.input}
           value={body}
           onChangeText={(text) => {

@@ -14,9 +14,9 @@ import { colors, radii, spacing } from '@/theme';
 import { useViewingState, viewingStore } from './viewingStore';
 
 export function NeighborhoodSuggestion() {
-  const { suggestion } = useViewingState();
+  const { suggestion, confirming } = useViewingState();
   const insets = useSafeAreaInsets();
-  if (!suggestion) {
+  if (!suggestion || confirming) {
     return null;
   }
 

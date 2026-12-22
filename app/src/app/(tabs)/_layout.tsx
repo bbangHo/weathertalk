@@ -2,11 +2,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
+import { Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LeaveTabButton } from '@/components/navigation/LeaveTabButton';
 import { SideBar } from '@/components/navigation/SideBar';
-import { floatingTabBarStyle, tabItemStyle, TAB_ICON_SIZE, tabLabelStyle } from '@/components/navigation/tabBar';
+import { floatingTabBarStyle, tabItemStyle, TAB_BAR_GAP, TAB_ICON_SIZE, TAB_LABEL_MAX_SCALE, tabLabelStyle } from '@/components/navigation/tabBar';
 import { useWideLayout } from '@/platform/wideLayout';
 import { colors } from '@/theme';
 
@@ -34,9 +35,13 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.primaryText,
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarActiveBackgroundColor: colors.primarySoft,
-        tabBarLabelStyle: tabLabelStyle,
+        tabBarLabel: ({ color, children }) => (
+          <Text numberOfLines={1} maxFontSizeMultiplier={TAB_LABEL_MAX_SCALE} style={[tabLabelStyle, { color }]}>
+            {children}
+          </Text>
+        ),
         tabBarItemStyle: tabItemStyle,
-        tabBarStyle: [floatingTabBarStyle, { marginBottom: insets.bottom + 12 }],
+        tabBarStyle: [floatingTabBarStyle, { marginBottom: insets.bottom + TAB_BAR_GAP }],
         sceneStyle: { backgroundColor: colors.background },
       }}
     >

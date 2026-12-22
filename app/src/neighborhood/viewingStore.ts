@@ -19,6 +19,8 @@ export type ViewingState = {
    * 메모리에만 두고 닫으면 버린다(다음 진입 때 다시 판정).
    */
   suggestion: NeighborhoodSummary | null;
+  /** 동네 확인 창이 열려 있는가. 열려 있으면 제안 배너를 겹쳐 그리지 않는다. */
+  confirming: boolean;
 };
 
 export type ViewingKind = 'current' | 'interest' | 'searched';
@@ -31,6 +33,7 @@ const INITIAL: ViewingState = {
   viewingNeighborhoodId: null,
   current: null,
   suggestion: null,
+  confirming: false,
 };
 
 export function createViewingStore() {
@@ -110,6 +113,15 @@ export function createViewingStore() {
       if (state.suggestion !== null) {
         setState({ suggestion: null });
       }
+    },
+
+    startConfirm(): void {
+      setState({ confirming: true });
+    },
+
+    /** 방금 답한 것과 같은 물음이 배너로 다시 뜨지 않게 제안도 버린다. */
+    endConfirm(): void {
+      setState({ confirming: false, suggestion: null });
     },
 
     /** 위치 권한이 해제됐을 때(§6.1 지우는 때). 보는 동네는 마지막 값 그대로 둔다. */

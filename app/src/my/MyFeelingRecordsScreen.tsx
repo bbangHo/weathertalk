@@ -3,7 +3,6 @@ import { router } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Screen, SectionState } from '@/components/ui';
-import { useViewingState } from '@/neighborhood/viewingStore';
 import { routes } from '@/navigation/routes';
 import { useSession } from '@/session/useSession';
 import { colors, radii, spacing } from '@/theme';
@@ -16,7 +15,6 @@ export const MY_RECORDS_EMPTY = '최근 30일 동안 남긴 기록이 없어요'
 
 export function MyFeelingRecordsScreen() {
   const session = useSession();
-  const viewing = useViewingState();
   const isMember = session.status === 'member';
   const records = useMyFeelingRecords(isMember);
 
@@ -40,16 +38,12 @@ export function MyFeelingRecordsScreen() {
       {items.length === 0 ? (
         <SectionState
           status="empty"
+          fill
+          icon="thermometer-outline"
           emptyMessage={MY_RECORDS_EMPTY}
           emptyAction={
-            // 현재 동네를 알 때만 바로 기록하러 가게 한다(판정 불가면 기록 화면이 막는다).
-            viewing.current ? (
-              <Button
-                title="체감 기록 남기기"
-                onPress={() => router.push(routes.feelingRecord())}
-                testID="records-write"
-              />
-            ) : null
+            // 현재 동네를 몰라도 '남기기' 탭처럼 기록 화면으로 보낸다. 동네 확인은 그 화면이 한다.
+            <Button title="체감 기록 남기기" onPress={() => router.push(routes.feelingRecord())} testID="records-write" />
           }
         />
       ) : (

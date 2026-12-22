@@ -120,12 +120,32 @@ export function FieldReportSection({
   const isCurrent = viewingKind === 'current';
   const strong = emphasized && isCurrent;
   const badges = badgesOf(home);
+  const empty = uiStatus(section) === 'empty';
+  const reportButton = (
+    <Button
+      title={strong ? '나도 제보하기' : '지금 날씨 제보하기'}
+      variant={strong || empty ? 'primary' : 'secondary'}
+      disabled={!isCurrent}
+      onPress={() => router.push(routes.fieldReport())}
+      testID={strong ? 'field-report-button-emphasized' : 'field-report-button'}
+    />
+  );
   return (
     <Card title="주민 현장 제보" testID="section-field-reports" emphasized={emphasized}>
       <SectionState
         status={uiStatus(section)}
         // 넛지(긍정 프레이밍·첫 기여의 가치): 제보할 수 있는 현재 동네면 빈 상태를 '첫 제보' 기회로 알린다. 숫자는 지어내지 않는다.
         emptyMessage={isCurrent ? '아직 제보가 없어요. 첫 제보를 남기면 이웃이 바로 볼 수 있어요' : '아직 이 동네 현장 제보가 없어요'}
+        icon="megaphone-outline"
+        plain
+        // 제보할 수 없는 동네면 꺼진 버튼 대신 동네를 바꾸는 행동을 권한다
+        emptyAction={
+          isCurrent ? (
+            reportButton
+          ) : (
+            <Button title="동네 바꾸기" variant="secondary" onPress={() => router.push(routes.neighborhoodSwitch())} />
+          )
+        }
         onRetry={onRetry}
       >
         {section.data ? <StatusBody status={section.data} badges={badges} /> : null}
@@ -139,13 +159,7 @@ export function FieldReportSection({
         </View>
       ) : null}
       {children}
-      <Button
-        title={strong ? '나도 제보하기' : '지금 날씨 제보하기'}
-        variant={strong ? 'primary' : 'secondary'}
-        disabled={!isCurrent}
-        onPress={() => router.push(routes.fieldReport())}
-        testID={strong ? 'field-report-button-emphasized' : 'field-report-button'}
-      />
+      {empty ? null : reportButton}
       {!isCurrent ? (
         <AppText variant="caption" tone="secondary">
           {NOT_CURRENT_REPORT}
