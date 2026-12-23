@@ -5,6 +5,11 @@ function toLightTheme(styles) {
   for (const style of styles.resources.style ?? []) {
     if (style.$.name === 'AppTheme') {
       style.$.parent = style.$.parent.replace('.DayNight.', '.Light.');
+      // 확인 창 버튼 색. tokens.ts의 colors.primary와 같은 값
+      style.item = [
+        ...(style.item ?? []).filter((item) => item.$.name !== 'colorAccent'),
+        { $: { name: 'colorAccent' }, _: '#2F6FED' },
+      ];
     }
   }
   return styles;

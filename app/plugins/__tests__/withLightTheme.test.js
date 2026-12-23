@@ -7,3 +7,9 @@ it('AppTheme의 DayNight 부모를 Light로 바꾼다', () => {
 
   expect(toLightTheme(styles).resources.style[0].$.parent).toBe('Theme.AppCompat.Light.NoActionBar');
 });
+
+it('확인 창 버튼 색을 앱의 파랑으로 한 번만 넣는다', () => {
+  const styles = { resources: { style: [{ $: { name: 'AppTheme', parent: 'Theme.AppCompat.Light.NoActionBar' } }] } };
+
+  expect(toLightTheme(toLightTheme(styles)).resources.style[0].item).toEqual([{ $: { name: 'colorAccent' }, _: '#2F6FED' }]);
+});
