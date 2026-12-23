@@ -201,7 +201,13 @@ public class MemberAccountService {
 			return ProviderUnlinkOutcome.NONE;
 		}
 		if (mine.size() == 1 && member != null && member.active()) {
-			withdrawLocally(member, false);
+			// 제공자 쪽에서 끊겨 탈퇴하면(웹훅) 커뮤니티 글은 익명으로 남긴다 — 사용자 결정 2026-11-28
+			withdrawLocally(member, false, true);
+			return ProviderUnlinkOutcome.WITHDRAWN;
+		}
+		if (mine.size() == 1 && member != null && member.pendingWithdrawal()) {
+			// 이미 앱에서 삭제를 요청한 회원이라 유예를 기다리지 않고 지운다
+			withdrawLocally(member, false, false);
 			return ProviderUnlinkOutcome.WITHDRAWN;
 		}
 		accounts.deleteByProviderAndProviderUserId(provider, providerUserId);
@@ -209,20 +215,42 @@ public class MemberAccountService {
 	}
 
 	/**
-	 * 탈퇴 로컬 확정 (FR-MEM-09 규칙 1). 한 트랜잭션에서 상태 탈퇴·개인정보 삭제 → 모든 세션 폐기 → 로그인 계정마다 제공자 연결 해제 작업 기록 →
-	 * 로그인 계정 연결 제거 → {@link MemberWithdrawn} 발행(이벤트 발행 저장소에 같은 트랜잭션으로 영속). 외부 호출은 하지 않는다 —
-	 * 제공자 연결 해제는 커밋 후 {@link ExternalUnlinkService}가 비동기로 한다(규칙 2·3, legacy 01-#3).
+	 * 탈퇴 신청 (FR-MEM-09 규칙 1). 세션을 모두 폐기하고 유예 상태로 둔다. 유예가 끝나면 {@link #finalizeWithdrawals}가 지운다.
 	 */
 	@Transactional
 	public void withdraw(UUID memberId) {
 		Member member = members.findByIdForUpdate(memberId)
 			.filter(Member::active)
 			.orElseThrow(() -> new DomainException(ErrorCode.AUTHENTICATION_FAILED, "이미 탈퇴한 회원입니다."));
-		withdrawLocally(member, true);
+		if (properties.withdrawal().gracePeriod().isZero()) {
+			withdrawLocally(member, true, false);
+			return;
+		}
+		Instant now = clock.instant();
+		member.requestWithdrawal(now);
+		sessions.revokeAllOf(memberId, now);
 	}
 
-	/** @param scheduleProviderUnlink 제공자가 이미 끊었으면(연결 해제 웹훅) false — 해제 작업을 남기지 않는다 */
-	private void withdrawLocally(Member member, boolean scheduleProviderUnlink) {
+	/** 유예 기간이 지난 탈퇴 신청을 확정한다. */
+	public void finalizeWithdrawals() {
+		Instant before = clock.instant().minus(properties.withdrawal().gracePeriod());
+		for (UUID memberId : members.findWithdrawalsDue(before)) {
+			tx.executeWithoutResult(status -> members.findByIdForUpdate(memberId)
+				.filter(Member::pendingWithdrawal)
+				.filter(m -> !m.withdrawnAt().isAfter(before))
+				.ifPresent(m -> withdrawLocally(m, true, false)));
+		}
+	}
+
+	/**
+	 * 탈퇴 로컬 확정. 한 트랜잭션에서 상태 탈퇴·개인정보 삭제 → 모든 세션 폐기 → 로그인 계정마다 제공자 연결 해제 작업 기록 →
+	 * 로그인 계정 연결 제거 → {@link MemberWithdrawn} 발행(이벤트 발행 저장소에 같은 트랜잭션으로 영속). 외부 호출은 하지 않는다 —
+	 * 제공자 연결 해제는 커밋 후 {@link ExternalUnlinkService}가 비동기로 한다(규칙 2·3, legacy 01-#3).
+	 *
+	 * @param scheduleProviderUnlink 제공자가 이미 끊었으면(연결 해제 웹훅) false — 해제 작업을 남기지 않는다
+	 * @param keepCommunityContent 글·댓글을 익명으로 남긴다
+	 */
+	private void withdrawLocally(Member member, boolean scheduleProviderUnlink, boolean keepCommunityContent) {
 		UUID memberId = member.id();
 		Instant now = clock.instant();
 		member.withdraw(now);
@@ -234,8 +262,7 @@ public class MemberAccountService {
 			}
 		}
 		accounts.deleteByMemberId(memberId);
-		// 제공자 쪽에서 끊겨 탈퇴하면(웹훅) 커뮤니티 글은 익명으로 남긴다 — 사용자 결정 2026-11-28
-		events.publishEvent(new MemberWithdrawn(UUID.randomUUID(), member.memberId(), now, !scheduleProviderUnlink));
+		events.publishEvent(new MemberWithdrawn(UUID.randomUUID(), member.memberId(), now, keepCommunityContent));
 	}
 
 	private void lockActive(UUID memberId) {
