@@ -228,11 +228,10 @@ describe('가입 유도 (07 §3)', () => {
     expect(await screen.findByTestId('signup-terms')).toBeTruthy();
     expect(screen.getByTestId('signup-sensitivity')).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId('sensitivity-NORMAL').props.accessibilityState.selected).toBe(true));
-    // 필수 약관에 동의하기 전에는 가입 버튼이 꺼져 있다
-    expect(screen.getByTestId('signup-submit').props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(screen.getByTestId('terms-SERVICE'));
+    // 원클릭: 체크하지 않아도 버튼 하나로 필수 약관에 동의하고 가입한다(민감도는 '보통'이 미리 골라져 있다)
+    expect(screen.getByTestId('signup-submit').props.accessibilityState.disabled).toBeFalsy();
     // 가입 전 피드백(체감 답)을 이어서 남긴다는 문구
-    expect(screen.getByText('가입하고 체감 답 남기기')).toBeTruthy();
+    expect(screen.getByText('모두 동의하고 체감 답 남기기')).toBeTruthy();
     fireEvent.press(screen.getByTestId('signup-submit'));
 
     expect(await screen.findByText("닉네임은 '맑은하늘12'이에요. 마이페이지에서 바꿀 수 있어요.")).toBeTruthy();
