@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, SectionState } from '@/components/ui';
+import { useVisiblePosts } from '@/community/blocks';
 import { PostCard } from '@/community/components/PostParts';
 import { FEED_EMPTY } from '@/community/FeedScreen';
 import { useLikeAction } from '@/community/likes';
@@ -28,7 +29,8 @@ export function PopularPostsSection({
   const likes = useLikeAction('/');
   useRestoredAction('like', ({ notice }) => likes.setNotice(notice));
   const section = home.popularPosts;
-  const posts = (section.data ?? []).slice(0, getAppParams().homePopularPostsCount);
+  const visible = useVisiblePosts(section.data ?? []);
+  const posts = visible.slice(0, getAppParams().homePopularPostsCount);
   const status = uiStatus(section) === 'failed' ? 'failed' : posts.length === 0 ? 'empty' : 'ok';
   const isCurrent = viewingKind === 'current';
 
