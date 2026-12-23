@@ -247,7 +247,8 @@ describe('가입 유도 (07 §3)', () => {
     // 로그인 직후: 기기 확인 → (관심 동네 없음) → 현재 동네 판정(기기 안에서만, 서버로 보내지 않음)
     const paths = calls.map(pathOf);
     expect(paths).toContain('/api/v1/notification/devices/confirm');
-    expect(paths).not.toContain('/api/v1/members/me/current-neighborhood');
+    // 직접 고른 내 동네는 가입 직후 계정에 맞춘다
+    expect(paths).toContain('/api/v1/members/me/current-neighborhood');
     await expect(generalStore.get('guestTemperatureSensitivity')).resolves.toBeNull();
 
     fireEvent.press(screen.getByTestId('signup-ack'));

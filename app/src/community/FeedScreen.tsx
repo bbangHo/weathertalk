@@ -29,7 +29,7 @@ import { useLikeAction } from './likes';
 import type { PostPage } from './types';
 
 export const FEED_ROUTE = '/community';
-export const WRITE_ONLY_CURRENT = '글은 현재 동네에서만 쓸 수 있어요';
+export const WRITE_ONLY_CURRENT = '글은 내 동네에서만 쓸 수 있어요';
 export const FEED_EMPTY = '아직 이 동네 글이 없어요';
 
 /** 보는 동네가 현재 동네인가: 기기 판정 또는 회원 홈 응답의 현재 동네 표시 */
@@ -120,7 +120,7 @@ export function FeedScreen() {
       >
         <Ionicons name={isCurrent ? 'location' : 'eye-outline'} size={16} color={colors.primary} />
         <AppText variant="caption" tone="secondary">
-          {isCurrent ? '현재 동네' : '보는 동네'}
+          {isCurrent ? '내 동네' : '보는 동네'}
         </AppText>
         <AppText variant="button">{name.data?.eupmyeondongName ?? '동네'}</AppText>
         <Ionicons name="chevron-down" size={16} color={colors.textSecondary} />

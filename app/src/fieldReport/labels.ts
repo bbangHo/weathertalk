@@ -25,8 +25,8 @@ export const AXIS_KINDS: Record<FieldReportAxis, readonly FieldReportKind[]> = {
 export const AXES: readonly FieldReportAxis[] = ['SKY_PRECIPITATION', 'AIR'];
 
 export const CANCEL_WINDOW_PASSED_MESSAGE = '제보 후 10분이 지나 취소할 수 없어요';
-export const REPORT_LOCATION_UNAVAILABLE = '현재 동네를 확인할 수 없어 제보할 수 없어요';
-export const NOT_CURRENT_REPORT = '현장 제보는 현재 동네에서만 할 수 있어요';
+export const REPORT_LOCATION_UNAVAILABLE = '내 동네를 골라야 제보할 수 있어요';
+export const NOT_CURRENT_REPORT = '현장 제보는 내 동네에서만 할 수 있어요';
 
 export function kindText(kind: FieldReportKind | null): string {
   return kind ? KIND_LABEL[kind] : NO_DATA;

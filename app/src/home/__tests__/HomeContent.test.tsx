@@ -43,7 +43,7 @@ describe('홈 헤더', () => {
   it('보는 동네 이름과 현재 동네 표시, 누르면 동네 전환', () => {
     const { onOpenSwitch } = renderHome(homeView());
     expect(screen.getByText('역삼1동')).toBeTruthy();
-    expect(screen.getByText('현재 동네')).toBeTruthy();
+    expect(screen.getByText('내 동네')).toBeTruthy();
     fireEvent.press(screen.getByTestId('home-header'));
     expect(onOpenSwitch).toHaveBeenCalled();
   });
@@ -187,6 +187,19 @@ describe('날씨 카드(A′)', () => {
   it('다음 시간 예보를 최대 6칸 보여 준다', () => {
     renderHome(homeView());
     expect(within(screen.getByTestId('current-weather-hourly-strip')).getByText('22시')).toBeTruthy();
+  });
+
+  it('"지금" 칸 기온은 큰 기온과 같고, 큰 기온이 없으면 예보값을 쓴다', () => {
+    jest.useFakeTimers({ now: new Date('2026-10-15T13:00:00Z') });
+    renderHome(homeView());
+    const strip = within(screen.getByTestId('current-weather-hourly-strip'));
+    expect(strip.getByText('지금')).toBeTruthy();
+    expect(strip.getByText('18°')).toBeTruthy();
+    expect(strip.queryByText('15°')).toBeNull();
+    screen.unmount();
+
+    renderHome(currentWith({ temperature: null }));
+    expect(within(screen.getByTestId('current-weather-hourly-strip')).getByText('15°')).toBeTruthy();
   });
 });
 

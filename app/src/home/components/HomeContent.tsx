@@ -44,7 +44,7 @@ export type HomeContentProps = {
 };
 
 const KIND_LABEL: Record<ViewingKind, { text: string; icon: ComponentProps<typeof Ionicons>['name'] }> = {
-  current: { text: '현재 동네', icon: 'location' },
+  current: { text: '내 동네', icon: 'location' },
   interest: { text: '관심 동네', icon: 'star' },
   searched: { text: '둘러보는 동네', icon: 'search' },
 };

@@ -91,7 +91,7 @@ export function LeaveTabButton({ wide = false }: { wide?: boolean }) {
               </Pressable>
             </View>
             <AppText variant="caption" style={styles.where}>
-              {currentName ? `${currentName}(현재 동네)에 남아요` : '남길 때 현재 동네를 확인해요'}
+              {currentName ? `${currentName}(내 동네)에 남아요` : '내 동네를 골라야 남길 수 있어요'}
             </AppText>
             <View style={styles.choices}>
               {CHOICES.map((choice, index) => (

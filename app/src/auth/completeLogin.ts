@@ -1,11 +1,11 @@
 // 로그인·가입 완료 직후 처리 (07 §3 흐름 LG→MV, §6.2 이전 규칙, §2 규칙 11)
-// 토큰 저장 → 기기 확인(기기-회원 연결) → 비회원 관심 동네 이전 → 비회원 민감도 삭제 → (권한 있으면) 현재 동네 판정.
+// 토큰 저장 → 기기 확인(기기-회원 연결) → 비회원 관심 동네 이전 → 비회원 민감도 삭제 → (고른 내 동네가 있으면) 서버에 맞춤.
 // 토큰 저장 뒤의 단계는 실패해도 로그인 완료를 막지 않는다. 실패한 이전은 기기에 남아 다음 실행 때 다시 시도한다.
 import { api } from '@/api';
 import type { ApiClient } from '@/api/client';
 import { getAppParams } from '@/config/appParams';
 import { syncDevice } from '@/device/deviceSync';
-import { judgeAndSuggest } from '@/location/judgeCurrentNeighborhood';
+import { setMemberCurrentNeighborhood } from '@/neighborhood/api';
 import { mergeGuestInterests, type MergeOutcome } from '@/neighborhood/interests';
 import { viewingStore } from '@/neighborhood/viewingStore';
 import { sessionStore } from '@/session/sessionStore';
@@ -19,7 +19,7 @@ export type PostLoginDeps = {
   syncDevice: () => Promise<unknown>;
   mergeInterests: () => Promise<MergeOutcome>;
   clearGuestSensitivity: () => Promise<void>;
-  judgeCurrent: () => Promise<unknown>;
+  syncMine: () => Promise<unknown>;
   onMember?: (member: MemberSummary) => void;
 };
 
@@ -56,7 +56,7 @@ export async function completeLogin(
     failedSteps.push('mergeInterests');
   }
   await attempt('clearGuestSensitivity', deps.clearGuestSensitivity);
-  await attempt('judgeCurrent', deps.judgeCurrent);
+  await attempt('syncMine', deps.syncMine);
 
   return { discarded: merged?.status === 'merged' ? merged.discarded : [], failedSteps };
 }
@@ -68,9 +68,13 @@ export function defaultPostLoginDeps(client: ApiClient = api): PostLoginDeps {
     mergeInterests: () => mergeGuestInterests(client, getAppParams().maxInterestNeighborhoods),
     // 신규 가입은 민감도 단계의 기본 선택으로만 쓰고, 기존 회원은 버린다 — 어느 쪽이든 완료 후 지운다(§6.1).
     clearGuestSensitivity: () => generalStore.remove('guestTemperatureSensitivity'),
-    // 새 좌표로 기기 안에서 다시 판정한다. 보는 동네와 다르면 제안만 띄우고 서버로 보내지 않는다(ADR 0009).
-    // 권한이 없으면 판정 함수가 그냥 끝난다(§6.2).
-    judgeCurrent: () => judgeAndSuggest(viewingStore),
+    // 기기에서 고른 내 동네가 있으면 계정에도 맞춘다. 없으면 서버 값을 그대로 둔다.
+    syncMine: async () => {
+      const mine = viewingStore.getState().current;
+      if (mine) {
+        await setMemberCurrentNeighborhood(client, mine.neighborhoodId);
+      }
+    },
     onMember: (member) => termsStatus.update(member.termsReagreementRequired, member.termsToReagree),
   };
 }
