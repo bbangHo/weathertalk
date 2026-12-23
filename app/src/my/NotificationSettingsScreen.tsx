@@ -69,7 +69,7 @@ export function NotificationSettingsScreen() {
       return { ...data, subscriptions: saved ? [...others, saved] : others };
     });
 
-  const where = current.data?.eupmyeondongName ?? '현재 동네';
+  const where = current.data?.eupmyeondongName ?? '내 동네';
   return (
     <Screen>
       <ListGroup title="날씨">

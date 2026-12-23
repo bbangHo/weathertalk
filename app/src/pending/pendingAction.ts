@@ -1,7 +1,7 @@
 // 보류 행동 (07 §1.7, §3.1 트리거 표, §3 규칙 4~7, §6.1 보류 행동)
 // - 하나만 보관하고 새 가입 유도 때 덮어쓴다. 가입 취소·복원 완료 때 지운다.
 // - 복귀 시 좋아요만 자동 적용하고 나머지는 원래 화면과 입력을 복원만 한다(자동 제출 안 함).
-// - 현재 동네가 필요한 행동(체감 기록·피드백·현장 제보·게시글)은 판정이 오래됐으면 재판정하고, 다르거나 판정 불가면 안내를 붙인다.
+// - 내 동네가 필요한 행동(체감 기록·피드백·현장 제보·게시글)은 내 동네가 다르거나 없으면 안내를 붙인다.
 import { useEffect, useRef } from 'react';
 
 import type { FeedbackAnswer, HumidityTagName, TemperatureTagName, WindTagName } from '@/feeling/types';
@@ -44,7 +44,7 @@ export function needsCurrentNeighborhood(kind: PendingKind): boolean {
   return kind === 'feelingRecord' || kind === 'feedback' || kind === 'fieldReport' || kind === 'post';
 }
 
-export const NOT_CURRENT_NOTICE = '현재 동네에서만 남길 수 있어요';
+export const NOT_CURRENT_NOTICE = '내 동네에서만 남길 수 있어요';
 export const LIKE_FAILED_NOTICE = '좋아요를 반영하지 못했어요. 다시 눌러 주세요.';
 
 export const pendingActionStore = {

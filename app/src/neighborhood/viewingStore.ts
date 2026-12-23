@@ -5,7 +5,6 @@ import { useSyncExternalStore } from 'react';
 import { followJudgement } from '@/entry/entryDecision';
 import { generalStore, type StoredCurrentNeighborhood } from '@/storage';
 
-import type { NeighborhoodSummary } from './types';
 
 export type ViewingState = {
   /** 저장소에서 읽기를 마쳤는가 */
@@ -15,12 +14,10 @@ export type ViewingState = {
   /** 사용자가 확인한(또는 보는 동네와 같았던) 현재 동네(좌표 아님) */
   current: StoredCurrentNeighborhood | null;
   /**
-   * 자동 판정이 찾은, 보는 동네와 다른 동네 — 확인 전이라 서버로 보내지 않는다(ADR 0009).
-   * 메모리에만 두고 닫으면 버린다(다음 진입 때 다시 판정).
+   * '지금 위치 날씨 보기'로 보는 중인가. 메모리에만 두고 저장하지 않는다 —
+   * 이 동안의 동네 ID 요청에는 계정·기기 헤더를 싣지 않는다(api/index).
    */
-  suggestion: NeighborhoodSummary | null;
-  /** 동네 확인 창이 열려 있는가. 열려 있으면 제안 배너를 겹쳐 그리지 않는다. */
-  confirming: boolean;
+  gpsViewing: boolean;
 };
 
 export type ViewingKind = 'current' | 'interest' | 'searched';
@@ -32,8 +29,7 @@ const INITIAL: ViewingState = {
   onboardingCompleted: false,
   viewingNeighborhoodId: null,
   current: null,
-  suggestion: null,
-  confirming: false,
+  gpsViewing: false,
 };
 
 export function createViewingStore() {
@@ -72,6 +68,7 @@ export function createViewingStore() {
         onboardingCompleted: onboardingCompleted === true,
         viewingNeighborhoodId: lastViewed?.neighborhoodId ?? null,
         current: current ?? null,
+        gpsViewing: false,
       });
     },
 
@@ -82,56 +79,32 @@ export function createViewingStore() {
     },
 
     async setViewing(neighborhoodId: string | null): Promise<void> {
-      // 제안한 동네를 직접 골랐으면 제안은 끝난 것이다.
-      const suggestion = state.suggestion?.id === neighborhoodId ? null : state.suggestion;
-      setState({ viewingNeighborhoodId: neighborhoodId, suggestion });
+      setState({ viewingNeighborhoodId: neighborhoodId, gpsViewing: false });
       await persistViewing(neighborhoodId);
     },
 
+    /** GPS로 찾은 동네를 보기만 한다. 저장하지 않으므로 앱을 다시 켜면 마지막으로 고른 동네로 돌아간다. */
+    viewGps(neighborhoodId: string): void {
+      setState({ viewingNeighborhoodId: neighborhoodId, gpsViewing: true });
+    },
+
     /**
-     * 현재 동네 판정 결과 반영. 보는 동네가 이전 현재 동네였으면 따라 바꾼다(§2 규칙 6).
+     * 내 동네(직접 고른 동네)를 정한다. 보는 동네가 이전 내 동네였으면 따라 바꾼다.
      * @returns 반영 후 보는 동네 ID
      */
     async applyJudgement(neighborhoodId: string, resolvedAt: string): Promise<string> {
-      const nextViewing = followJudgement({
-        viewingNeighborhoodId: state.viewingNeighborhoodId,
-        previousCurrentId: state.current?.neighborhoodId ?? null,
-        nextCurrentId: neighborhoodId,
-      });
+      // GPS로 본 동네는 저장하면 안 되므로, 그 보기에서는 내 동네로 옮긴다.
+      const nextViewing = state.gpsViewing
+        ? neighborhoodId
+        : followJudgement({
+            viewingNeighborhoodId: state.viewingNeighborhoodId,
+            previousCurrentId: state.current?.neighborhoodId ?? null,
+            nextCurrentId: neighborhoodId,
+          });
       const current = { neighborhoodId, resolvedAt };
-      setState({ current, viewingNeighborhoodId: nextViewing });
+      setState({ current, viewingNeighborhoodId: nextViewing, gpsViewing: false });
       await Promise.all([generalStore.set('currentNeighborhood', current), persistViewing(nextViewing)]);
       return nextViewing;
-    },
-
-    /** 자동 판정 결과를 제안으로만 둔다. 보는 동네·현재 동네는 바꾸지 않는다. */
-    suggest(neighborhood: NeighborhoodSummary): void {
-      setState({ suggestion: neighborhood });
-    },
-
-    dismissSuggestion(): void {
-      if (state.suggestion !== null) {
-        setState({ suggestion: null });
-      }
-    },
-
-    startConfirm(): void {
-      setState({ confirming: true });
-    },
-
-    /** 방금 답한 것과 같은 물음이 배너로 다시 뜨지 않게 제안도 버린다. */
-    endConfirm(): void {
-      setState({ confirming: false, suggestion: null });
-    },
-
-    /** 위치 권한이 해제됐을 때(§6.1 지우는 때). 보는 동네는 마지막 값 그대로 둔다. */
-    async clearCurrent(): Promise<void> {
-      if (state.current === null) {
-        this.dismissSuggestion();
-        return;
-      }
-      setState({ current: null, suggestion: null });
-      await generalStore.remove('currentNeighborhood');
     },
 
     /** 테스트·로그아웃 직후 메모리 초기화 */
@@ -149,7 +122,7 @@ export function useViewingState(): ViewingState {
   return useSyncExternalStore(viewingStore.subscribe, viewingStore.getState, viewingStore.getState);
 }
 
-/** 보는 동네 종류: 현재 동네 → 관심 동네 → 검색으로 고른 동네(보기 전용) 순으로 본다. */
+/** 보는 동네 종류: 내 동네 → 관심 동네 → 검색으로 고른 동네(보기 전용) 순으로 본다. */
 export function viewingKindOf(params: {
   viewingNeighborhoodId: string;
   currentNeighborhoodId: string | null;

@@ -43,7 +43,7 @@ describe('홈 헤더', () => {
   it('보는 동네 이름과 현재 동네 표시, 누르면 동네 전환', () => {
     const { onOpenSwitch } = renderHome(homeView());
     expect(screen.getByText('역삼1동')).toBeTruthy();
-    expect(screen.getByText('현재 동네')).toBeTruthy();
+    expect(screen.getByText('내 동네')).toBeTruthy();
     fireEvent.press(screen.getByTestId('home-header'));
     expect(onOpenSwitch).toHaveBeenCalled();
   });

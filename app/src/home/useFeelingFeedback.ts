@@ -1,5 +1,5 @@
 // SCR-01 체감 피드백 (07 SCR-01 피드백 버튼 노출 규칙, §3.1, 04 FR-FEL-02·BR-FEL-07, ADR 0011)
-// 비회원 → 가입 유도(보류 행동). 회원 → 위치 확인(오래됐으면 재판정) → 저장. 실패는 항상 화면에 알린다.
+// 비회원 → 가입 유도(보류 행동). 회원 → 내 동네 확인 → 저장. 실패는 항상 화면에 알린다.
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 
@@ -8,7 +8,6 @@ import { ErrorCodes, isApiError } from '@/api/errors';
 import { useIdempotencyKey } from '@/api/idempotency';
 import { postFeelingFeedback } from '@/feeling/api';
 import type { FeedbackAnswer, SensitivityFeeling } from '@/feeling/types';
-import { prepareWriteLocation } from '@/location/writeLocation';
 import { viewingStore } from '@/neighborhood/viewingStore';
 import type { PendingAction } from '@/pending/pendingAction';
 import { writeGate } from '@/pending/writeGate';
@@ -19,8 +18,8 @@ export type FeedbackState =
   | { status: 'saved'; answer: FeedbackAnswer }
   | { status: 'error'; message: string };
 
-export const NOT_CURRENT_FEEDBACK = '현재 동네에서만 답할 수 있어요';
-export const LOCATION_UNAVAILABLE_FEEDBACK = '현재 동네를 확인할 수 없어 답할 수 없어요';
+export const NOT_CURRENT_FEEDBACK = '내 동네에서만 답할 수 있어요';
+export const LOCATION_UNAVAILABLE_FEEDBACK = '내 동네를 먼저 골라 주세요';
 
 export function useFeelingFeedback(shown: SensitivityFeeling | null, viewingNeighborhoodId: string) {
   const queryClient = useQueryClient();
@@ -47,20 +46,17 @@ export function useFeelingFeedback(shown: SensitivityFeeling | null, viewingNeig
       lastAnswer.current = answer;
     }
     setState({ status: 'idle' });
-    const where = await prepareWriteLocation({ store: viewingStore });
-    if (where.status === 'cancelled') {
-      return;
-    }
-    if (where.status !== 'ok') {
+    const mine = viewingStore.getState().current?.neighborhoodId;
+    if (!mine) {
       setState({ status: 'error', message: LOCATION_UNAVAILABLE_FEEDBACK });
       return;
     }
-    if (where.neighborhoodId !== shown.neighborhoodId.value) {
+    if (mine !== shown.neighborhoodId.value) {
       setState({ status: 'error', message: NOT_CURRENT_FEEDBACK });
       return;
     }
     try {
-      await postFeelingFeedback(api, answer, shown, where.neighborhoodId, key.current());
+      await postFeelingFeedback(api, answer, shown, mine, key.current());
       key.renew();
       lastAnswer.current = null;
       setState({ status: 'saved', answer });
