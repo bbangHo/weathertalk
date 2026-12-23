@@ -95,3 +95,28 @@ export function requestImageUpload(api: ApiClient, contentType: string, contentL
 export function completeImageUpload(api: ApiClient, imageId: string): Promise<UploadedImage> {
   return api.post<UploadedImage>(`/api/v1/community/images/${enc(imageId)}/complete`);
 }
+
+export type ModerationTarget = 'posts' | 'comments';
+export type ReportReason = 'ABUSE' | 'ILLEGAL' | 'SPAM' | 'PRIVACY' | 'USER' | 'OTHER';
+export type BlockList = { items: { blockId: string; nickname: string }[] };
+
+export function reportContent(api: ApiClient, target: ModerationTarget, id: string, reason: ReportReason): Promise<void> {
+  return api.post<void>(`/api/v1/community/${target}/${enc(id)}/report`, { reason });
+}
+
+export function blockAuthor(api: ApiClient, target: ModerationTarget, id: string): Promise<void> {
+  return api.post<void>(`/api/v1/community/${target}/${enc(id)}/block`);
+}
+
+export function fetchBlocks(api: ApiClient): Promise<BlockList> {
+  return api.get<BlockList>('/api/v1/members/me/blocks');
+}
+
+export function unblock(api: ApiClient, blockId: string): Promise<void> {
+  return api.delete<void>(`/api/v1/members/me/blocks/${enc(blockId)}`);
+}
+
+/** 관리자 삭제(FR-COM-15). 관리자가 아니면 서버가 거부한다. */
+export function deleteAsAdmin(api: ApiClient, targetType: 'POST' | 'COMMENT', targetId: string): Promise<void> {
+  return api.post<void>('/api/v1/admin/community/deletions', { targetType, targetId, reason: '관리자 삭제' });
+}

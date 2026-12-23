@@ -33,5 +33,8 @@ class AdminDeletionRetention {
 				""").param("cutoff", Timestamp.from(now.minusYears(1).toInstant()))
 			.param("now", Timestamp.from(now.toInstant()))
 			.update();
+		jdbc.sql("DELETE FROM community_report WHERE created_at <= :cutoff")
+			.param("cutoff", Timestamp.from(now.minusYears(1).toInstant()))
+			.update();
 	}
 }

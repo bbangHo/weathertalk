@@ -41,7 +41,7 @@ public class MemberAccountService {
 	private static final Pattern NICKNAME_CHARS = Pattern.compile("[가-힣A-Za-z0-9]+");
 
 	public record MyProfile(UUID memberId, String nickname, TemperatureSensitivity temperatureSensitivity,
-			String email, List<AuthProvider> providers, Instant nicknameChangeAvailableAt, List<Terms> termsToReagree) {
+			String email, List<AuthProvider> providers, Instant nicknameChangeAvailableAt, List<Terms> termsToReagree, boolean admin) {
 	}
 
 	public record NicknameChanged(String nickname, Instant nextChangeAvailableAt) {
@@ -86,7 +86,7 @@ public class MemberAccountService {
 			.sorted()
 			.toList();
 		return new MyProfile(member.id(), member.nickname(), member.temperatureSensitivity(), member.email(), providers,
-				nextNicknameChange(member), termsService.termsRequiringReagreement(memberId));
+				nextNicknameChange(member), termsService.termsRequiringReagreement(memberId), member.admin());
 	}
 
 	/** 닉네임 변경 (FR-MEM-11, BR-MEM-15). */

@@ -23,6 +23,7 @@ import { queryKeys } from '@/query/queryKeys';
 import { colors, radii, shadows, spacing } from '@/theme';
 
 import { fetchFeed } from './api';
+import { useVisiblePosts } from './blocks';
 import { PostCard } from './components/PostParts';
 import { PostDetailScreen } from './PostDetailScreen';
 import { useLikeAction } from './likes';
@@ -66,6 +67,7 @@ export function FeedScreen() {
   const isCurrent = useIsViewingCurrent(viewingId);
   const feed = useFeed(viewingId);
   const likes = useLikeAction(FEED_ROUTE);
+  const posts = useVisiblePosts(feed.data?.pages.flatMap((page) => page.items) ?? []);
   const [pulling, setPulling] = useState(false);
   const wide = useWideLayout();
   const tabSpace = useTabBarSpace();
@@ -98,7 +100,6 @@ export function FeedScreen() {
     );
   }
 
-  const posts = feed.data?.pages.flatMap((page) => page.items) ?? [];
   const write = () => router.push(routes.postEditor());
 
   const refresh = () => {

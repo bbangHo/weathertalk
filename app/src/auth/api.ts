@@ -54,6 +54,8 @@ export type MyProfile = {
   nickname: string;
   temperatureSensitivity: TemperatureSensitivity;
   email: string | null;
+  /** 관리자에게만 관리자 삭제 버튼을 보여 준다. 권한 판정은 서버가 한다 */
+  admin?: boolean;
   providers: (AuthProvider | 'DEV')[];
   nicknameChangeAvailableAt: string | null;
   termsReagreementRequired: boolean;
