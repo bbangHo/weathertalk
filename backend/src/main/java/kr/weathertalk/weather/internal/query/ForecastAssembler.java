@@ -51,7 +51,8 @@ class ForecastAssembler {
 	private static final int NOON = 12;
 	private static final int AM_REPRESENTATIVE_HOUR = 9;
 	private static final int PM_REPRESENTATIVE_HOUR = 15;
-	private static final int LAST_HOUR = 23;
+	/** 3일 뒤부터 단기예보는 3시간 간격이라 하루의 마지막 칸이 21시다. */
+	private static final int LAST_SLOT_HOUR = 21;
 
 	private final WeatherCollector collector;
 	private final ShortTermStore shortTerms;
@@ -182,10 +183,10 @@ class ForecastAssembler {
 		return new DailyForecast(neighborhood.id(), overall == null ? Freshness.NONE : overall, List.copyOf(days));
 	}
 
-	/** 그 날짜의 남은 시간을 끝(23시)까지 덮는가. 오늘은 지난 칸이 빠지므로 '남은 시간'을 기준으로 본다(03 구현 메모). */
+	/** 그 날짜의 남은 시간을 마지막 칸(21시 이후)까지 덮는가. 오늘은 지난 칸이 빠지므로 '남은 시간'을 기준으로 본다(03 구현 메모). */
 	private static boolean coversRestOfDay(List<SourceData.ShortTermSlot> slots) {
 		return !slots.isEmpty()
-				&& slots.get(slots.size() - 1).forecastAt().atZone(TimeConfig.SEOUL).getHour() == LAST_HOUR;
+				&& slots.get(slots.size() - 1).forecastAt().atZone(TimeConfig.SEOUL).getHour() >= LAST_SLOT_HOUR;
 	}
 
 	/**

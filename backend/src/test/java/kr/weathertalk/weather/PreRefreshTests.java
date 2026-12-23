@@ -1,5 +1,6 @@
 package kr.weathertalk.weather;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.exactly;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 
 import kr.weathertalk.IntegrationTest;
@@ -88,10 +90,10 @@ class PreRefreshTests extends WeatherTestBase {
 
 	/**
 	 * FR-WEA-07 4단계: 발표분이 아직 없으면 not-ready-retry-interval(5분) 뒤 다시 시도하고, 발표 + 제공 지연 + not-ready-max-wait(40분)를
-	 * 넘기면 그 회차를 포기한다. 요청 시 수집은 포기와 관계없이 시도한다.
+	 * 넘기면 not-ready-late-retry-interval(1시간) 간격으로 늦춘다. 요청 시 수집은 이 간격과 관계없이 시도한다.
 	 */
 	@Test
-	void notReadyIssueIsRetriedAfterIntervalAndGivenUpAfterMaxWait() {
+	void notReadyIssueIsRetriedAfterIntervalAndSlowedDownAfterMaxWait() {
 		server.stubFor(get(urlPathEqualTo(WeatherStubs.NCST)).willReturn(okJson(WeatherStubs.kmaNoData())));
 
 		clock.set(nineOClock.plus(Duration.ofMinutes(12)));
@@ -112,6 +114,29 @@ class PreRefreshTests extends WeatherTestBase {
 
 		weatherApi.findCurrentObservation(NeighborhoodTestData.N7);
 		server.verify(exactly(3), ncstRequested(N7_GRID, nineOClock));
+	}
+
+	/** 중기는 다음 발표가 12시간 뒤라, 늦게 나온 발표분을 버리지 않고 1시간마다 다시 받아 본다. */
+	@Test
+	void lateMidTermIssueIsStillRetriedHourly() {
+		server.stubFor(get(urlPathEqualTo(WeatherStubs.MID_LAND)).willReturn(okJson(WeatherStubs.kmaNoData())));
+		Instant first = WeatherStubs.kst("2026-10-13T07:30");
+
+		clock.set(first);
+		preRefresh.refreshMidTerm();
+		clock.set(first.plus(Duration.ofMinutes(59)));
+		preRefresh.refreshMidTerm();
+		server.verify(exactly(1), sixOClockLandRequested());
+
+		clock.set(first.plus(Duration.ofMinutes(61)));
+		preRefresh.refreshMidTerm();
+		server.verify(exactly(2), sixOClockLandRequested());
+	}
+
+	private RequestPatternBuilder sixOClockLandRequested() {
+		return getRequestedFor(urlPathEqualTo(WeatherStubs.MID_LAND))
+			.withQueryParam("regId", equalTo("11B00000"))
+			.withQueryParam("tmFc", equalTo("202610130600"));
 	}
 
 	@Test
