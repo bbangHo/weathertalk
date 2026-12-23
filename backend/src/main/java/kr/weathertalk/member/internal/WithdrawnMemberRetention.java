@@ -11,7 +11,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import kr.weathertalk.member.MemberWithdrawn;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 
 @Component
@@ -71,13 +70,12 @@ class WithdrawnMemberRetention {
 			.update();
 		jdbc.sql("""
 				DELETE FROM event_publication publication
-				WHERE publication.event_type = :eventType AND publication.publication_date <= :cutoff
+				WHERE publication.publication_date <= :cutoff
 				  AND publication.completion_date IS NOT NULL
 				  AND NOT EXISTS (SELECT 1 FROM member_member member WHERE member.status = 'WITHDRAWN'
 				      AND member.retention_hold_until > :now
 				      AND position(member.id::text IN publication.serialized_event) > 0)
-				""").param("eventType", MemberWithdrawn.class.getName())
-			.param("cutoff", cutoff)
+				""").param("cutoff", cutoff)
 			.param("now", runAt)
 			.update();
 	}

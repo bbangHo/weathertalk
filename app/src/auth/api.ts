@@ -1,7 +1,9 @@
 // 가입·로그인·회원 상태 API (01 FR-MEM-02·03·08·12, backend member/internal/web/AuthController·MemberController·LoginResponse,
 // member/internal/dev/DevLoginController). 응답 형식은 백엔드 레코드를 그대로 옮겼다.
 import type { ApiClient } from '@/api/client';
+import { isApiError } from '@/api/errors';
 import { DEV_ENTRY_ENABLED } from '@/config/env';
+import { Alert } from '@/platform/alert';
 import { IS_TOSS_MINIAPP } from '@/platform/features';
 import type { TemperatureSensitivity } from '@/storage';
 
@@ -52,6 +54,8 @@ export type MyProfile = {
   nickname: string;
   temperatureSensitivity: TemperatureSensitivity;
   email: string | null;
+  /** 관리자에게만 관리자 삭제 버튼을 보여 준다. 권한 판정은 서버가 한다 */
+  admin?: boolean;
   providers: (AuthProvider | 'DEV')[];
   nicknameChangeAvailableAt: string | null;
   termsReagreementRequired: boolean;
@@ -73,18 +77,43 @@ export function devLogin(api: ApiClient, providerUserId: string): Promise<LoginR
   return api.post<LoginResponse>(DEV_LOGIN_PATH, { providerUserId, email: null }, { auth: false });
 }
 
+/** 탈퇴 유예 중인 계정 — 복구할지 묻는다. */
+function confirmRestore(message: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    Alert.alert('계정을 복구할까요?', message, [
+      { text: '취소', style: 'cancel', onPress: () => resolve(false) },
+      { text: '복구', onPress: () => resolve(true) },
+    ]);
+  });
+}
+
 /**
  * 제공자 로그인(FR-MEM-02). token은 제공자 토큰(카카오 접근 토큰·구글 ID 토큰), 앱인토스 식별키는 인증 코드.
- * authorizationCode는 구글 서버 인가 코드 — 서버가 탈퇴 때 철회할 토큰으로 바꿔 둔다(선택).
+ * authorizationCode는 구글 서버 인가 코드 — 서버가 탈퇴 때 철회할 토큰으로 바꿔 둔다(선택). 1회용이라 복구 때는 다시 보내지 않는다.
+ *
+ * @param freshToken token이 1회용일 때 새로 받는 방법
+ * @returns 탈퇴 유예 계정에서 복구를 취소하면 null
  */
-export function loginWithProvider(
+export async function loginWithProvider(
   api: ApiClient,
   provider: AuthProvider,
   token: string,
   authorizationCode?: string | null,
-): Promise<LoginResponse> {
+  freshToken?: () => Promise<string>,
+): Promise<LoginResponse | null> {
   const body = authorizationCode ? { provider, token, authorizationCode } : { provider, token };
-  return api.post<LoginResponse>('/api/v1/auth/login', body, { auth: false });
+  try {
+    return await api.post<LoginResponse>('/api/v1/auth/login', body, { auth: false });
+  } catch (error) {
+    if (!isApiError(error) || error.code !== 'WITHDRAWAL_PENDING') {
+      throw error;
+    }
+    if (!(await confirmRestore(error.detail ?? '탈퇴를 신청한 계정이에요.'))) {
+      return null;
+    }
+    const retry = { provider, token: freshToken ? await freshToken() : token, restore: true };
+    return api.post<LoginResponse>('/api/v1/auth/login', retry, { auth: false });
+  }
 }
 
 export function completeSignup(

@@ -9,7 +9,7 @@ public record MemberProfile(MemberId memberId, String nickname, TemperatureSensi
 		MemberStatus status) {
 
 	public boolean withdrawn() {
-		return status == MemberStatus.WITHDRAWN;
+		return status != MemberStatus.ACTIVE;
 	}
 
 }

@@ -10,9 +10,9 @@ import type { ProviderButton } from './providerLogin';
 
 export type { ProviderButton } from './providerLogin';
 
-async function loginWithTossAnonKey(api: ApiClient): Promise<LoginResponse> {
-  const { code } = await User.createAnonymousKeyAuthCode();
-  return loginWithProvider(api, 'TOSS_ANON', code);
+async function loginWithTossAnonKey(api: ApiClient): Promise<LoginResponse | null> {
+  const newCode = async () => (await User.createAnonymousKeyAuthCode()).code;
+  return loginWithProvider(api, 'TOSS_ANON', await newCode(), null, newCode);
 }
 
 export const PROVIDER_BUTTONS: ProviderButton[] = [{ key: 'toss', title: '토스로 계속하기', login: loginWithTossAnonKey }];

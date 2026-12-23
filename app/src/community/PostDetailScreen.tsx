@@ -22,6 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/api';
 import { ErrorCodes, isApiError } from '@/api/errors';
 import { useIdempotencyKey } from '@/api/idempotency';
+import { getMyProfile } from '@/auth/api';
 import { AppText, Button, SectionState } from '@/components/ui';
 import { getAppParams } from '@/config/appParams';
 import { routes } from '@/navigation/routes';
@@ -30,12 +31,14 @@ import { writeGate } from '@/pending/writeGate';
 import { Alert } from '@/platform/alert';
 import { useWideLayout } from '@/platform/wideLayout';
 import { queryKeys } from '@/query/queryKeys';
+import { useSession } from '@/session/useSession';
 import { colors, radii, spacing } from '@/theme';
 
-import { createComment, createReply, deleteComment, deletePost, fetchComments, fetchPost } from './api';
+import { createComment, createReply, deleteAsAdmin, deleteComment, deletePost, fetchComments, fetchPost } from './api';
 import { AttachedFeelingView, AuthorLine, LikeButton, PostImageView } from './components/PostParts';
 import { relativeTimeText, sensitivityText } from './format';
 import { useLikeAction } from './likes';
+import { ModerationActions } from './ModerationActions';
 import { invalidatePostLists } from './postCache';
 import type { CommentView, PostImage } from './types';
 
@@ -79,6 +82,9 @@ export function PostDetailScreen({
     queryFn: ({ signal }) => fetchPost(api, postId, signal),
   });
   const likes = useLikeAction(route);
+  const isMember = useSession().status === 'member';
+  const profile = useQuery({ queryKey: queryKeys.me.profile(), queryFn: () => getMyProfile(api), enabled: isMember });
+  const isAdmin = profile.data?.admin === true;
   // 이어 붙인 댓글 페이지. 상세를 새로 불러오면(base가 달라지면) 버린다 — 첫 페이지가 새로 왔으므로.
   const [more, setMore] = useState<{ base: number; items: CommentView[]; nextCursor: string | null } | null>(null);
   const [moreError, setMoreError] = useState(false);
@@ -155,6 +161,30 @@ export function PostDetailScreen({
     Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.community.post(postId) }),
       invalidatePostLists(queryClient),
+    ]);
+
+  const afterBlock = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.me.blocks() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.home.all }),
+      refreshAfterChange(),
+    ]).catch(() => undefined);
+
+  const confirmAdminDelete = (targetType: 'POST' | 'COMMENT', targetId: string) =>
+    Alert.alert('관리자 권한으로 지울까요?', undefined, [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '삭제',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deleteAsAdmin(api, targetType, targetId);
+            await refreshAfterChange();
+          } catch (error) {
+            setMessage(errorText(error, '지우지 못했어요. 다시 시도해 주세요.'));
+          }
+        },
+      },
     ]);
 
   const confirmDeletePost = () =>
@@ -242,7 +272,20 @@ export function PostDetailScreen({
                   <AppText tone="danger">삭제</AppText>
                 </Pressable>
               </View>
-            ) : null}
+            ) : (
+              <View style={styles.row}>
+                <ModerationActions target="posts" id={post.postId} onBlocked={() => afterBlock().then(onGone)} />
+                {isAdmin ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => confirmAdminDelete('POST', post.postId)}
+                    testID="post-admin-delete"
+                  >
+                    <AppText tone="danger">관리자 삭제</AppText>
+                  </Pressable>
+                ) : null}
+              </View>
+            )}
           </View>
           {likes.notice || message ? (
             <AppText tone="danger" accessibilityRole="alert" testID="detail-notice">
@@ -284,6 +327,8 @@ export function PostDetailScreen({
                   isReply={false}
                   onReply={() => composerRef.current?.replyTo(comment)}
                   onDelete={confirmDeleteComment}
+                  onBlocked={afterBlock}
+                  onAdminDelete={isAdmin ? (id) => confirmAdminDelete('COMMENT', id) : undefined}
                 />
               ))}
             </View>
@@ -320,11 +365,15 @@ function CommentItem({
   isReply,
   onReply,
   onDelete,
+  onBlocked,
+  onAdminDelete,
 }: {
   comment: CommentView;
   isReply: boolean;
   onReply: () => void;
   onDelete: (comment: CommentView) => void;
+  onBlocked: () => void;
+  onAdminDelete?: (commentId: string) => void;
 }) {
   return (
     <View style={[styles.comment, isReply && styles.reply]} testID={`comment-${comment.commentId}`}>
@@ -360,12 +409,29 @@ function CommentItem({
                   삭제
                 </AppText>
               </Pressable>
+            ) : (
+              <ModerationActions target="comments" id={comment.commentId} onBlocked={onBlocked} />
+            )}
+            {onAdminDelete && !comment.mine ? (
+              <Pressable accessibilityRole="button" onPress={() => onAdminDelete(comment.commentId)}>
+                <AppText variant="caption" tone="danger">
+                  관리자 삭제
+                </AppText>
+              </Pressable>
             ) : null}
           </View>
         </>
       )}
       {comment.replies.map((reply) => (
-        <CommentItem key={reply.commentId} comment={reply} isReply onReply={() => undefined} onDelete={onDelete} />
+        <CommentItem
+          key={reply.commentId}
+          comment={reply}
+          isReply
+          onReply={() => undefined}
+          onDelete={onDelete}
+          onBlocked={onBlocked}
+          onAdminDelete={onAdminDelete}
+        />
       ))}
     </View>
   );

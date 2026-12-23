@@ -305,7 +305,7 @@ describe('회원 마이페이지', () => {
     await screen.findByTestId('nickname');
 
     fireEvent.press(screen.getByTestId('withdraw'));
-    expect(lastAlert().message).toContain('글·댓글·좋아요는 지워지고');
+    expect(lastAlert().message).toContain('30일 뒤에 영구 삭제해요');
     expect(lastAlert().message).toContain('체감 기록은 누가 남겼는지 알 수 없는 기록으로 남아요');
     await pressAlert('탈퇴');
     expect(await screen.findByTestId('account-error')).toHaveTextContent('잠시 후 다시 시도해 주세요.');

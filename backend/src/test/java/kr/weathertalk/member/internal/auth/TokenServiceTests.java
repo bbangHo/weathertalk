@@ -32,7 +32,7 @@ class TokenServiceTests {
 		return new MemberProperties(Duration.ofHours(1), Duration.ofDays(30), Duration.ofSeconds(30),
 				Duration.ofMinutes(30), new MemberProperties.Nickname(10, Duration.ofDays(30), 2, 10),
 				new MemberProperties.ExternalUnlink(8, Duration.ofMinutes(1), Duration.ofDays(30), Duration.ofMinutes(1)),
-				new MemberProperties.Token(secret));
+				new MemberProperties.Token(secret), new MemberProperties.Withdrawal(Duration.ofDays(30)));
 	}
 
 	@Test

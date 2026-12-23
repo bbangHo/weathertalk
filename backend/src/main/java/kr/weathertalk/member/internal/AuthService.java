@@ -6,6 +6,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.format.DateTimeFormatter;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
@@ -43,6 +44,7 @@ import kr.weathertalk.member.internal.domain.SignupTicketRepository;
 import kr.weathertalk.member.internal.domain.Terms.Audience;
 import kr.weathertalk.shared.error.DomainException;
 import kr.weathertalk.shared.error.ErrorCode;
+import kr.weathertalk.shared.time.TimeConfig;
 
 /**
  * 로그인·가입 완료·토큰 재발급·로그아웃 (FR-MEM-02, FR-MEM-03·04·05).
@@ -55,6 +57,8 @@ import kr.weathertalk.shared.error.ErrorCode;
 public class AuthService {
 
 	private static final SecureRandom RANDOM = new SecureRandom();
+
+	private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy년 M월 d일");
 
 	private final Map<AuthProvider, ProviderCredentialVerifier> verifiers;
 	private final MemberRepository members;
@@ -118,13 +122,27 @@ public class AuthService {
 	 * 로그인 (FR-MEM-02 규칙 1~3). 연결된 활동 회원이 있으면 토큰(받은 연결 해제용 자격은 갱신 보관), 없으면 가입 티켓을 준다.
 	 */
 	public LoginOutcome login(ProviderCredential credential) {
+		return login(credential, false);
+	}
+
+	/** @param restore 탈퇴 유예 중인 계정을 복구하겠다고 이용자가 확인했다 */
+	public LoginOutcome login(ProviderCredential credential, boolean restore) {
 		VerifiedProviderAccount account = verify(credential);
 		String encrypted = cipher.encrypt(account.unlinkCredential());
 		return tx.execute(status -> {
 			Instant now = clock.instant();
 			Optional<LoginAccount> linked = accounts.findByProviderAndProviderUserId(account.provider(),
 					account.providerUserId());
-			Optional<Member> existing = linked.flatMap(a -> members.findById(a.memberId())).filter(Member::active);
+			Optional<Member> found = linked.flatMap(a -> members.findByIdForUpdate(a.memberId()));
+			if (found.filter(Member::pendingWithdrawal).isPresent()) {
+				if (!restore) {
+					var deletion = found.get().withdrawnAt().plus(properties.withdrawal().gracePeriod());
+					throw new DomainException(ErrorCode.WITHDRAWAL_PENDING, "탈퇴를 신청한 계정이에요. "
+							+ DATE.format(deletion.atZone(TimeConfig.SEOUL)) + "부터 영구 삭제돼요.");
+				}
+				found.get().restore();
+			}
+			Optional<Member> existing = found.filter(Member::active);
 			if (existing.isPresent()) {
 				linked.get().updateUnlinkCredential(encrypted, now);
 				return startSession(existing.get());

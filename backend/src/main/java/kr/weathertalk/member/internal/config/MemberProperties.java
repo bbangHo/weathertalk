@@ -35,7 +35,8 @@ public record MemberProperties(
 		@NotNull @DurationMin(minutes = 1) Duration signupTicketTtl,
 		@NotNull @Valid Nickname nickname,
 		@NotNull @Valid ExternalUnlink externalUnlink,
-		@NotNull @Valid Token token) {
+		@NotNull @Valid Token token,
+		@NotNull @Valid Withdrawal withdrawal) {
 
 	@AssertTrue(message = "갱신 토큰 수명은 접근 토큰 수명보다 길어야 합니다")
 	public boolean isRefreshLongerThanAccess() {
@@ -53,6 +54,10 @@ public record MemberProperties(
 			return minLength == null || maxLength == null || minLength <= maxLength;
 		}
 
+	}
+
+	/** @param gracePeriod 탈퇴 신청 뒤 복구할 수 있는 기간. 0이면 바로 삭제한다(테스트). */
+	public record Withdrawal(@NotNull @DurationMin(seconds = 0) Duration gracePeriod) {
 	}
 
 	/**

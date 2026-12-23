@@ -2,7 +2,7 @@ name: app
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     paths:
       - 'app/**'
       - '.github/workflows/app.yml'
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  typecheck:
+  app:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -35,3 +35,9 @@ jobs:
 
       - name: Type check
         run: npx tsc --noEmit
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test

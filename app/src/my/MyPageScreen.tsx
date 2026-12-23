@@ -481,6 +481,7 @@ function LoginAccounts({ profile }: { profile: MyProfile }) {
 }
 
 function Menu() {
+  const isMember = useSession().status === 'member';
   const version = appVersionText();
   const terms = useQuery({ queryKey: queryKeys.terms.all, queryFn: () => getTerms(api), enabled: !IS_TOSS_MINIAPP });
   const serviceUrl = IS_TOSS_MINIAPP
@@ -504,6 +505,7 @@ function Menu() {
         />
       ) : null}
       <MenuRow icon="location" label="관심 동네" onPress={() => router.push(routes.interestNeighborhoods())} />
+      {isMember ? <MenuRow icon="ban-outline" label="차단한 이웃" onPress={() => router.push(routes.blocks())} /> : null}
       <MenuRow
         icon="document-text-outline"
         label="이용약관"

@@ -36,7 +36,7 @@ public abstract class CommunityTestBase extends FeelingTestBase {
 	@BeforeEach
 	void resetCommunity() {
 		jdbc.sql("TRUNCATE community_post_image, community_like, community_comment, community_post, "
-				+ "community_admin_deletion").update();
+				+ "community_admin_deletion, community_report, community_block").update();
 	}
 
 	protected AuthTestClient.Session member() throws Exception {

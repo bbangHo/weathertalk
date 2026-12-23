@@ -52,6 +52,9 @@ public enum ErrorCode {
 	/** 마지막 로그인 계정은 해제할 수 없다(해제하려면 탈퇴, FR-MEM-07). */
 	LAST_LOGIN_ACCOUNT(HttpStatus.UNPROCESSABLE_CONTENT),
 
+	/** 탈퇴를 신청해 유예 기간인 계정이다. 앱은 복구할지 묻고, 그러겠다면 restore=true 로 다시 로그인한다. */
+	WITHDRAWAL_PENDING(HttpStatus.CONFLICT),
+
 	// ── neighborhood ──
 
 	/** 관심 동네 최대 개수를 넘는다(BR-NBR-08). */
