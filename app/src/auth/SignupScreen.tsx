@@ -558,7 +558,7 @@ function SignupTermsStep({
 }) {
   const { agreed, setAgreed, toggle } = useAgreedSet();
   const all = terms.length > 0 && terms.every((item) => agreed.has(termsKey(item)));
-  const [selected, setSelected] = useState<TemperatureSensitivity | null>(null);
+  const [selected, setSelected] = useState<TemperatureSensitivity>('NORMAL');
   const touched = useRef(false);
   // 홈에서 고른 기기 민감도가 있으면 미리 선택한다(§6.2 신규 가입).
   useEffect(() => {
@@ -571,7 +571,8 @@ function SignupTermsStep({
       })
       .catch(() => undefined);
   }, []);
-  const ready = allRequiredAgreed(terms, agreed) && selected !== null;
+  // 원클릭 가입: 버튼 하나가 필수 약관 동의를 겸한다. 선택 약관은 체크한 것만 보낸다
+  const submit = () => onSubmit(new Set([...agreed, ...terms.filter((item) => item.required).map(termsKey)]), selected);
   return (
     <View style={styles.block} testID="signup-terms">
       <AppText variant="display">거의 다 됐어요</AppText>
@@ -625,16 +626,13 @@ function SignupTermsStep({
         </AppText>
       ) : null}
       <Button
-        title={pendingKind ? `가입하고 ${PENDING_TEXT[pendingKind][1]} 남기기` : '가입하기'}
+        title={pendingKind ? `모두 동의하고 ${PENDING_TEXT[pendingKind][1]} 남기기` : '모두 동의하고 시작하기'}
         testID="signup-submit"
-        disabled={!ready}
-        onPress={() => (selected ? onSubmit(agreed, selected) : undefined)}
+        onPress={submit}
       />
-      {ready ? null : (
-        <AppText variant="caption" tone="secondary" style={styles.center}>
-          필수 약관에 동의하고 기준을 고르면 눌러져요
-        </AppText>
-      )}
+      <AppText variant="caption" tone="secondary" style={styles.center}>
+        누르면 필수 약관에 모두 동의해요. 내용은 위의 '보기'에서 확인할 수 있어요
+      </AppText>
     </View>
   );
 }
