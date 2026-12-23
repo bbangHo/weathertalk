@@ -2,12 +2,17 @@ package kr.weathertalk.weather.internal.collect;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import kr.weathertalk.neighborhood.ForecastGrid;
+import kr.weathertalk.shared.time.TimeConfig;
 import kr.weathertalk.weather.internal.collect.CollectionCoordinator.Outcome;
 import kr.weathertalk.weather.internal.precip.PrecipStartJudge;
 import kr.weathertalk.weather.internal.source.AirKoreaSource;
@@ -27,6 +32,8 @@ import kr.weathertalk.weather.internal.store.UvStore;
  */
 @Component
 public class WeatherCollector {
+
+	private static final Logger log = LoggerFactory.getLogger(WeatherCollector.class);
 
 	private final CollectionCoordinator coordinator;
 	private final KmaSource kma;
@@ -68,8 +75,28 @@ public class WeatherCollector {
 	public Outcome ensureShortTerm(ForecastGrid grid, boolean preRefresh) {
 		return judged(grid, coordinator.ensure(CollectionKind.SHORT_TERM, gridKey(grid),
 				() -> shortTerms.latestIssuedAt(grid),
-				issuedAt -> shortTerms.replace(grid, issuedAt, kma.fetchShortTerm(grid, issuedAt), clock.instant()),
-				preRefresh));
+				issuedAt -> {
+					shortTerms.replace(grid, issuedAt, kma.fetchShortTerm(grid, issuedAt), clock.instant());
+					fillToday(grid, issuedAt);
+				}, preRefresh));
+	}
+
+	/**
+	 * 처음 수집한 격자는 지난 시간 칸이 없어 현재 하늘과 오늘 최고·최저가 틀린다.
+	 * 저장분에 오늘 06시(최저기온) 칸이 없으면 오늘 02시 발표분을 함께 받는다. 실패해도 방금 받은 발표분은 그대로 쓴다.
+	 */
+	private void fillToday(ForecastGrid grid, Instant issuedAt) {
+		ZonedDateTime today = clock.instant().atZone(TimeConfig.SEOUL).truncatedTo(ChronoUnit.DAYS);
+		Instant early = today.withHour(2).toInstant();
+		if (!issuedAt.isAfter(early) || shortTerms.findSlot(grid, today.withHour(6).toInstant(), issuedAt).isPresent()) {
+			return;
+		}
+		try {
+			shortTerms.replace(grid, early, kma.fetchShortTerm(grid, early), clock.instant());
+		}
+		catch (SourceException e) {
+			log.warn("{} 오늘 02시 단기예보를 받지 못했습니다: {}", gridKey(grid), e.getMessage());
+		}
 	}
 
 	/** 새 발표분·관측을 받았을 때만 강수 시작 판정. 이미 있거나 실패면 판정할 새 정보가 없다. */
