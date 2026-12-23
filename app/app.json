@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.weather2",
-      "versionCode": 21,
+      "versionCode": 22,
       "adaptiveIcon": {
         "backgroundColor": "#2F6FED",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -52,7 +52,8 @@
           "microphonePermission": false
         }
       ],
-      "./plugins/withReleaseSigning"
+      "./plugins/withReleaseSigning",
+      "./plugins/withLightTheme"
     ],
     "scheme": "weathertalk"
   }
