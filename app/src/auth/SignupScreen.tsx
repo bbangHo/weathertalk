@@ -408,9 +408,6 @@ function ProviderStep({
           />
         </View>
       ) : null}
-      <AppText variant="caption" tone="secondary" style={styles.center}>
-        가입 중에는 알림 권한을 묻지 않아요
-      </AppText>
     </View>
   );
 }

@@ -10,6 +10,7 @@ import { AppText, Button, SkyBackground } from '@/components/ui';
 import { useInterestNeighborhoods } from '@/neighborhood/hooks';
 import { useViewingState, viewingKindOf, viewingStore } from '@/neighborhood/viewingStore';
 import { routes } from '@/navigation/routes';
+import { PUSH_NOTIFICATIONS_ENABLED } from '@/platform/features';
 import { useSession } from '@/session/useSession';
 import { colors, spacing } from '@/theme';
 
@@ -103,7 +104,7 @@ function HomeBody() {
           refreshing={pulling}
           onRefresh={refresh}
           onOpenSwitch={() => router.push(routes.neighborhoodSwitch())}
-          onOpenNotifications={() => router.push(routes.notificationSettings())}
+          onOpenNotifications={PUSH_NOTIFICATIONS_ENABLED ? () => router.push(routes.notificationSettings()) : undefined}
           isMember={session.status === 'member'}
           focus={focus}
         />

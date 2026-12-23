@@ -70,7 +70,7 @@ export function defaultSignOutDeps(): SignOutDeps {
   };
 }
 
-export const LOGOUT_CONFIRM = '날씨 알림은 이 기기에서 계속 받아요. 댓글 알림은 꺼져요';
+export const LOGOUT_CONFIRM = '로그아웃해도 날씨와 게시글은 계속 볼 수 있어요';
 export const WITHDRAW_EXPLAIN =
   '탈퇴하면 30일 뒤에 영구 삭제해요. 그동안 내 글과 댓글은 보이지 않고, 같은 계정으로 다시 로그인하면 복구할 수 있어요. 삭제한 뒤에도 체감 기록은 누가 남겼는지 알 수 없는 기록으로 남아요.';
-export const WITHDRAW_DONE = '날씨 알림은 계속 받을 수 있어요. 알림 구독에서 끌 수 있어요';
+export const WITHDRAW_DONE = '30일 안에 같은 계정으로 다시 로그인하면 복구할 수 있어요';
