@@ -148,6 +148,7 @@ weather:
     max-concurrency: 10
     not-ready-retry-interval: 5m
     not-ready-max-wait: 40m
+    not-ready-late-retry-interval: 1h
   next-precip:
     horizon: 24h
   feels-like:

@@ -128,6 +128,18 @@ class DailyForecastTests extends WeatherTestBase {
 		assertThat(today.minTemperature()).isEqualTo(2.0);
 	}
 
+	/** 3일 뒤부터는 3시간 간격이라 마지막 칸이 21시다. 그 날도 단기예보로 채운다. */
+	@Test
+	void dayEndingAt21IsStillAShortTermDay() {
+		clock.set(kst("2026-10-13T09:15"));
+		stubs.shortTerm(N7_GRID, kst("2026-10-13T08:00"), 61);
+		stubMidTerm();
+
+		DailyForecastDay day2 = weatherApi.findDailyForecast(N7).days().get(2);
+
+		assertThat(day2.source()).isEqualTo(DailyForecastSource.SHORT_TERM);
+	}
+
 	/** FR-WEA-03 실패 케이스: 중기 부분이 '없음'이면 단기로 만든 날만 돌려준다. */
 	@Test
 	void midTermNoneReturnsOnlyShortTermDays() {
