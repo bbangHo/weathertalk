@@ -631,7 +631,7 @@ function SignupTermsStep({
         onPress={submit}
       />
       <AppText variant="caption" tone="secondary" style={styles.center}>
-        누르면 필수 약관에 모두 동의해요. 내용은 위의 '보기'에서 확인할 수 있어요
+        누르면 필수 약관에 모두 동의해요. 내용은 위의 ‘보기’에서 확인할 수 있어요
       </AppText>
     </View>
   );
