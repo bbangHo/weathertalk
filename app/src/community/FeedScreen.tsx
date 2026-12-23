@@ -5,7 +5,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
-import { type ReactElement, useCallback, useState } from 'react';
+import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -69,6 +69,14 @@ export function FeedScreen() {
   const likes = useLikeAction(FEED_ROUTE);
   const posts = useVisiblePosts(feed.data?.pages.flatMap((page) => page.items) ?? []);
   const [pulling, setPulling] = useState(false);
+  // 한 페이지가 모두 차단한 이웃의 글이면 끝에 닿는 일이 없어 다음 페이지를 직접 부른다
+  const emptied = posts.length === 0 && feed.hasNextPage && !feed.isFetching && !feed.isError;
+  const { fetchNextPage } = feed;
+  useEffect(() => {
+    if (emptied) {
+      fetchNextPage().catch(() => undefined);
+    }
+  }, [emptied, fetchNextPage]);
   const wide = useWideLayout();
   const tabSpace = useTabBarSpace();
   // 넓은 화면: 목록 옆에 고른 글을 연다. 고르기 전에는 맨 위 글.
