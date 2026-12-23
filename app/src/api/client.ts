@@ -38,6 +38,8 @@ export type ApiClientDeps = {
   getDeviceCredential: () => Promise<DeviceCredential | null>;
   events: ApiEvents;
   fetchFn?: typeof fetch;
+  /** 참이면 계정·기기 헤더를 싣지 않는다(GPS로 찾은 동네 조회). 경로+쿼리를 받는다. */
+  isAnonymous?: (url: string) => boolean;
   sleep?: (ms: number) => Promise<void>;
   /** REQUEST_IN_PROGRESS 재시도: 최대 횟수와 기본 대기(ms, 회차마다 늘린다) */
   inProgressRetry?: { maxRetries: number; baseDelayMs: number };
@@ -165,14 +167,16 @@ export function createApiClient(deps: ApiClientDeps) {
   }
 
   async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-    const useAuth = options.auth ?? true;
+    const anonymous = deps.isAnonymous?.(buildUrl('', path, options.query)) ?? false;
+    const useAuth = !anonymous && (options.auth ?? true);
+    const sent = anonymous ? { ...options, device: false } : options;
     let refreshed = false;
     let inProgressRetries = 0;
 
     for (;;) {
       const accessToken = useAuth ? (deps.session.getTokens()?.accessToken ?? null) : null;
       try {
-        return await send<T>(path, options, accessToken);
+        return await send<T>(path, sent, accessToken);
       } catch (error) {
         if (!(error instanceof ApiError)) {
           throw error;

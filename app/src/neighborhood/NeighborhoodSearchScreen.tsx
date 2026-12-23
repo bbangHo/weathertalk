@@ -1,4 +1,4 @@
-// SCR-03 동네 검색 (07 SCR-03, §2 규칙 4, 02 FR-NBR-07). 위치 거부 시 대체 경로.
+// SCR-03 동네 검색 (07 SCR-03, §2 규칙 4, 02 FR-NBR-07). 내 동네를 여기서 고른다.
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -9,10 +9,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/api';
 import { AppText, Button, ListGroup, ListRow, SectionState } from '@/components/ui';
 import { getAppParams } from '@/config/appParams';
-import { confirmNeighborhood } from '@/location/confirmNeighborhood';
-import { requestLocationPermission } from '@/location/deviceLocation';
-import { adoptNeighborhood, judgeCurrentNeighborhood } from '@/location/judgeCurrentNeighborhood';
-import { clearLocationDeclined, recordLocationDeclined } from '@/location/prepromptHistory';
+import { adoptNeighborhood } from '@/location/judgeCurrentNeighborhood';
+import { LOCATION_VIEW_HINT, LOCATION_VIEW_TITLE, viewCurrentLocation } from '@/location/viewLocation';
 import { routes } from '@/navigation/routes';
 import { queryKeys } from '@/query/queryKeys';
 import { sessionStore } from '@/session/sessionStore';
@@ -21,7 +19,7 @@ import { colors, radii, spacing } from '@/theme';
 import { searchNeighborhoods } from './api';
 import { useInterestNeighborhoods } from './hooks';
 import type { NeighborhoodSummary } from './types';
-import { viewingStore } from './viewingStore';
+import { useViewingState, viewingStore } from './viewingStore';
 
 export const SEARCH_DEBOUNCE_MS = 300;
 
@@ -32,6 +30,12 @@ function useDebounced(value: string, delayMs: number): string {
     return () => clearTimeout(timer);
   }, [value, delayMs]);
   return debounced;
+}
+
+/** 내 동네로 정한다. 서버 반영이 실패해도 기기에는 반영됐다(다음 로그인 때 다시 맞춘다). */
+async function setMine(neighborhoodId: string): Promise<void> {
+  const member = sessionStore.getState().status === 'member' ? { api } : null;
+  await adoptNeighborhood(viewingStore, neighborhoodId, member).catch(() => undefined);
 }
 
 /** 모달을 닫고 원래 탭으로. 모달이 아닌 경로(첫 실행 등)로 들어왔으면 홈으로 바꾼다. */
@@ -63,27 +67,13 @@ export function NeighborhoodSearchScreen() {
   const [onboardingPick, setOnboardingPick] = useState<NeighborhoodSummary | null>(null);
 
   const [locateMessage, setLocateMessage] = useState<string | null>(null);
-  // 지금 위치로 찾기: 첫 실행 안내의 "위치로 내 동네 찾기"와 같은 순서(권한 → 기기 안 판정 → 확인 → 적용)
   const locate = async () => {
     setLocateMessage(null);
-    const { permission } = await requestLocationPermission();
-    if (permission !== 'granted') {
-      await recordLocationDeclined().catch(() => undefined);
-      setLocateMessage('위치를 켜지 않았어요. 동네 이름으로 찾아 주세요.');
+    const failure = await viewCurrentLocation();
+    if (failure) {
+      setLocateMessage(failure);
       return;
     }
-    await clearLocationDeclined().catch(() => undefined);
-    const result = await judgeCurrentNeighborhood();
-    if (result.status !== 'resolved') {
-      setLocateMessage('지금 위치의 동네를 찾지 못했어요. 동네 이름으로 찾아 주세요.');
-      return;
-    }
-    const { id, eupmyeondongName } = result.neighborhood;
-    if (!(await confirmNeighborhood(`지금 위치는 ${eupmyeondongName}이에요`, '이 동네로 할까요?', '이 동네로 할게요'))) {
-      return;
-    }
-    const member = sessionStore.getState().status === 'member' ? { api } : null;
-    await adoptNeighborhood(viewingStore, id, member).catch(() => undefined);
     if (fromOnboarding) {
       router.replace(routes.home());
     } else {
@@ -93,7 +83,7 @@ export function NeighborhoodSearchScreen() {
 
   const select = async (item: NeighborhoodSummary) => {
     if (fromOnboarding) {
-      await viewingStore.setViewing(item.id);
+      await setMine(item.id);
       setOnboardingPick(item);
       return;
     }
@@ -142,7 +132,7 @@ export function NeighborhoodSearchScreen() {
       >
         <Ionicons name="navigate" size={18} color={colors.primaryText} />
         <AppText variant="button" style={styles.locateText}>
-          지금 위치로 찾기
+          {LOCATION_VIEW_TITLE}
         </AppText>
       </Pressable>
       {locateMessage ? (
@@ -150,9 +140,12 @@ export function NeighborhoodSearchScreen() {
           {locateMessage}
         </AppText>
       ) : null}
+      <AppText variant="caption" tone="secondary" style={styles.hint}>
+        {LOCATION_VIEW_HINT}
+      </AppText>
       {fromOnboarding ? (
         <AppText variant="caption" tone="secondary">
-          고른 동네의 날씨를 볼 수 있어요. 체감 기록·글쓰기는 위치로 확인한 현재 동네에서만 할 수 있어요.
+          고른 동네가 내 동네가 돼요. 체감 기록·글쓰기는 내 동네에서만 할 수 있어요.
         </AppText>
       ) : null}
       {!searchable ? null : search.isPending ? (
@@ -186,8 +179,8 @@ export function NeighborhoodSearchScreen() {
           </ListGroup>
           <AppText variant="caption" tone="secondary" style={styles.hint}>
             {fromOnboarding
-              ? '동네를 누르면 그 동네 날씨를 볼 수 있어요.'
-              : '동네를 누르면 그 동네 날씨를 보거나 관심 동네로 더할 수 있어요.'}
+              ? '동네를 누르면 내 동네로 정해요.'
+              : '동네를 누르면 날씨를 보거나, 내 동네·관심 동네로 정할 수 있어요.'}
           </AppText>
         </ScrollView>
       )}
@@ -198,12 +191,17 @@ export function NeighborhoodSearchScreen() {
 function ResultActions({ neighborhood }: { neighborhood: NeighborhoodSummary }) {
   const interests = useInterestNeighborhoods();
   const [message, setMessage] = useState<string | null>(null);
+  const mine = useViewingState().current?.neighborhoodId === neighborhood.id;
   const list = interests.query.data ?? [];
   const already = list.some((item) => item.id === neighborhood.id);
   const full = !already && list.length >= interests.max;
 
   const view = async () => {
     await viewingStore.setViewing(neighborhood.id);
+    closeToTabs();
+  };
+  const makeMine = async () => {
+    await setMine(neighborhood.id);
     closeToTabs();
   };
   const add = async () => {
@@ -214,6 +212,13 @@ function ResultActions({ neighborhood }: { neighborhood: NeighborhoodSummary }) 
   return (
     <View style={styles.actions}>
       <Button title="이 동네 보기" onPress={view} testID="search-view" />
+      <Button
+        title={mine ? '지금 내 동네예요' : '내 동네로 정하기'}
+        variant="secondary"
+        onPress={makeMine}
+        disabled={mine}
+        testID="search-set-mine"
+      />
       <Button
         title={already ? '이미 관심 동네예요' : '관심 동네로 추가'}
         variant="secondary"

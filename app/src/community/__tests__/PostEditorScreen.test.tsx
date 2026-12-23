@@ -247,45 +247,6 @@ describe('새 글 작성', () => {
     });
   });
 
-  it('현재 동네를 확인할 수 없으면 막고 아무것도 올리지 않는다', async () => {
-    await asMemberAtCurrent();
-    mockedLocation.getForegroundPermissionsAsync.mockResolvedValue({ ...(granted as object), status: 'denied', granted: false } as never);
-    const { calls } = server();
-    renderWithClient(<PostEditorScreen />);
-    fireEvent.changeText(screen.getByTestId('editor-body'), '글');
-    fireEvent.press(screen.getByTestId('editor-submit'));
-
-    expect(await screen.findByText(POST_LOCATION_UNAVAILABLE)).toBeTruthy();
-    expect(apiPaths(calls)).toEqual([]);
-  });
-
-  it('위치가 꺼져 있으면 "위치 켜고 다시 확인" → 사전 안내 → 허용하면 쓴 글·사진 그대로 올린다', async () => {
-    await asMemberAtCurrent();
-    mockedLocation.getForegroundPermissionsAsync.mockResolvedValue({ ...(granted as object), status: 'denied', granted: false, canAskAgain: true } as never);
-    mockedLocation.requestForegroundPermissionsAsync.mockImplementationOnce(async () => {
-      mockedLocation.getForegroundPermissionsAsync.mockResolvedValue(granted);
-      return granted;
-    });
-    const { calls } = server();
-    renderWithClient(<PostEditorScreen />);
-    pickOne();
-    fireEvent.press(screen.getByTestId('editor-add-image'));
-    await screen.findByTestId('editor-image-0');
-    fireEvent.changeText(screen.getByTestId('editor-body'), '비 와요');
-    fireEvent.press(screen.getByTestId('editor-submit'));
-
-    fireEvent.press(await screen.findByTestId('write-location-enable'));
-    fireEvent.press(screen.getByTestId('location-preprompt-accept'));
-
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/community/new1'));
-    expect(calls.find((call) => pathOf(call) === '/api/v1/community/posts')!.body).toEqual({
-      body: '비 와요',
-      imageIds: ['img1'],
-      feelingRecordId: null,
-      neighborhoodId: 'N1',
-    });
-  });
-
   it('비회원이 올리면 초안을 남기고 보류 행동과 함께 가입 시트를 연다', async () => {
     const { calls } = server();
     renderWithClient(<PostEditorScreen feelingRecordId="rec-1" />);

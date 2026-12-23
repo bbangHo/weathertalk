@@ -155,7 +155,7 @@ describe('현장 제보 현황', () => {
   it('현재 동네가 아니면 제보 버튼을 끄고 이유를 보여준다', () => {
     renderHome(homeView({ fieldReports: ok(fieldReportStatus()) }), { viewingKind: 'interest' });
     expect(screen.getByTestId('field-report-button').props.accessibilityState.disabled).toBe(true);
-    expect(screen.getByText('현장 제보는 현재 동네에서만 할 수 있어요')).toBeTruthy();
+    expect(screen.getByText('현장 제보는 내 동네에서만 할 수 있어요')).toBeTruthy();
   });
 });
 
