@@ -12,7 +12,8 @@
     },
     "android": {
       "package": "com.weather2",
-      "versionCode": 23,
+      "versionCode": 24,
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "adaptiveIcon": {
         "backgroundColor": "#2F6FED",
         "foregroundImage": "./assets/android-icon-foreground.png",
