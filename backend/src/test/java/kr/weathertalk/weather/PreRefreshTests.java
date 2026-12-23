@@ -85,7 +85,8 @@ class PreRefreshTests extends WeatherTestBase {
 		// 받을 발표분이 이미 있으면 다음 실행은 외부를 부르지 않는다
 		preRefresh.refreshActive();
 		server.verify(exactly(1), getRequestedFor(urlPathEqualTo(WeatherStubs.NCST)));
-		server.verify(exactly(1), getRequestedFor(urlPathEqualTo(WeatherStubs.VILAGE)));
+		// 최신 발표분 + 처음 수집한 격자라 받는 오늘 02시분
+		server.verify(exactly(2), getRequestedFor(urlPathEqualTo(WeatherStubs.VILAGE)));
 	}
 
 	/**
