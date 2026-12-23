@@ -152,13 +152,18 @@ class ForecastAssembler {
 		for (int i = 0; i < properties.midTermDays(); i++) {
 			LocalDate date = today.plusDays(i);
 			List<SourceData.ShortTermSlot> slots = shortByDate.getOrDefault(date, List.of());
+			// 오늘은 지난 칸이 빠져 있어 최고·최저만은 앞선 발표분까지 본다
+			List<SourceData.ShortTermSlot> range = slots;
+			if (i == 0 && shortTerm.issuedAt() != null) {
+				range = shortTerms.findSlotsBetween(neighborhood.forecastGrid(),
+						date.atStartOfDay(TimeConfig.SEOUL).toInstant(),
+						date.plusDays(1).atStartOfDay(TimeConfig.SEOUL).toInstant(), now);
+				// 23시 발표분은 다음 날 0시부터라 늦은 밤에는 오늘 남은 칸이 없다. 그때는 저장해 둔 오늘 칸으로 오늘을 만든다
+				if (slots.isEmpty()) {
+					slots = latestPerHour(range);
+				}
+			}
 			if (coversRestOfDay(slots)) {
-				// 오늘은 지난 칸이 빠져 있어 최고·최저만은 앞선 발표분까지 본다
-				List<SourceData.ShortTermSlot> range = i == 0
-						? shortTerms.findSlotsBetween(neighborhood.forecastGrid(),
-								date.atStartOfDay(TimeConfig.SEOUL).toInstant(),
-								date.plusDays(1).atStartOfDay(TimeConfig.SEOUL).toInstant(), now)
-						: slots;
 				days.add(fromShortTerm(date, slots, range, shortTerm.issuedAt()));
 				overall = overall == null ? shortTerm.freshness() : overall.worse(shortTerm.freshness());
 			}
@@ -181,6 +186,14 @@ class ForecastAssembler {
 			}
 		}
 		return new DailyForecast(neighborhood.id(), overall == null ? Freshness.NONE : overall, List.copyOf(days));
+	}
+
+	/** 시각마다 가장 최근 발표분의 칸만, 시각 순. @param range 최근 발표분 먼저 */
+	private static List<SourceData.ShortTermSlot> latestPerHour(List<SourceData.ShortTermSlot> range) {
+		return List.copyOf(range.stream()
+			.collect(Collectors.toMap(SourceData.ShortTermSlot::forecastAt, Function.identity(), (latest, older) -> latest,
+					TreeMap::new))
+			.values());
 	}
 
 	/** 그 날짜의 남은 시간을 마지막 칸(21시 이후)까지 덮는가. 오늘은 지난 칸이 빠지므로 '남은 시간'을 기준으로 본다(03 구현 메모). */
