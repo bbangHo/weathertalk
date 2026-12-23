@@ -250,7 +250,10 @@ function CurrentWeatherBody({
                     precipitationType={slot.precipitationType}
                     size={24}
                   />
-                  <AppText style={styles.stripTemp}>{temperatureText(slot.temperature, 0)}</AppText>
+                  {/* "지금" 칸은 예보값이 아니라 큰 기온(실황)과 같게 — 한 화면에 "지금"이 두 값이면 틀려 보인다 */}
+                  <AppText style={styles.stripTemp}>
+                    {temperatureText((isNow ? observation.temperature : null) ?? slot.temperature, 0)}
+                  </AppText>
                 </View>
               );
             })}

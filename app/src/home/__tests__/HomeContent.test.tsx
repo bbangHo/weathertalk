@@ -188,6 +188,19 @@ describe('날씨 카드(A′)', () => {
     renderHome(homeView());
     expect(within(screen.getByTestId('current-weather-hourly-strip')).getByText('22시')).toBeTruthy();
   });
+
+  it('"지금" 칸 기온은 큰 기온과 같고, 큰 기온이 없으면 예보값을 쓴다', () => {
+    jest.useFakeTimers({ now: new Date('2026-10-15T13:00:00Z') });
+    renderHome(homeView());
+    const strip = within(screen.getByTestId('current-weather-hourly-strip'));
+    expect(strip.getByText('지금')).toBeTruthy();
+    expect(strip.getByText('18°')).toBeTruthy();
+    expect(strip.queryByText('15°')).toBeNull();
+    screen.unmount();
+
+    renderHome(currentWith({ temperature: null }));
+    expect(within(screen.getByTestId('current-weather-hourly-strip')).getByText('15°')).toBeTruthy();
+  });
 });
 
 describe('시간별 예보', () => {
