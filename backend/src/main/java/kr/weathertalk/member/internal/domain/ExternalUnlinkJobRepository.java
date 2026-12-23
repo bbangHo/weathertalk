@@ -28,4 +28,10 @@ public interface ExternalUnlinkJobRepository extends JpaRepository<ExternalUnlin
 			+ "and j.credential is not null and j.createdAt < :before")
 	int purgeFailedCredentials(Instant before);
 
+	/** 끝난 작업 기록은 제공자 계정 식별값을 담고 있어 보관 기한이 지나면 지운다. */
+	@Modifying
+	@Query("delete from ExternalUnlinkJob j where j.status <> kr.weathertalk.member.internal.domain.ExternalUnlinkJob.Status.PENDING "
+			+ "and j.completedAt <= :before")
+	int deleteFinished(Instant before);
+
 }
