@@ -69,7 +69,8 @@ class AuthController {
 	 * @param token 카카오 접근 토큰 / 애플 identity token / 구글 ID 토큰 / 앱인토스 식별키 인증 코드
 	 * @param authorizationCode 애플 인가 코드·구글 서버 인가 코드(연결 해제용 자격 획득, 선택)
 	 */
-	record LoginRequest(@NotNull AuthProvider provider, @NotBlank String token, String authorizationCode) {
+	record LoginRequest(@NotNull AuthProvider provider, @NotBlank String token, String authorizationCode,
+			Boolean restore) {
 
 		@Override
 		public String toString() {
@@ -104,7 +105,8 @@ class AuthController {
 			throw new DomainException(ErrorCode.INVALID_REQUEST, "지원하지 않는 로그인 제공자입니다.");
 		}
 		return LoginResponse.from(authService
-			.login(new ProviderCredential(request.provider(), request.token(), request.authorizationCode(), null)));
+			.login(new ProviderCredential(request.provider(), request.token(), request.authorizationCode(), null),
+				Boolean.TRUE.equals(request.restore())));
 	}
 
 	/**

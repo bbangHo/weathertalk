@@ -22,7 +22,7 @@ class DevLoginController {
 	 * @param providerUserId 임의 고유 ID(제공자 고유 ID 흉내)
 	 * @param email 흉내 이메일(선택)
 	 */
-	record DevLoginRequest(String providerUserId, String email) {
+	record DevLoginRequest(String providerUserId, String email, Boolean restore) {
 	}
 
 	private final AuthService authService;
@@ -34,7 +34,8 @@ class DevLoginController {
 	@PostMapping("/api/v1/dev/login")
 	LoginResponse login(@RequestBody DevLoginRequest request) {
 		return LoginResponse.from(authService
-			.login(new ProviderCredential(AuthProvider.DEV, request.providerUserId(), null, request.email())));
+			.login(new ProviderCredential(AuthProvider.DEV, request.providerUserId(), null, request.email()),
+				Boolean.TRUE.equals(request.restore())));
 	}
 
 }
