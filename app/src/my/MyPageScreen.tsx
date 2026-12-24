@@ -554,7 +554,7 @@ function AccountActions({ signOutDeps }: { signOutDeps?: SignOutDeps }) {
           setBusy(true);
           try {
             await performWithdraw(signOutDeps);
-            Alert.alert('탈퇴했어요', WITHDRAW_DONE);
+            Alert.alert('탈퇴했어요', WITHDRAW_DONE, [{ text: '확인' }]);
           } catch (cause) {
             // 인증 만료로 이미 비회원이 됐다면 가입 시트 대신 사유만 보여준다.
             setError(

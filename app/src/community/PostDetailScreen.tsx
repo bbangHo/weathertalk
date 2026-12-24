@@ -269,7 +269,11 @@ export function PostDetailScreen({
               </View>
             ) : (
               <View style={styles.actions}>
-                <ModerationActions target="posts" id={post.postId} onBlocked={() => afterBlock().then(onGone)} />
+                <ModerationActions target="posts" id={post.postId} onBlocked={() => {
+                    // 먼저 떠난다. 갱신부터 하면 "삭제된 글"이 비친다
+                    onGone();
+                    afterBlock();
+                  }} />
                 {isAdmin ? (
                   <Pressable
                     accessibilityRole="button"
