@@ -409,6 +409,17 @@ function Editor({ mode }: { mode: Mode }) {
           </Pressable>
         }
       />
+      {/* 내용 맨 아래에 두면 키보드에 가려 스크롤 밖 머리 아래에 둔다 */}
+      {error || needsMine ? (
+        <View style={styles.failure}>
+          {error ? (
+            <AppText tone="danger" accessibilityRole="alert" testID="editor-error">
+              {error}
+            </AppText>
+          ) : null}
+          {needsMine ? <PickMine /> : null}
+        </View>
+      ) : null}
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.where}>
           <Ionicons name="location" size={16} color={colors.primaryText} />
@@ -533,13 +544,6 @@ function Editor({ mode }: { mode: Mode }) {
             체감 기록을 남길 때 &apos;글로도 남기기&apos;를 켜면 글에 함께 붙일 수 있어요
           </AppText>
         )}
-
-        {error ? (
-          <AppText tone="danger" accessibilityRole="alert" testID="editor-error">
-            {error}
-          </AppText>
-        ) : null}
-        {needsMine ? <PickMine /> : null}
       </ScrollView>
     </View>
   );
@@ -551,6 +555,7 @@ const styles = StyleSheet.create({
   loading: { marginTop: spacing.xl },
   content: { padding: spacing.lg, gap: spacing.md },
   submit: { color: colors.primaryText },
+  failure: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, gap: spacing.sm },
   where: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   whereText: { flex: 1, color: colors.primaryText },
   // A′: 테두리 없는 입력(흰 바탕 그대로)
