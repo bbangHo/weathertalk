@@ -40,7 +40,7 @@ export function ModerationActions({
       if (isApiError(error, ErrorCodes.SIGNUP_REQUIRED)) {
         return;
       }
-      Alert.alert((isApiError(error) && error.detail) || '처리하지 못했어요. 다시 시도해 주세요.');
+      Alert.alert((isApiError(error) && error.detail) || '처리하지 못했어요. 다시 시도해 주세요.', undefined, [{ text: '확인' }]);
     }
   };
 
@@ -76,7 +76,7 @@ export function ModerationActions({
                   setOpen(false);
                   run(
                     () => reportContent(api, target, id, reason),
-                    () => Alert.alert(REPORT_DONE),
+                    () => Alert.alert(REPORT_DONE, undefined, [{ text: '확인' }]),
                   );
                 }}
               />

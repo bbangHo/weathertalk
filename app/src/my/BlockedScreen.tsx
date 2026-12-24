@@ -28,7 +28,7 @@ export function BlockedScreen() {
       await queryClient.invalidateQueries({ queryKey: queryKeys.me.blocks() });
       await invalidatePostLists(queryClient);
     } catch {
-      Alert.alert('해제하지 못했어요. 다시 시도해 주세요.');
+      Alert.alert('해제하지 못했어요. 다시 시도해 주세요.', undefined, [{ text: '확인' }]);
     }
   };
 
