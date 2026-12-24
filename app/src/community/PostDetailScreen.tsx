@@ -8,7 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { HeaderHeightContext } from 'expo-router/react-navigation';
 import { forwardRef, useContext, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
@@ -33,6 +33,7 @@ import { useLikeAction } from './likes';
 import { ModerationActions } from './ModerationActions';
 import { invalidatePostLists } from './postCache';
 import type { CommentView, PostImage } from './types';
+import { useKeyboardOverlap } from './useKeyboardOverlap';
 
 export const POST_DELETED = '삭제된 글이에요';
 export const DELETED_COMMENT = '삭제된 댓글';
@@ -85,6 +86,7 @@ export function PostDetailScreen({
   const [pulling, setPulling] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
+  const keyboardOverlap = useKeyboardOverlap();
   const commentsY = useRef<number | null>(null);
   const scrolled = useRef(false);
   const composerRef = useRef<ComposerHandle>(null);
@@ -220,7 +222,11 @@ export function PostDetailScreen({
 
   return (
     // edge-to-edge에서는 창이 키보드만큼 줄지 않아 직접 올려야 댓글 입력칸이 보인다
-    <KeyboardAvoidingView style={styles.root} behavior="padding" keyboardVerticalOffset={headerHeight}>
+    <KeyboardAvoidingView
+      style={[styles.root, { paddingBottom: keyboardOverlap }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={headerHeight}
+    >
     <SafeAreaView style={[styles.root, wide && styles.rootWide]} edges={['left', 'right', 'bottom']}>
       <ScrollView
         ref={scrollRef}
