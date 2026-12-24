@@ -6,17 +6,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { HeaderHeightContext } from 'expo-router/react-navigation';
+import { forwardRef, useContext, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
@@ -92,6 +84,7 @@ export function PostDetailScreen({
   const [message, setMessage] = useState<string | null>(null);
   const [pulling, setPulling] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
+  const headerHeight = useContext(HeaderHeightContext) ?? 0;
   const commentsY = useRef<number | null>(null);
   const scrolled = useRef(false);
   const composerRef = useRef<ComposerHandle>(null);
@@ -226,6 +219,8 @@ export function PostDetailScreen({
     ]);
 
   return (
+    // edge-to-edge에서는 창이 키보드만큼 줄지 않아 직접 올려야 댓글 입력칸이 보인다
+    <KeyboardAvoidingView style={styles.root} behavior="padding" keyboardVerticalOffset={headerHeight}>
     <SafeAreaView style={[styles.root, wide && styles.rootWide]} edges={['left', 'right', 'bottom']}>
       <ScrollView
         ref={scrollRef}
@@ -260,7 +255,7 @@ export function PostDetailScreen({
           <View style={styles.row}>
             <LikeButton post={post} pending={likes.isPending(post.postId)} onPress={() => likes.toggle(post)} icon />
             {post.mine ? (
-              <View style={styles.row}>
+              <View style={styles.actions}>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => router.push(routes.postEditor({ postId }))}
@@ -273,7 +268,7 @@ export function PostDetailScreen({
                 </Pressable>
               </View>
             ) : (
-              <View style={styles.row}>
+              <View style={styles.actions}>
                 <ModerationActions target="posts" id={post.postId} onBlocked={() => afterBlock().then(onGone)} />
                 {isAdmin ? (
                   <Pressable
@@ -357,6 +352,7 @@ export function PostDetailScreen({
         </Pressable>
       </Modal>
     </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -576,6 +572,7 @@ const styles = StyleSheet.create({
   // A′: 글은 흰 카드(모서리 24 · 안쪽 20)
   postCard: { backgroundColor: colors.surface, borderRadius: radii.lg, padding: spacing.card, gap: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap' },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   comments: { gap: spacing.sm, marginTop: spacing.sm },
   commentsTitle: { fontWeight: '700', paddingHorizontal: spacing.sm },
   commentsCard: {

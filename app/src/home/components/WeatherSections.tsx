@@ -195,6 +195,9 @@ function CurrentWeatherBody({
   const [expanded, setExpanded] = useState(false);
   const nextSlots = (hourly?.slots ?? []).slice(0, 6);
   const sky = skyPhrase(observation);
+  // 관측 기온이 예보를 넘으면 "현재 7° · 최고 6°"처럼 어긋나 보여 관측값까지 넓힌다
+  const widen = (pick: (...values: number[]) => number, forecast: number | null) =>
+    forecast === null || observation.temperature === null ? forecast : pick(forecast, observation.temperature);
   const todayDate = kstToday();
   const hourNow = kstHour();
   return (
@@ -209,9 +212,9 @@ function CurrentWeatherBody({
           </AppText>
           {today ? (
             <View style={styles.hiLo} testID="today-hi-lo">
-              <AppText style={styles.hiLoText}>{`최고 ${temperatureText(today.maxTemperature, 0)}`}</AppText>
+              <AppText style={styles.hiLoText}>{`최고 ${temperatureText(widen(Math.max, today.maxTemperature), 0)}`}</AppText>
               <AppText tone="secondary" style={styles.hiLoText}>
-                {`최저 ${temperatureText(today.minTemperature, 0)}`}
+                {`최저 ${temperatureText(widen(Math.min, today.minTemperature), 0)}`}
               </AppText>
             </View>
           ) : null}
