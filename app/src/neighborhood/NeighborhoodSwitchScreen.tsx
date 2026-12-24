@@ -583,12 +583,19 @@ const styles = StyleSheet.create({
   addPressed: { opacity: 0.7 },
   addText: { color: colors.primaryText },
   // 별칭 시트: 회색 시트 위 흰 입력칸
-  modalRoot: { flex: 1, justifyContent: 'flex-end' },
+  // 안드로이드 팝업 창에서는 키보드 높이를 알 수 없어 아래 시트가 통째로 가린다. 위쪽에 띄운다
+  modalRoot: {
+    flex: 1,
+    justifyContent: Platform.OS === 'android' ? 'flex-start' : 'flex-end',
+    paddingTop: Platform.OS === 'android' ? 64 : 0,
+  },
   scrim: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.scrim },
   sheet: {
     backgroundColor: colors.background,
     borderTopLeftRadius: radii.xl,
     borderTopRightRadius: radii.xl,
+    borderBottomLeftRadius: Platform.OS === 'android' ? radii.xl : 0,
+    borderBottomRightRadius: Platform.OS === 'android' ? radii.xl : 0,
     padding: spacing.lg,
     paddingBottom: spacing.xxl,
     gap: spacing.md,
