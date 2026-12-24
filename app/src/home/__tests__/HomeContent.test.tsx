@@ -170,6 +170,12 @@ describe('날씨 카드(A′)', () => {
     expect(hiLo.getByText('최저 10°')).toBeTruthy();
   });
 
+  it('관측 기온이 예보 최고를 넘으면 최고를 관측 기온으로 보여준다', () => {
+    jest.useFakeTimers({ now: new Date('2026-10-15T03:00:00Z') });
+    renderHome(currentWith({ temperature: 23 }));
+    expect(within(screen.getByTestId('today-hi-lo')).getByText('최고 23°')).toBeTruthy();
+  });
+
   it('오늘이 아닌 날짜뿐이면 최고·최저 줄이 없다', () => {
     jest.useFakeTimers({ now: new Date('2026-10-20T03:00:00Z') });
     renderHome(homeView());

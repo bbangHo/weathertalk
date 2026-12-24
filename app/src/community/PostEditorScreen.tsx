@@ -361,7 +361,8 @@ function Editor({ mode }: { mode: Mode }) {
       await postDraftStore.clear().catch(() => undefined);
       await invalidatePostLists(queryClient).catch(() => undefined);
       leaving.current = true;
-      router.replace(routes.postDetail(created.postId));
+      // 목록을 밑에 깔아야 상세에 뒤로 버튼이 생긴다
+      router.replace(routes.postDetail(created.postId), { withAnchor: true });
     } catch (cause) {
       await saveDraft();
       if (await writeGate.handleWriteError(cause, action)) {
