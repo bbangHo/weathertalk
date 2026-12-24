@@ -24,6 +24,11 @@ export async function setMemberCurrentNeighborhood(api: ApiClient, neighborhoodI
   return response.neighborhood ? toSummary(response.neighborhood) : null;
 }
 
+/** 회원: 서버에 저장한 현재 동네. 없으면 null. */
+export function getMemberCurrentNeighborhood(api: ApiClient): Promise<CurrentNeighborhoodResponse> {
+  return api.get<CurrentNeighborhoodResponse>('/api/v1/members/me/current-neighborhood');
+}
+
 export async function searchNeighborhoods(
   api: ApiClient,
   keyword: string,
