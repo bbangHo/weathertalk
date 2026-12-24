@@ -5,7 +5,7 @@ import { api } from '@/api';
 import type { ApiClient } from '@/api/client';
 import { getAppParams } from '@/config/appParams';
 import { syncDevice } from '@/device/deviceSync';
-import { setMemberCurrentNeighborhood } from '@/neighborhood/api';
+import { getMemberCurrentNeighborhood, setMemberCurrentNeighborhood } from '@/neighborhood/api';
 import { mergeGuestInterests, type MergeOutcome } from '@/neighborhood/interests';
 import { viewingStore } from '@/neighborhood/viewingStore';
 import { sessionStore } from '@/session/sessionStore';
@@ -68,11 +68,16 @@ export function defaultPostLoginDeps(client: ApiClient = api): PostLoginDeps {
     mergeInterests: () => mergeGuestInterests(client, getAppParams().maxInterestNeighborhoods),
     // 신규 가입은 민감도 단계의 기본 선택으로만 쓰고, 기존 회원은 버린다 — 어느 쪽이든 완료 후 지운다(§6.1).
     clearGuestSensitivity: () => generalStore.remove('guestTemperatureSensitivity'),
-    // 기기에서 고른 내 동네가 있으면 계정에도 맞춘다. 없으면 서버 값을 그대로 둔다.
+    // 기기에서 고른 내 동네가 있으면 계정에 맞추고, 없으면(로그아웃 뒤·새 기기) 계정의 내 동네를 가져온다.
     syncMine: async () => {
       const mine = viewingStore.getState().current;
       if (mine) {
         await setMemberCurrentNeighborhood(client, mine.neighborhoodId);
+        return;
+      }
+      const saved = await getMemberCurrentNeighborhood(client);
+      if (saved.neighborhood) {
+        await viewingStore.applyJudgement(saved.neighborhood.id, saved.confirmedAt ?? new Date().toISOString());
       }
     },
     onMember: (member) => termsStatus.update(member.termsReagreementRequired, member.termsToReagree),
