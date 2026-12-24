@@ -195,7 +195,7 @@ describe('새 글 작성', () => {
     fireEvent.changeText(screen.getByTestId('editor-body'), ' 비 와요 ');
     fireEvent.press(screen.getByTestId('editor-submit'));
 
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/community/new1'));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/community/new1', { withAnchor: true }));
     expect(apiPaths(calls)).toEqual([
       'POST /api/v1/community/images',
       'POST /api/v1/community/images/img1/complete',
