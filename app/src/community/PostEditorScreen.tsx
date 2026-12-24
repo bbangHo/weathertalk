@@ -31,6 +31,7 @@ import { checkBody } from './format';
 import { convertToJpeg, ImageUploadError, pickImages, uploadImage } from './imageUpload';
 import { invalidatePostLists } from './postCache';
 import type { AttachedFeelingRecord, PostSummary } from './types';
+import { useKeyboardOverlap } from './useKeyboardOverlap';
 
 export const EDITOR_ROUTE = '/post-editor';
 export const POST_LOCATION_UNAVAILABLE = '내 동네를 골라야 글을 올릴 수 있어요';
@@ -100,6 +101,7 @@ function Editor({ mode }: { mode: Mode }) {
   const queryClient = useQueryClient();
   const navigation = useNavigation();
   const viewing = useViewingState();
+  const keyboardOverlap = useKeyboardOverlap({ underTabBar: false });
   const key = useIdempotencyKey();
   const params = getAppParams();
   const isEdit = mode.kind === 'edit';
@@ -383,7 +385,7 @@ function Editor({ mode }: { mode: Mode }) {
 
   // A′: 흰 바탕 한 장. 올리기는 머리 오른쪽, 사진은 카메라 칸, 체감 기록 첨부는 스위치
   return (
-    <View style={styles.page}>
+    <View style={[styles.page, { paddingBottom: keyboardOverlap }]}>
       <ModalHeader
         title={isEdit ? '글 고치기' : '글쓰기'}
         right={
