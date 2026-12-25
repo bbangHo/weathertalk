@@ -67,20 +67,27 @@ class SensitivityFeelingDeriver {
 	}
 
 	SensitivityFeelings deriveAll(NeighborhoodId neighborhoodId, Instant at) {
-		return derive(neighborhoodId, List.of(TemperatureSensitivity.values()), at);
+		return derive(neighborhoodId, List.of(TemperatureSensitivity.values()), at, null);
+	}
+
+	/** 현재 시각 3그룹. 기상값은 주어진 현재 관측을 쓰고 다시 조회하지 않는다. */
+	SensitivityFeelings deriveAllNow(NeighborhoodId neighborhoodId, CurrentObservation current) {
+		return derive(neighborhoodId, List.of(TemperatureSensitivity.values()), null, current);
 	}
 
 	Optional<SensitivityFeeling> derive(NeighborhoodId neighborhoodId, TemperatureSensitivity sensitivity, Instant at) {
-		return derive(neighborhoodId, List.of(sensitivity), at).find(sensitivity);
+		return derive(neighborhoodId, List.of(sensitivity), at, null).find(sensitivity);
 	}
 
+	/** @param current 현재 시각 산출에 쓸 현재 관측. null이면 기상값을 조회한다 */
 	private SensitivityFeelings derive(NeighborhoodId neighborhoodId, List<TemperatureSensitivity> sensitivities,
-			Instant at) {
+			Instant at, CurrentObservation current) {
 		Instant now = clock.instant();
 		Basis basis = basis(at == null ? now : at, now);
 		NeighborhoodFeelingAggregator.Aggregation aggregation = basis.kind() == TimeKind.FUTURE ? null
 				: aggregator.aggregate(neighborhoodId, basis.windowEnd());
-		WeatherValues weather = weather(neighborhoodId, basis, now);
+		WeatherValues weather = current != null && basis.kind() == TimeKind.CURRENT ? of(current)
+				: weather(neighborhoodId, basis, now);
 		List<SensitivityFeeling> results = new ArrayList<>();
 		for (TemperatureSensitivity sensitivity : sensitivities) {
 			derive(neighborhoodId, sensitivity, basis, aggregation, weather, now).ifPresent(results::add);

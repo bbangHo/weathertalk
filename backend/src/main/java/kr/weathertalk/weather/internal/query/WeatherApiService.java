@@ -98,7 +98,12 @@ class WeatherApiService implements WeatherApi {
 
 	@Override
 	public ForecastDivergence findForecastDivergence(NeighborhoodId neighborhoodId) {
-		return divergence.judge(neighborhood(neighborhoodId));
+		return divergence.judge(neighborhood(neighborhoodId), null);
+	}
+
+	@Override
+	public ForecastDivergence findForecastDivergence(NeighborhoodId neighborhoodId, CurrentObservation current) {
+		return divergence.judge(neighborhood(neighborhoodId), current);
 	}
 
 	private Neighborhood neighborhood(NeighborhoodId id) {

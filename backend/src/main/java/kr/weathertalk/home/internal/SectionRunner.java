@@ -43,6 +43,14 @@ public class SectionRunner implements AutoCloseable {
 			.handle((value, error) -> toSection(name, value, error, isEmpty));
 	}
 
+	/**
+	 * 여러 섹션이 함께 쓰는 조회를 한 번만 실행한다. 섹션이 아니므로 시간 제한·상태가 없다 — 이 값을 기다리는 섹션마다
+	 * {@link #start}의 시간 제한이 따로 걸린다.
+	 */
+	public <T> CompletableFuture<T> share(Supplier<T> query) {
+		return CompletableFuture.supplyAsync(query, executor);
+	}
+
 	/** 선행 섹션 결과가 있어야 조회할 수 있는 섹션. 선행이 실패면 조회하지 않고 PREREQUISITE_FAILED. */
 	public <P, T> CompletableFuture<HomeSection<T>> after(String name, CompletableFuture<HomeSection<P>> prerequisite,
 			Function<P, T> query, Predicate<T> isEmpty) {
