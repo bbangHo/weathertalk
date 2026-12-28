@@ -21,7 +21,7 @@ type Choice = { label: string; description: string; icon: IconName; color: strin
 const CHOICES: readonly Choice[] = [
   {
     label: '체감 기록',
-    description: '지금 느끼는 날씨를 남겨요',
+    description: '지금 느끼는 온도를 남겨요 · 10초',
     icon: 'thermometer-outline',
     color: colors.primary,
     tint: colors.primarySoft,
@@ -29,15 +29,15 @@ const CHOICES: readonly Choice[] = [
   },
   {
     label: '현장 제보',
-    description: '비·맑음·미세먼지 같은 지금 상태를 알려요',
+    description: '비·눈·미세먼지를 바로 알려요',
     icon: 'megaphone-outline',
     color: colors.warning,
     tint: colors.warningSoft,
     href: routes.fieldReport(),
   },
   {
-    label: '글쓰기',
-    description: '우리 동네에 글을 남겨요',
+    label: '동네 글쓰기',
+    description: '이웃과 이야기를 나눠요',
     icon: 'create-outline',
     color: colors.textSecondary,
     tint: colors.background,
