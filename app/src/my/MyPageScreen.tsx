@@ -387,7 +387,7 @@ function MyPostsPreview() {
   const items = posts.data?.items ?? [];
   return (
     <Card testID="my-posts-preview">
-      <SectionHeader title="내가 쓴 글" onMore={() => router.push(routes.myPosts())} moreTestID="my-posts-more" />
+      <SectionHeader title="내 글" onMore={() => router.push(routes.myPosts())} moreTestID="my-posts-more" />
       {posts.isPending ? <ActivityIndicator color={colors.primary} /> : null}
       {posts.isError ? (
         <SectionState status="failed" failedMessage="글을 불러오지 못했어요" onRetry={() => posts.refetch()} />
