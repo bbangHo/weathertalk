@@ -99,7 +99,7 @@ function memberServer(overrides: (call: FakeCall) => Response | null = () => nul
       case '/api/v1/members/me/calibration-offer':
         return jsonResponse(200, { offer: null });
       case '/api/v1/members/me/posts':
-        return jsonResponse(200, page([post('p1', { body: '내 글' })]));
+        return jsonResponse(200, page([post('p1', { body: '내가 올린 예시' })]));
       case '/api/v1/members/me/feeling-records':
         return jsonResponse(200, RECORDS);
       default:
@@ -181,7 +181,7 @@ describe('회원 마이페이지', () => {
     expect(screen.getByText('바꿔도 이전 체감 기록은 그대로 남아요')).toBeTruthy();
     expect(screen.getByTestId('account-KAKAO')).toBeTruthy();
     expect(screen.getByTestId('account-GOOGLE')).toBeTruthy();
-    expect(await screen.findByText('내 글')).toBeTruthy();
+    expect(await screen.findByText('내가 올린 예시')).toBeTruthy();
     expect(await screen.findByText('기록이 조금 더 모이면 알려 드릴게요')).toBeTruthy();
     expect(screen.getByTestId('feeling-record-rec-1')).toBeTruthy();
     expect(screen.queryByTestId('guest-signup-card')).toBeNull();
@@ -335,7 +335,7 @@ describe('SCR-13·14', () => {
   it('내가 쓴 글 카드는 동네와 함께 보이고 상세로 간다', async () => {
     memberServer();
     renderWithClient(<MyPostsScreen />);
-    expect(await screen.findByText('내 글')).toBeTruthy();
+    expect(await screen.findByText('내가 올린 예시')).toBeTruthy();
     fireEvent.press(screen.getByTestId('my-post-p1'));
     expect(mockRouter.push).toHaveBeenCalledWith('/community/p1');
   });
