@@ -46,7 +46,7 @@ export function WelcomeScreen() {
               </AppText>
             </View>
           </View>
-          <AppText variant="largeTitle">우리 동네 사람들은 지금 날씨를 어떻게 느낄까요?</AppText>
+          <AppText variant="largeTitle">{'우리 동네 사람들은\n지금 날씨를 어떻게\n느낄까요?'}</AppText>
           <AppText tone="secondary">
             동네 날씨와 함께, 나처럼 더위·추위를 타는 이웃이 지금 어떻게 느끼는지 보여 드려요.
           </AppText>

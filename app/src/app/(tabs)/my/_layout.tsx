@@ -15,7 +15,7 @@ export default function MyStackLayout() {
       <Stack.Screen name="notifications" options={{ title: '알림' }} />
       <Stack.Screen name="interest-neighborhoods" options={{ title: '관심 동네' }} />
       <Stack.Screen name="blocks" options={{ title: '차단한 이웃' }} />
-      <Stack.Screen name="posts" options={{ title: '내가 쓴 글' }} />
+      <Stack.Screen name="posts" options={{ title: '내 글' }} />
       <Stack.Screen name="feeling-records" options={{ title: '내 체감 기록' }} />
     </Stack>
   );
