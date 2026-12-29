@@ -60,7 +60,7 @@
     "test": "jest --ci",
     "lint": "expo lint",
     "web:ait": "cross-env APP_TARGET=ait AIT_DEVTOOLS=1 expo start --web",
-    "build:ait": "cross-env APP_TARGET=ait expo export -p web --clear && ait build",
+    "build:ait": "cross-env APP_TARGET=ait expo export -p web --clear && node scripts/strip-eval.js && ait build",
     "deploy:ait": "ait deploy"
   },
   "private": true,
