@@ -22,6 +22,7 @@ import { codePointLength } from '@/community/format';
 import { getAppParams } from '@/config/appParams';
 import { LOCATION_VIEW_HINT, LOCATION_VIEW_TITLE, viewCurrentLocation } from '@/location/viewLocation';
 import { routes } from '@/navigation/routes';
+import { useCloseOnBack } from '@/platform/useCloseOnBack';
 import { colors, radii, shadows, spacing } from '@/theme';
 
 import { useInterestNeighborhoods, useNeighborhoodDetail } from './hooks';
@@ -282,6 +283,7 @@ function AliasSheet({
   onSave: (alias: string | null) => Promise<void>;
 }) {
   const [text, setText] = useState(neighborhood.alias ?? '');
+  useCloseOnBack(true, onClose);
   const max = getAppParams().interestAliasMaxLength;
   const length = codePointLength(text.trim());
   const tooLong = length > max;
