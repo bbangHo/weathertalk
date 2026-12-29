@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui';
 import { useNeighborhoodDetail } from '@/neighborhood/hooks';
 import { useViewingState } from '@/neighborhood/viewingStore';
+import { useCloseOnBack } from '@/platform/useCloseOnBack';
 import { routes } from '@/navigation/routes';
 import { colors, radii, spacing } from '@/theme';
 
@@ -48,6 +49,7 @@ const CHOICES: readonly Choice[] = [
 /** wide: 넓은 화면 사이드바용 파란 버튼. 선택 시트도 아래 시트 대신 가운데 창으로 연다. */
 export function LeaveTabButton({ wide = false }: { wide?: boolean }) {
   const [open, setOpen] = useState(false);
+  useCloseOnBack(open, () => setOpen(false));
   const insets = useSafeAreaInsets();
   const viewing = useViewingState();
   const currentName = useNeighborhoodDetail(viewing.current?.neighborhoodId ?? null).data?.eupmyeondongName ?? null;

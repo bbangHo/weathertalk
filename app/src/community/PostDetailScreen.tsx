@@ -21,6 +21,7 @@ import { routes } from '@/navigation/routes';
 import { useRestoredAction } from '@/pending/pendingAction';
 import { writeGate } from '@/pending/writeGate';
 import { Alert } from '@/platform/alert';
+import { useCloseOnBack } from '@/platform/useCloseOnBack';
 import { useWideLayout } from '@/platform/wideLayout';
 import { queryKeys } from '@/query/queryKeys';
 import { useSession } from '@/session/useSession';
@@ -82,6 +83,7 @@ export function PostDetailScreen({
   const [more, setMore] = useState<{ base: number; items: CommentView[]; nextCursor: string | null } | null>(null);
   const [moreError, setMoreError] = useState(false);
   const [viewer, setViewer] = useState<PostImage | null>(null);
+  useCloseOnBack(viewer !== null, () => setViewer(null));
   const [message, setMessage] = useState<string | null>(null);
   const [pulling, setPulling] = useState(false);
   const scrollRef = useRef<ScrollView>(null);

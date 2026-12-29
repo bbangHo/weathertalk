@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
+import { useCloseOnBack } from '@/platform/useCloseOnBack';
 import { colors, radii, spacing } from '@/theme';
 
 type AlertButton = { text?: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void };
@@ -40,10 +41,12 @@ export function AlertHost() {
     button?.onPress?.();
   };
 
+  const cancel = current?.buttons.find((b) => b.style === 'cancel');
+  useCloseOnBack(current !== null, () => close(cancel));
+
   if (!current) {
     return null;
   }
-  const cancel = current.buttons.find((b) => b.style === 'cancel');
   return (
     <Modal transparent visible animationType="fade" onRequestClose={() => close(cancel)}>
       <View style={styles.backdrop}>
