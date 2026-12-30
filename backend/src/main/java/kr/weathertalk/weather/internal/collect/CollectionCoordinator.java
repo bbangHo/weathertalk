@@ -2,7 +2,9 @@ package kr.weathertalk.weather.internal.collect;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -40,6 +42,13 @@ public class CollectionCoordinator {
 
 	}
 
+	/**
+	 * 수집 단위(종류:단위 키)별로 "저장분이 이 목표 발표 시각까지 있다"고 확인한 목표 시각. 목표 시각은 시각으로만 정해지고 저장분은
+	 * 새로워지기만 하므로, 같은 목표 안에서는 DB에 다시 묻지 않는다(현재 관측 조립마다 신선도 확인 SQL 4개를 치던 것을 없앤다).
+	 * 다른 인스턴스가 수집해도 틀리지 않는다 — 여기 없으면 DB로 확인할 뿐이다. 항목 수는 수집 단위 수가 상한이다.
+	 */
+	private final Map<String, Instant> freshTargets = new ConcurrentHashMap<>();
+
 	private final CollectStateRepository states;
 	private final CollectLock lock;
 	private final IssueTimes issueTimes;
@@ -64,7 +73,12 @@ public class CollectionCoordinator {
 			Consumer<Instant> collect, boolean preRefresh) {
 		Instant now = clock.instant();
 		Instant target = issueTimes.latest(kind, now);
+		String unit = kind + ":" + unitKey;
+		if (target.equals(freshTargets.get(unit))) {
+			return Outcome.ALREADY_FRESH;
+		}
 		if (isFresh(latestStored, target)) {
+			freshTargets.put(unit, target);
 			return Outcome.ALREADY_FRESH;
 		}
 		if (blocked(kind, states.find(kind, unitKey).orElse(null), target, now, preRefresh)) {
@@ -80,8 +94,17 @@ public class CollectionCoordinator {
 					|| blocked(kind, states.find(kind, unitKey).orElse(null), target, now, preRefresh)) {
 				return Outcome.ALREADY_FRESH;
 			}
-			return collect(kind, unitKey, target, latestStored, collect, now);
+			Outcome outcome = collect(kind, unitKey, target, latestStored, collect, now);
+			if (outcome == Outcome.COLLECTED) {
+				freshTargets.put(unit, target);
+			}
+			return outcome;
 		}
+	}
+
+	/** 저장분을 이 경로 밖에서 지웠을 때(테스트 초기화) 기억을 버린다. 운영에서는 부르지 않는다. */
+	public void forgetFreshness() {
+		freshTargets.clear();
 	}
 
 	private Outcome collect(CollectionKind kind, String unitKey, Instant target,

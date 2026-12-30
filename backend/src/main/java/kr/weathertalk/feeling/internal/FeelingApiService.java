@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -33,6 +34,7 @@ import kr.weathertalk.shared.Ids.MemberId;
 import kr.weathertalk.shared.Ids.NeighborhoodId;
 import kr.weathertalk.shared.error.DomainException;
 import kr.weathertalk.shared.error.ErrorCode;
+import kr.weathertalk.weather.CurrentObservation;
 
 /**
  * {@link FeelingApi} 구현 (FR-FEL-03·04·05·10·11).
@@ -89,7 +91,27 @@ class FeelingApiService implements FeelingApi {
 			Instant at) {
 		requireNeighborhood(neighborhoodId);
 		Instant today = at == null ? clock.instant() : at;
-		Optional<SensitivityFeeling> todayFeeling = deriver.derive(neighborhoodId, sensitivity, today);
+		return compare(neighborhoodId, sensitivity, today, deriver.derive(neighborhoodId, sensitivity, today));
+	}
+
+	@Override
+	public SensitivityFeelings findCurrentSensitivityFeelings(NeighborhoodId neighborhoodId, CurrentObservation current) {
+		requireNeighborhood(neighborhoodId);
+		return deriver.deriveAllNow(neighborhoodId, Objects.requireNonNull(current, "current"));
+	}
+
+	@Override
+	public YesterdayComparison compareTodayWithYesterday(NeighborhoodId neighborhoodId,
+			TemperatureSensitivity sensitivity, SensitivityFeelings today) {
+		requireNeighborhood(neighborhoodId);
+		Optional<SensitivityFeeling> todayFeeling = Objects.requireNonNull(today, "today").find(sensitivity);
+		// 어제 기준 시각 = 오늘 값을 산출한 시각 − 24시간(compareWithYesterday와 같은 기준)
+		Instant todayAt = todayFeeling.map(SensitivityFeeling::derivedAt).orElseGet(clock::instant);
+		return compare(neighborhoodId, sensitivity, todayAt, todayFeeling);
+	}
+
+	private YesterdayComparison compare(NeighborhoodId neighborhoodId, TemperatureSensitivity sensitivity,
+			Instant today, Optional<SensitivityFeeling> todayFeeling) {
 		Optional<SensitivityFeeling> yesterdayFeeling = deriver.derive(neighborhoodId, sensitivity,
 				today.minus(ONE_DAY));
 		if (todayFeeling.isEmpty() || yesterdayFeeling.isEmpty()) {

@@ -32,17 +32,19 @@ class NeighborhoodApiService implements NeighborhoodApi {
 	private final ActiveNeighborhoodQuery activeQuery;
 	private final NotificationSubscriptionCounter subscriptionCounter;
 	private final NeighborhoodProperties properties;
+	private final NeighborhoodCache cache;
 
 	NeighborhoodApiService(NeighborhoodRepository neighborhoods, CurrentNeighborhoodService currentService,
 			InterestNeighborhoodService interestService, ActiveNeighborhoodQuery activeQuery,
 			NotificationSubscriptionCounter subscriptionCounter,
-			NeighborhoodProperties properties) {
+			NeighborhoodProperties properties, NeighborhoodCache cache) {
 		this.neighborhoods = neighborhoods;
 		this.currentService = currentService;
 		this.interestService = interestService;
 		this.activeQuery = activeQuery;
 		this.subscriptionCounter = subscriptionCounter;
 		this.properties = properties;
+		this.cache = cache;
 	}
 
 	@Override
@@ -50,16 +52,15 @@ class NeighborhoodApiService implements NeighborhoodApi {
 		return currentService.confirm(memberId, neighborhoodId);
 	}
 
+	/** 메모리 캐시를 거친다({@link NeighborhoodCache}). 캐시 적중이면 DB 연결도 빌리지 않도록 트랜잭션을 걸지 않는다. */
 	@Override
-	@Transactional(readOnly = true)
 	public Optional<Neighborhood> findNeighborhood(NeighborhoodId id) {
-		return neighborhoods.findById(id.value());
+		return cache.find(id.value());
 	}
 
 	@Override
-	@Transactional(readOnly = true)
 	public Map<NeighborhoodId, Neighborhood> findNeighborhoods(Collection<NeighborhoodId> ids) {
-		return neighborhoods.findByIds(ids.stream().map(NeighborhoodId::value).distinct().toList())
+		return cache.findAll(ids.stream().map(NeighborhoodId::value).distinct().toList())
 			.stream()
 			.collect(Collectors.toMap(Neighborhood::id, Function.identity()));
 	}

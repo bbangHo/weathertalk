@@ -20,8 +20,11 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import kr.weathertalk.neighborhood.ForecastGrid;
+import kr.weathertalk.neighborhood.internal.NeighborhoodCache;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -61,12 +64,15 @@ public class NeighborhoodDatasetLoader {
 	private final NamedParameterJdbcTemplate batch;
 	private final JsonMapper json;
 	private final Clock clock;
+	private final NeighborhoodCache cache;
 
-	NeighborhoodDatasetLoader(JdbcClient jdbc, NamedParameterJdbcTemplate batch, JsonMapper json, Clock clock) {
+	NeighborhoodDatasetLoader(JdbcClient jdbc, NamedParameterJdbcTemplate batch, JsonMapper json, Clock clock,
+			NeighborhoodCache cache) {
 		this.jdbc = jdbc;
 		this.batch = batch;
 		this.json = json;
 		this.clock = clock;
+		this.cache = cache;
 	}
 
 	/** 경계 없이 대표점만으로 적재한다(기상청 자료 기본 형식). */
@@ -94,6 +100,13 @@ public class NeighborhoodDatasetLoader {
 		}
 
 		jdbc.sql("SELECT pg_advisory_xact_lock(:key)").param("key", LOAD_LOCK_KEY).query((rs, n) -> 1).single();
+		// 동네 조회 캐시는 커밋된 뒤에 비운다(커밋 전에 비우면 그사이 옛 값을 다시 담을 수 있다)
+		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+			@Override
+			public void afterCommit() {
+				cache.clear();
+			}
+		});
 		Map<String, Existing> existing = loadExisting();
 
 		List<String> added = new ArrayList<>();

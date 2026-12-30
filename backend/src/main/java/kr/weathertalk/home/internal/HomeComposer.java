@@ -97,15 +97,17 @@ class HomeComposer implements HomeApi {
 		PersonalBasis personal = personal(member, deviceSensitivity);
 		TemperatureSensitivity basis = personal.basisGroup();
 
+		// 현재 관측은 한 번만 조립해 현재 날씨·민감도별 체감·차이 배지가 같은 사본을 쓴다(섹션마다 다시 조립하면 홈 1건에 DB를 4배 친다)
+		CompletableFuture<CurrentObservation> observation = sections.share(() -> weatherApi.findCurrentObservation(id));
 		CompletableFuture<HomeSection<CurrentObservation>> currentWeather = sections.start("current-weather",
-				() -> weatherApi.findCurrentObservation(id), CurrentObservation::isEmpty);
+				observation::join, CurrentObservation::isEmpty);
 		CompletableFuture<HomeSection<HourlyForecast>> hourly = sections.start("hourly-forecast",
 				() -> weatherApi.findHourlyForecast(id, null), forecast -> forecast.slots().isEmpty());
 		CompletableFuture<HomeSection<DailyForecast>> daily = sections.start("daily-forecast",
 				() -> weatherApi.findDailyForecast(id), DailyForecast::isEmpty);
 
 		CompletableFuture<HomeSection<SensitivityFeelings>> feelings = sections.start("sensitivity-feelings",
-				() -> feelingApi.findSensitivityFeelings(id, null), f -> f.groups().isEmpty());
+				() -> feelingApi.findCurrentSensitivityFeelings(id, observation.join()), f -> f.groups().isEmpty());
 		CompletableFuture<HomeSection<FeedbackStatus>> feedback = member == null ? null
 				: sections.start("feedback-status",
 						() -> new FeedbackStatus(isCurrent,
@@ -118,7 +120,7 @@ class HomeComposer implements HomeApi {
 					.orElse(null),
 				o -> false);
 		CompletableFuture<HomeSection<YesterdayComparison>> yesterday = sections.after("yesterday-comparison",
-				feelings, f -> feelingApi.compareWithYesterday(id, basis, null), c -> !c.comparable());
+				feelings, f -> feelingApi.compareTodayWithYesterday(id, basis, f), c -> !c.comparable());
 		CompletableFuture<HomeSection<DepartureOutfit>> departure = device == null
 				? null
 				: sections.after("departure-outfit", feelings,
@@ -131,9 +133,9 @@ class HomeComposer implements HomeApi {
 					.toList(),
 				List::isEmpty);
 
-		// 차이 판정은 현재 날씨와 같은 수집 사본을 쓰므로 현재 날씨 섹션 뒤에 부른다(같은 수집을 두 섹션이 기다리지 않게)
+		// 차이 판정은 현재 날씨 섹션이 조립한 현재 관측을 그대로 쓴다(같은 사본, 다시 조립하지 않음)
 		CompletableFuture<HomeSection<ForecastDivergence>> divergence = sections.after("divergence", currentWeather,
-				c -> weatherApi.findForecastDivergence(id), d -> !d.hasBadge());
+				c -> weatherApi.findForecastDivergence(id, c), d -> !d.hasBadge());
 		CompletableFuture<HomeSection<CalibrationOffer>> calibration = member == null ? null
 				: sections.start("calibration-offer",
 						() -> feelingApi.findCalibrationOffer(member.memberId()).orElse(null), offer -> false);

@@ -51,4 +51,11 @@ public interface WeatherApi {
 	/** 예보 vs 주민 차이 조회 (FR-WEA-12). 판정은 weather만 한다. 제보 부족·기준 값 없음은 오류가 아니라 badge=false다. */
 	ForecastDivergence findForecastDivergence(NeighborhoodId neighborhoodId);
 
+	/**
+	 * 예보 vs 주민 차이 조회 (FR-WEA-12)를 호출자가 같은 요청에서 먼저 조회한 현재 관측으로 판정한다. 현재 관측을 다시 조립하지 않는다.
+	 *
+	 * @param current 같은 동네의 {@link #findCurrentObservation} 결과. null이면 {@link #findForecastDivergence(NeighborhoodId)}와 같다
+	 */
+	ForecastDivergence findForecastDivergence(NeighborhoodId neighborhoodId, CurrentObservation current);
+
 }

@@ -10,6 +10,7 @@ import kr.weathertalk.member.TemperatureSensitivity;
 import kr.weathertalk.shared.Ids.FeelingRecordId;
 import kr.weathertalk.shared.Ids.MemberId;
 import kr.weathertalk.shared.Ids.NeighborhoodId;
+import kr.weathertalk.weather.CurrentObservation;
 
 /**
  * feeling 모듈의 공개 인터페이스 (contracts.md §2.4). 다른 모듈은 이 타입으로만 feeling 기능을 사용한다.
@@ -37,6 +38,24 @@ public interface FeelingApi {
 	/** 어제와 비교 조회 (FR-FEL-05). */
 	YesterdayComparison compareWithYesterday(NeighborhoodId neighborhoodId, TemperatureSensitivity sensitivity,
 			Instant at);
+
+	/**
+	 * 민감도별 체감 3그룹 현재 시각 (FR-FEL-04)을 호출자가 같은 요청에서 먼저 조회한 현재 관측으로 산출한다.
+	 * {@code findSensitivityFeelings(id, null)}과 결과가 같고, 현재 관측을 다시 조회하지 않는다.
+	 *
+	 * @param current 같은 동네의 {@link kr.weathertalk.weather.WeatherApi#findCurrentObservation} 결과
+	 */
+	SensitivityFeelings findCurrentSensitivityFeelings(NeighborhoodId neighborhoodId, CurrentObservation current);
+
+	/**
+	 * 어제와 비교 (FR-FEL-05)를 호출자가 먼저 산출한 오늘 3그룹 체감으로 한다. {@code compareWithYesterday(id, sensitivity, null)}과
+	 * 결과가 같고, 오늘 값을 다시 산출하지 않는다.
+	 *
+	 * @param today 같은 동네의 현재 시각 3그룹 체감({@link #findCurrentSensitivityFeelings} 또는
+	 * {@code findSensitivityFeelings(id, null)} 결과)
+	 */
+	YesterdayComparison compareTodayWithYesterday(NeighborhoodId neighborhoodId, TemperatureSensitivity sensitivity,
+			SensitivityFeelings today);
 
 	/** 체감 기록 소유 확인 (FR-FEL-10). */
 	FeelingRecordOwnership checkOwnership(MemberId memberId, FeelingRecordId recordId);
