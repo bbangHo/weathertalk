@@ -6,7 +6,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   KeyboardAvoidingView,
-  Linking,
   Modal,
   PanResponder,
   Platform,
@@ -21,16 +20,10 @@ import { api } from '@/api';
 import { AppText, Button, SectionState } from '@/components/ui';
 import { codePointLength } from '@/community/format';
 import { getAppParams } from '@/config/appParams';
-import { getLocationPermission, requestLocationPermission } from '@/location/deviceLocation';
-import { confirmNeighborhood } from '@/location/confirmNeighborhood';
-import { LocationPreprompt } from '@/location/LocationPreprompt';
-import { adoptNeighborhood, judgeCurrentNeighborhood } from '@/location/judgeCurrentNeighborhood';
-import { canOfferLocationPreprompt, clearLocationDeclined, recordLocationDeclined } from '@/location/prepromptHistory';
+import { LOCATION_VIEW_HINT, LOCATION_VIEW_TITLE, viewCurrentLocation } from '@/location/viewLocation';
 import { routes } from '@/navigation/routes';
-import { sessionStore } from '@/session/sessionStore';
+import { useCloseOnBack } from '@/platform/useCloseOnBack';
 import { colors, radii, shadows, spacing } from '@/theme';
-
-import type { LocationPermission } from '@/entry/entryDecision';
 
 import { useInterestNeighborhoods, useNeighborhoodDetail } from './hooks';
 import { type NeighborhoodSummary, normalizeAlias } from './types';
@@ -73,11 +66,21 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
   };
 
   const [dragging, setDragging] = useState(false);
+  const locate = async () => {
+    setError(null);
+    const failure = await viewCurrentLocation();
+    if (failure) {
+      setError(failure);
+    } else {
+      close();
+    }
+  };
   const [renaming, setRenaming] = useState<NeighborhoodSummary | null>(null);
 
   // A′: 시트 제목(전환) · 현재 동네 · 관심 동네 묶음(끌어서 순서, 왼쪽으로 밀어 지우기) · 동네 추가
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content} scrollEnabled={!dragging}>
+      {mode === 'switch' ? <View style={styles.grabber} /> : null}
       {mode === 'switch' ? (
         <View style={styles.titleRow}>
           <AppText variant="title" style={styles.flex}>
@@ -88,15 +91,24 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
       ) : null}
 
       <AppText variant="caption" tone="secondary" style={styles.sectionTitle}>
-        현재 동네
+        내 동네
       </AppText>
-      <CurrentNeighborhoodRow
+      <MyNeighborhoodRow
         selectable={mode === 'switch'}
         isViewing={viewingId !== null && viewingId === viewing.current?.neighborhoodId}
         onChoose={choose}
       />
 
       {viewingIsSearched && mode === 'switch' ? <SearchedViewingRow neighborhoodId={viewingId} /> : null}
+
+      {mode === 'switch' ? (
+        <>
+          <Button title={LOCATION_VIEW_TITLE} variant="secondary" onPress={locate} testID="switch-locate" />
+          <AppText variant="caption" tone="secondary" style={styles.sectionTitle}>
+            {LOCATION_VIEW_HINT}
+          </AppText>
+        </>
+      ) : null}
 
       <View style={styles.sectionHeader}>
         <AppText variant="caption" tone="secondary" style={styles.sectionTitle}>
@@ -120,7 +132,14 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
           onRetry={() => interests.query.refetch()}
         />
       ) : interests.query.isPending ? null : list.length === 0 ? (
-        <SectionState status="empty" emptyMessage="자주 보는 동네를 추가해 보세요" />
+        <SectionState
+          status="empty"
+          icon="location-outline"
+          emptyMessage="자주 보는 동네를 추가해 보세요"
+          emptyAction={
+            <Button title="동네 추가" onPress={() => router.push(routes.neighborhoodSearch())} testID="interest-add" />
+          }
+        />
       ) : (
         <View style={styles.group}>
           {list.map((item, index) => (
@@ -147,6 +166,7 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
         </AppText>
       ) : null}
 
+      {interests.query.data?.length === 0 ? null : (
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: full || interests.query.isError }}
@@ -164,6 +184,7 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
           동네 추가
         </AppText>
       </Pressable>
+      )}
       {renaming ? (
         <AliasSheet
           neighborhood={renaming}
@@ -193,7 +214,7 @@ function EditToggle({ editing, onPress }: { editing: boolean; onPress: () => voi
   );
 }
 
-function CurrentNeighborhoodRow({
+function MyNeighborhoodRow({
   selectable,
   isViewing,
   onChoose,
@@ -202,107 +223,10 @@ function CurrentNeighborhoodRow({
   isViewing: boolean;
   onChoose: (id: string) => void;
 }) {
-  const viewing = useViewingState();
-  const [permission, setPermission] = useState<LocationPermission | null>(null);
-  const [canAskAgain, setCanAskAgain] = useState(true);
-  const [preprompt, setPreprompt] = useState(false);
-  const [suggest, setSuggest] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const currentId = viewing.current?.neighborhoodId ?? null;
-  const detail = useNeighborhoodDetail(permission === 'granted' ? currentId : null);
+  const currentId = useViewingState().current?.neighborhoodId ?? null;
+  const detail = useNeighborhoodDetail(currentId);
+  const change = () => router.push(routes.neighborhoodSearch());
 
-  useEffect(() => {
-    let alive = true;
-    Promise.all([getLocationPermission(), canOfferLocationPreprompt()])
-      .then(([result, offer]) => {
-        if (!alive) {
-          return;
-        }
-        setPermission(result.permission);
-        setCanAskAgain(result.canAskAgain);
-        setSuggest(result.permission !== 'granted' && offer);
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  const judge = async () => {
-    setMessage(null);
-    const result = await judgeCurrentNeighborhood();
-    if (result.status !== 'resolved') {
-      setMessage('현재 동네를 찾지 못했어요. 잠시 후 다시 시도해 주세요.');
-      return;
-    }
-    // 판정은 기기 안에서 끝났다. 확인한 뒤에만 현재·보는 동네를 바꾸고, 회원이면 동네 ID로 서버도 맞춘다(ADR 0009).
-    const { id, eupmyeondongName } = result.neighborhood;
-    if (
-      !(await confirmNeighborhood(`지금 위치는 ${eupmyeondongName}이에요`, '이 동네로 할까요?', '이 동네로 할게요'))
-    ) {
-      return;
-    }
-    const member = sessionStore.getState().status === 'member' ? { api } : null;
-    await adoptNeighborhood(viewingStore, id, member).catch(() =>
-      setMessage('현재 동네를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.'),
-    );
-  };
-
-  const enable = async () => {
-    setPreprompt(false);
-    const result = await requestLocationPermission();
-    setPermission(result.permission);
-    setCanAskAgain(result.canAskAgain);
-    if (result.permission === 'granted') {
-      await clearLocationDeclined().catch(() => undefined);
-      await judge();
-    } else {
-      await recordLocationDeclined().catch(() => undefined);
-      setMessage(result.canAskAgain ? '위치를 켜지 않았어요.' : '설정에서 위치 권한을 켜 주세요.');
-    }
-  };
-
-  const decline = async () => {
-    setPreprompt(false);
-    setSuggest(false);
-    await recordLocationDeclined().catch(() => undefined);
-  };
-
-  if (permission === null) {
-    return null;
-  }
-
-  if (permission !== 'granted') {
-    return (
-      <View style={styles.row} testID="current-row-off">
-        <View style={styles.rowText}>
-          <AppText variant="caption" tone="secondary">
-            현재 동네
-          </AppText>
-          <AppText>위치 사용 안 함</AppText>
-          {suggest ? (
-            <AppText variant="caption" tone="secondary">
-              위치를 켜면 지금 있는 동네 날씨를 바로 볼 수 있어요.
-            </AppText>
-          ) : null}
-        </View>
-        {preprompt ? (
-          <LocationPreprompt onAccept={enable} onDecline={decline} />
-        ) : canAskAgain ? (
-          <Button title="켜기" variant="secondary" onPress={() => setPreprompt(true)} testID="location-enable" />
-        ) : (
-          <Button title="설정 열기" variant="secondary" onPress={() => Linking.openSettings()} />
-        )}
-        {message ? (
-          <AppText variant="caption" tone="danger">
-            {message}
-          </AppText>
-        ) : null}
-      </View>
-    );
-  }
-
-  const name = detail.data?.eupmyeondongName;
   return (
     <Pressable
       accessibilityRole="button"
@@ -314,24 +238,19 @@ function CurrentNeighborhoodRow({
     >
       <View style={styles.head}>
         <View style={[styles.iconTile, styles.iconTileAccent]}>
-          <Ionicons name="navigate" size={20} color={colors.primary} />
+          <Ionicons name="home" size={20} color={colors.primary} />
         </View>
         <View style={styles.rowText}>
-          <AppText variant="button">{currentId === null ? '아직 찾지 못했어요' : (name ?? '불러오는 중')}</AppText>
-          {isViewing ? (
-            <AppText variant="caption" style={styles.viewingText}>
-              보는 중
-            </AppText>
-          ) : null}
-          {message ? (
-            <AppText variant="caption" tone="danger">
-              {message}
+          <AppText variant="button">{currentId === null ? '아직 고르지 않았어요' : (detail.data?.eupmyeondongName ?? '불러오는 중')}</AppText>
+          {detail.data ? (
+            <AppText variant="caption" style={isViewing && styles.viewingText} tone="secondary">
+              {`${detail.data.sidoName} ${detail.data.sigunguName}${isViewing ? ' · 지금 보는 중' : ''}`}
             </AppText>
           ) : null}
         </View>
         {isViewing ? <Ionicons name="checkmark" size={22} color={colors.primary} /> : null}
       </View>
-      {currentId === null ? <Button title="다시 찾기" variant="secondary" onPress={judge} /> : null}
+      <Button title={currentId === null ? '내 동네 고르기' : '내 동네 바꾸기'} variant="secondary" onPress={change} testID="mine-change" />
     </Pressable>
   );
 }
@@ -364,6 +283,7 @@ function AliasSheet({
   onSave: (alias: string | null) => Promise<void>;
 }) {
   const [text, setText] = useState(neighborhood.alias ?? '');
+  useCloseOnBack(true, onClose);
   const max = getAppParams().interestAliasMaxLength;
   const length = codePointLength(text.trim());
   const tooLong = length > max;
@@ -633,6 +553,7 @@ const styles = StyleSheet.create({
   },
   rowViewing: {},
   flex: { flex: 1 },
+  grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: radii.pill, backgroundColor: colors.textDisabled },
   titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
   editText: { color: colors.primaryText },
   // 관심 동네 묶음: 흰 판 하나에 줄을 잇고, 구분선은 아이콘 오른쪽부터
@@ -664,12 +585,19 @@ const styles = StyleSheet.create({
   addPressed: { opacity: 0.7 },
   addText: { color: colors.primaryText },
   // 별칭 시트: 회색 시트 위 흰 입력칸
-  modalRoot: { flex: 1, justifyContent: 'flex-end' },
+  // 안드로이드 팝업 창에서는 키보드 높이를 알 수 없어 아래 시트가 통째로 가린다. 위쪽에 띄운다
+  modalRoot: {
+    flex: 1,
+    justifyContent: Platform.OS === 'android' ? 'flex-start' : 'flex-end',
+    paddingTop: Platform.OS === 'android' ? 64 : 0,
+  },
   scrim: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.scrim },
   sheet: {
     backgroundColor: colors.background,
     borderTopLeftRadius: radii.xl,
     borderTopRightRadius: radii.xl,
+    borderBottomLeftRadius: Platform.OS === 'android' ? radii.xl : 0,
+    borderBottomRightRadius: Platform.OS === 'android' ? radii.xl : 0,
     padding: spacing.lg,
     paddingBottom: spacing.xxl,
     gap: spacing.md,

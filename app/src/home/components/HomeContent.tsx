@@ -3,6 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { type ComponentProps, useCallback, useEffect, useRef } from 'react';
 import { type LayoutChangeEvent, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
+import { useTabBarSpace } from '@/components/navigation/tabBar';
 import { AppText, Button } from '@/components/ui';
 import type { ViewingKind } from '@/neighborhood/viewingStore';
 import type { HomeFocus } from '@/navigation/routes';
@@ -42,7 +43,7 @@ export type HomeContentProps = {
 };
 
 const KIND_LABEL: Record<ViewingKind, { text: string; icon: ComponentProps<typeof Ionicons>['name'] }> = {
-  current: { text: '현재 동네', icon: 'location' },
+  current: { text: '내 동네', icon: 'location' },
   interest: { text: '관심 동네', icon: 'star' },
   searched: { text: '둘러보는 동네', icon: 'search' },
 };
@@ -60,6 +61,7 @@ export function HomeContent({
   focus = null,
 }: HomeContentProps) {
   const wide = useWideLayout();
+  const tabSpace = useTabBarSpace();
   const scrollRef = useRef<ScrollView>(null);
   const feelingsY = useRef(0);
   const positions = useRef<Partial<Record<HomeFocus, number>>>({});
@@ -140,7 +142,7 @@ export function HomeContent({
   return (
     <ScrollView
       ref={scrollRef}
-      contentContainerStyle={[styles.content, wide && styles.contentWide]}
+      contentContainerStyle={[styles.content, wide && styles.contentWide, { paddingBottom: spacing.lg + tabSpace }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       testID="home-scroll"
     >
@@ -176,6 +178,7 @@ export function HomeContent({
           </Pressable>
         ) : null}
       </View>
+
 
       {cachedSavedAt ? (
         <View style={styles.notice} testID="cached-home-notice">

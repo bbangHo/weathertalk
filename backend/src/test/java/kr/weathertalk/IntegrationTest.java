@@ -11,6 +11,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.modulith.test.EnableScenarios;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.event.RecordApplicationEvents;
 
 /**
@@ -27,6 +28,8 @@ import org.springframework.test.context.event.RecordApplicationEvents;
 @Import({ TestcontainersConfiguration.class, IntegrationTestConfiguration.class })
 @RecordApplicationEvents
 @EnableScenarios
+// 기존 탈퇴 테스트는 바로 삭제를 확인한다. 30일 유예는 WithdrawalGraceTests가 따로 켠다.
+@TestPropertySource(properties = "member.withdrawal.grace-period=0s")
 public @interface IntegrationTest {
 
 }

@@ -37,12 +37,12 @@ class MemberController {
 
 	record MyProfileResponse(UUID memberId, String nickname, TemperatureSensitivity temperatureSensitivity,
 			String email, List<AuthProvider> providers, Instant nicknameChangeAvailableAt,
-			boolean termsReagreementRequired, List<TermsResponse> termsToReagree) {
+			boolean termsReagreementRequired, List<TermsResponse> termsToReagree, boolean admin) {
 
 		static MyProfileResponse from(MemberAccountService.MyProfile p) {
 			return new MyProfileResponse(p.memberId(), p.nickname(), p.temperatureSensitivity(), p.email(),
 					p.providers(), p.nicknameChangeAvailableAt(), !p.termsToReagree().isEmpty(),
-					TermsResponse.from(p.termsToReagree()));
+					TermsResponse.from(p.termsToReagree()), p.admin());
 		}
 
 	}

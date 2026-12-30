@@ -21,6 +21,7 @@ export const routes = {
   interestNeighborhoods: (): Href => '/my/interest-neighborhoods',
   /** SCR-13 내가 쓴 글 */
   myPosts: (): Href => '/my/posts',
+  blocks: (): Href => '/my/blocks' as Href,
   /** SCR-14 내 체감 기록 */
   myFeelingRecords: (): Href => '/my/feeling-records',
 

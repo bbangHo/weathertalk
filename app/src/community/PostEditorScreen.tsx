@@ -1,6 +1,6 @@
 // SCR-08 게시글 작성·수정 (07 SCR-08, §3.1 글쓰기 보류 행동, §6.1 작성 초안, 05 FR-COM-01~03·BR-COM-01·03·04·07)
-// - 새 글은 현재 동네에만: 올리기 직전 좌표로 현재 동네를 다시 확인하고, 확인할 수 없으면 막는다.
-// - 수정은 원래 동네 그대로이며 위치가 필요 없다. 체감 기록은 해제만 할 수 있다.
+// - 새 글은 내 동네(직접 고른 동네)에만 올린다. 없으면 고르게 한다.
+// - 수정은 원래 동네 그대로다. 체감 기록은 해제만 할 수 있다.
 // - 본문 필수 1~max자(서버와 같은 값). 사진은 최대 max장, 모두 JPEG로 바꿔 올린다.
 // - 비회원도 들어와 쓸 수 있고, 올릴 때 초안을 남기고 가입 시트를 연다. 닫을 때는 "초안 남기기"를 묻는다.
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -14,9 +14,8 @@ import { isApiError } from '@/api/errors';
 import { useIdempotencyKey } from '@/api/idempotency';
 import { AppText, ModalHeader, Screen, SectionState, Toggle } from '@/components/ui';
 import { getAppParams } from '@/config/appParams';
-import { WriteLocationOff } from '@/location/LocationPreprompt';
-import { prepareWriteLocation } from '@/location/writeLocation';
 import { useNeighborhoodDetail } from '@/neighborhood/hooks';
+import { PickMine } from '@/neighborhood/PickMine';
 import { useViewingState, viewingStore } from '@/neighborhood/viewingStore';
 import { routes } from '@/navigation/routes';
 import { useRestoredAction } from '@/pending/pendingAction';
@@ -32,9 +31,10 @@ import { checkBody } from './format';
 import { convertToJpeg, ImageUploadError, pickImages, uploadImage } from './imageUpload';
 import { invalidatePostLists } from './postCache';
 import type { AttachedFeelingRecord, PostSummary } from './types';
+import { useKeyboardOverlap } from './useKeyboardOverlap';
 
 export const EDITOR_ROUTE = '/post-editor';
-export const POST_LOCATION_UNAVAILABLE = '현재 동네를 확인할 수 없어 글을 올릴 수 없어요';
+export const POST_LOCATION_UNAVAILABLE = '내 동네를 골라야 글을 올릴 수 있어요';
 export const POST_FAILED = '글을 올리지 못했어요. 다시 시도해 주세요.';
 export const DRAFT_RESTORED = '작성 중이던 초안을 불러왔어요';
 
@@ -101,6 +101,7 @@ function Editor({ mode }: { mode: Mode }) {
   const queryClient = useQueryClient();
   const navigation = useNavigation();
   const viewing = useViewingState();
+  const keyboardOverlap = useKeyboardOverlap({ underTabBar: false });
   const key = useIdempotencyKey();
   const params = getAppParams();
   const isEdit = mode.kind === 'edit';
@@ -126,7 +127,7 @@ function Editor({ mode }: { mode: Mode }) {
   const [submitting, setSubmitting] = useState(false);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [locationOff, setLocationOff] = useState<{ canAskAgain: boolean } | null>(null);
+  const [needsMine, setNeedsMine] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const leaving = useRef(false);
   const attempted = useRef<string | null>(null);
@@ -309,7 +310,7 @@ function Editor({ mode }: { mode: Mode }) {
     }
     setError(null);
     setNotice(null);
-    setLocationOff(null);
+    setNeedsMine(false);
     const action = {
       kind: 'post' as const,
       route: editPost ? `${EDITOR_ROUTE}?postId=${editPost.postId}` : EDITOR_ROUTE,
@@ -341,12 +342,9 @@ function Editor({ mode }: { mode: Mode }) {
         return;
       }
 
-      const where = await prepareWriteLocation({ store: viewingStore });
-      if (where.status === 'cancelled') {
-        return;
-      }
-      if (where.status !== 'ok') {
-        setLocationOff(where.status === 'location-off' ? { canAskAgain: where.canAskAgain } : null);
+      const mine = viewingStore.getState().current?.neighborhoodId;
+      if (!mine) {
+        setNeedsMine(true);
         setError(POST_LOCATION_UNAVAILABLE);
         return;
       }
@@ -360,12 +358,13 @@ function Editor({ mode }: { mode: Mode }) {
         key.renew();
         attempted.current = signature;
       }
-      const created = await createPost(api, input, where.neighborhoodId, key.current());
+      const created = await createPost(api, input, mine, key.current());
       attempted.current = null;
       await postDraftStore.clear().catch(() => undefined);
       await invalidatePostLists(queryClient).catch(() => undefined);
       leaving.current = true;
-      router.replace(routes.postDetail(created.postId));
+      // 목록을 밑에 깔아야 상세에 뒤로 버튼이 생긴다
+      router.replace(routes.postDetail(created.postId), { withAnchor: true });
     } catch (cause) {
       await saveDraft();
       if (await writeGate.handleWriteError(cause, action)) {
@@ -380,13 +379,13 @@ function Editor({ mode }: { mode: Mode }) {
   const neighborhoodLine = editPost
     ? `${editPost.neighborhood.shortName} · 글의 동네는 바꿀 수 없어요`
     : currentId
-      ? `${currentName.data?.eupmyeondongName ?? '현재 동네'}(현재 동네)에 올라가요`
-      : '올릴 때 현재 동네를 확인해요';
+      ? `${currentName.data?.eupmyeondongName ?? '내 동네'}(내 동네)에 올라가요`
+      : '내 동네를 골라야 올릴 수 있어요';
   const submitDisabled = !check.valid || adding || submitting;
 
   // A′: 흰 바탕 한 장. 올리기는 머리 오른쪽, 사진은 카메라 칸, 체감 기록 첨부는 스위치
   return (
-    <View style={styles.page}>
+    <View style={[styles.page, { paddingBottom: keyboardOverlap }]}>
       <ModalHeader
         title={isEdit ? '글 고치기' : '글쓰기'}
         right={
@@ -412,6 +411,17 @@ function Editor({ mode }: { mode: Mode }) {
           </Pressable>
         }
       />
+      {/* 내용 맨 아래에 두면 키보드에 가려 스크롤 밖 머리 아래에 둔다 */}
+      {error || needsMine ? (
+        <View style={styles.failure}>
+          {error ? (
+            <AppText tone="danger" accessibilityRole="alert" testID="editor-error">
+              {error}
+            </AppText>
+          ) : null}
+          {needsMine ? <PickMine /> : null}
+        </View>
+      ) : null}
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.where}>
           <Ionicons name="location" size={16} color={colors.primaryText} />
@@ -536,13 +546,6 @@ function Editor({ mode }: { mode: Mode }) {
             체감 기록을 남길 때 &apos;글로도 남기기&apos;를 켜면 글에 함께 붙일 수 있어요
           </AppText>
         )}
-
-        {error ? (
-          <AppText tone="danger" accessibilityRole="alert" testID="editor-error">
-            {error}
-          </AppText>
-        ) : null}
-        {locationOff ? <WriteLocationOff canAskAgain={locationOff.canAskAgain} onEnabled={submit} /> : null}
       </ScrollView>
     </View>
   );
@@ -554,6 +557,7 @@ const styles = StyleSheet.create({
   loading: { marginTop: spacing.xl },
   content: { padding: spacing.lg, gap: spacing.md },
   submit: { color: colors.primaryText },
+  failure: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, gap: spacing.sm },
   where: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   whereText: { flex: 1, color: colors.primaryText },
   // A′: 테두리 없는 입력(흰 바탕 그대로)

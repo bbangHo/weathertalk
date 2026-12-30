@@ -67,16 +67,15 @@ class WithdrawnMemberRetentionRepository {
 			.update();
 	}
 
-	/** 처리가 끝난 탈퇴 이벤트 발행 기록. 보관 기한이 남은 회원의 이벤트는 남긴다(직렬화된 본문에 회원 ID 문자열이 들어 있다). */
-	void deleteCompletedEventPublications(String eventType, Instant cutoff, Instant now) {
+	/** 처리가 끝난 이벤트 발행 기록(종류 무관, 회원 ID가 담겨 있을 수 있다). 보관 기한이 남은 회원의 이벤트는 남긴다(직렬화된 본문에 회원 ID 문자열이 들어 있다). */
+	void deleteCompletedEventPublications(Instant cutoff, Instant now) {
 		jdbc.sql("""
 				DELETE FROM EVENT_PUBLICATION
-				WHERE event_type = :eventType AND publication_date <= :cutoff AND completion_date IS NOT NULL
+				WHERE publication_date <= :cutoff AND completion_date IS NOT NULL
 				  AND NOT EXISTS (SELECT 1 FROM member_member m WHERE m.status = 'WITHDRAWN'
 				      AND m.retention_hold_until > :now
 				      AND LOCATE(BIN_TO_UUID(m.id), EVENT_PUBLICATION.serialized_event) > 0)
 				""")
-			.param("eventType", eventType)
 			.param("cutoff", Timestamp.from(cutoff))
 			.param("now", Timestamp.from(now))
 			.update();

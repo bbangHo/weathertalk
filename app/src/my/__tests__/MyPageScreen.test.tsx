@@ -9,6 +9,7 @@ import { signupSheet } from '@/auth/signupSheet';
 import { termsStatus } from '@/auth/termsStatus';
 import { viewingStore } from '@/neighborhood/viewingStore';
 import { pendingActionStore } from '@/pending/pendingAction';
+import { openExternalLink } from '@/platform/openExternalLink';
 import { sessionStore } from '@/session/sessionStore';
 import { generalStore } from '@/storage';
 import { jsonResponse, problem, tokens, type FakeCall } from '@/test-utils/apiClient';
@@ -26,6 +27,13 @@ import { LOGOUT_CONFIRM, type SignOutDeps, WITHDRAW_DONE } from '../signOut';
 // 팩토리 안에서는 import를 쓸 수 없다(호이스팅).
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 jest.mock('expo-router', () => require('@/test-utils/routerMock').expoRouterMock());
+
+let mockIsTossMiniApp = false;
+jest.mock('@/platform/features', () => ({
+  get IS_TOSS_MINIAPP() { return mockIsTossMiniApp; },
+  PUSH_NOTIFICATIONS_ENABLED: true,
+}));
+jest.mock('@/platform/openExternalLink', () => ({ openExternalLink: jest.fn().mockResolvedValue(undefined) }));
 
 const PROFILE: MyProfile = {
   memberId: 'm1',
@@ -84,12 +92,14 @@ function memberServer(overrides: (call: FakeCall) => Response | null = () => nul
       return custom;
     }
     switch (pathOf(call)) {
+      case '/api/v1/terms':
+        return jsonResponse(200, []);
       case '/api/v1/members/me':
         return jsonResponse(200, PROFILE);
       case '/api/v1/members/me/calibration-offer':
         return jsonResponse(200, { offer: null });
       case '/api/v1/members/me/posts':
-        return jsonResponse(200, page([post('p1', { body: '내 글' })]));
+        return jsonResponse(200, page([post('p1', { body: '내가 올린 예시' })]));
       case '/api/v1/members/me/feeling-records':
         return jsonResponse(200, RECORDS);
       default:
@@ -99,6 +109,8 @@ function memberServer(overrides: (call: FakeCall) => Response | null = () => nul
 }
 
 beforeEach(async () => {
+  mockIsTossMiniApp = false;
+  jest.mocked(openExternalLink).mockClear();
   await AsyncStorage.clear();
   (SecureStore as unknown as { __store: Map<string, string> }).__store.clear();
   sessionStore.becomeGuest();
@@ -113,13 +125,14 @@ afterEach(() => alertSpy.mockRestore());
 
 describe('비회원 마이페이지', () => {
   it('가입 카드와 기기 설정만 보여주고, 가입은 보류 행동 없이 시트를 연다', async () => {
-    const { calls } = installFetch(() => problem(500, 'X'));
+    const { calls } = installFetch(() => jsonResponse(200, []));
     renderWithClient(<MyPageScreen />);
 
     expect(screen.getByTestId('guest-signup-card')).toBeTruthy();
     expect(screen.getByTestId('guest-sensitivity')).toBeTruthy();
-    expect(screen.getByText('관심 동네 관리')).toBeTruthy();
-    expect(screen.getByText('알림 구독 설정')).toBeTruthy();
+    expect(screen.getByText('관심 동네')).toBeTruthy();
+    expect(screen.getByText('알림')).toBeTruthy();
+    expect(screen.queryByText(/곧 열려요/)).toBeNull();
     expect(screen.getByTestId('app-version')).toBeTruthy();
     expect(screen.queryByTestId('profile-card')).toBeNull();
     expect(screen.queryByTestId('logout')).toBeNull();
@@ -128,7 +141,22 @@ describe('비회원 마이페이지', () => {
     fireEvent.press(screen.getByTestId('guest-signup'));
     expect(mockRouter.push).toHaveBeenCalledWith('/signup');
     expect(await pendingActionStore.load()).toBeNull();
-    expect(calls).toHaveLength(0);
+    expect(calls.map(pathOf)).toEqual(['/api/v1/terms']);
+  });
+
+  it('토스 빌드는 약관 API와 무관하게 공개된 토스용 3판 문서를 연다', () => {
+    mockIsTossMiniApp = true;
+    const { calls } = installFetch(() => jsonResponse(200, [
+      { kind: 'SERVICE', version: 2, contentUrl: 'https://bbangho-server.duckdns.org/legal/terms-google' },
+      { kind: 'PRIVACY', version: 2, contentUrl: 'https://bbangho-server.duckdns.org/legal/privacy-google' },
+    ]));
+    renderWithClient(<MyPageScreen />);
+
+    fireEvent.press(screen.getByText('이용약관'));
+    fireEvent.press(screen.getByText('개인정보처리방침'));
+    expect(openExternalLink).toHaveBeenNthCalledWith(1, 'https://weather-talk.shop/legal/terms');
+    expect(openExternalLink).toHaveBeenNthCalledWith(2, 'https://weather-talk.shop/legal/privacy');
+    expect(calls.map(pathOf)).not.toContain('/api/v1/terms');
   });
 
   it('기기 민감도를 고르면 기기에 저장한다', async () => {
@@ -153,7 +181,7 @@ describe('회원 마이페이지', () => {
     expect(screen.getByText('바꿔도 이전 체감 기록은 그대로 남아요')).toBeTruthy();
     expect(screen.getByTestId('account-KAKAO')).toBeTruthy();
     expect(screen.getByTestId('account-GOOGLE')).toBeTruthy();
-    expect(await screen.findByText('내 글')).toBeTruthy();
+    expect(await screen.findByText('내가 올린 예시')).toBeTruthy();
     expect(await screen.findByText('기록이 조금 더 모이면 알려 드릴게요')).toBeTruthy();
     expect(screen.getByTestId('feeling-record-rec-1')).toBeTruthy();
     expect(screen.queryByTestId('guest-signup-card')).toBeNull();
@@ -277,7 +305,7 @@ describe('회원 마이페이지', () => {
     await screen.findByTestId('nickname');
 
     fireEvent.press(screen.getByTestId('withdraw'));
-    expect(lastAlert().message).toContain('글·댓글·좋아요는 지워지고');
+    expect(lastAlert().message).toContain('30일 뒤에 영구 삭제해요');
     expect(lastAlert().message).toContain('체감 기록은 누가 남겼는지 알 수 없는 기록으로 남아요');
     await pressAlert('탈퇴');
     expect(await screen.findByTestId('account-error')).toHaveTextContent('잠시 후 다시 시도해 주세요.');
@@ -300,12 +328,14 @@ describe('SCR-13·14', () => {
     memberServer((call) => (pathOf(call) === '/api/v1/members/me/posts' ? jsonResponse(200, page([])) : null));
     renderWithClient(<MyPostsScreen />);
     expect(await screen.findByText(MY_POSTS_EMPTY)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('my-posts-write'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/post-editor');
   });
 
   it('내가 쓴 글 카드는 동네와 함께 보이고 상세로 간다', async () => {
     memberServer();
     renderWithClient(<MyPostsScreen />);
-    expect(await screen.findByText('내 글')).toBeTruthy();
+    expect(await screen.findByText('내가 올린 예시')).toBeTruthy();
     fireEvent.press(screen.getByTestId('my-post-p1'));
     expect(mockRouter.push).toHaveBeenCalledWith('/community/p1');
   });
@@ -322,12 +352,13 @@ describe('SCR-13·14', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/feeling-record');
   });
 
-  it('현재 동네를 모르면 빈 상태에 기록 버튼이 없다', async () => {
+  it('현재 동네를 몰라도 빈 상태에서 기록 화면으로 보낸다(동네 확인은 그 화면이 한다)', async () => {
     const empty = { records: [], pattern: { ...RECORDS.pattern, recordCount: 0, temperatureDistribution: {} } };
     memberServer((call) => (pathOf(call) === '/api/v1/members/me/feeling-records' ? jsonResponse(200, empty) : null));
     renderWithClient(<MyFeelingRecordsScreen />);
     expect(await screen.findByText(MY_RECORDS_EMPTY)).toBeTruthy();
-    expect(screen.queryByTestId('records-write')).toBeNull();
+    fireEvent.press(screen.getByTestId('records-write'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/feeling-record');
   });
 
   it('내 체감 기록은 시각·동네·태그·출처를 보여준다', async () => {

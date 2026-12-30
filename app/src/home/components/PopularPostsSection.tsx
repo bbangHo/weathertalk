@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, SectionState } from '@/components/ui';
+import { useVisiblePosts } from '@/community/blocks';
 import { PostCard } from '@/community/components/PostParts';
 import { FEED_EMPTY } from '@/community/FeedScreen';
 import { useLikeAction } from '@/community/likes';
@@ -28,7 +29,8 @@ export function PopularPostsSection({
   const likes = useLikeAction('/');
   useRestoredAction('like', ({ notice }) => likes.setNotice(notice));
   const section = home.popularPosts;
-  const posts = (section.data ?? []).slice(0, getAppParams().homePopularPostsCount);
+  const visible = useVisiblePosts(section.data ?? []);
+  const posts = visible.slice(0, getAppParams().homePopularPostsCount);
   const status = uiStatus(section) === 'failed' ? 'failed' : posts.length === 0 ? 'empty' : 'ok';
   const isCurrent = viewingKind === 'current';
 
@@ -56,9 +58,12 @@ export function PopularPostsSection({
         emptyMessage={FEED_EMPTY}
         emptyAction={
           isCurrent ? (
-            <Button title="글쓰기" onPress={() => router.push(routes.postEditor())} testID="popular-write" />
-          ) : null
+            <Button title="첫 글 쓰기" onPress={() => router.push(routes.postEditor())} testID="popular-write" />
+          ) : (
+            <Button title="동네 바꾸기" variant="secondary" onPress={() => router.push(routes.neighborhoodSwitch())} />
+          )
         }
+        icon="chatbubble-ellipses-outline"
         onRetry={onRetry}
       >
         <View style={styles.list}>

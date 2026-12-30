@@ -137,7 +137,11 @@ describe('현장 제보 현황', () => {
     renderHome(homeView({ fieldReports: { status: 'EMPTY', data: fieldReportStatus(), failure: null } }), {
       viewingKind: 'searched',
     });
-    expect(within(screen.getByTestId('section-field-reports')).getByText('아직 이 동네 현장 제보가 없어요')).toBeTruthy();
+    const section = within(screen.getByTestId('section-field-reports'));
+    expect(section.getByText('아직 이 동네 현장 제보가 없어요')).toBeTruthy();
+    expect(section.queryByTestId('field-report-button')).toBeNull();
+    fireEvent.press(section.getByText('동네 바꾸기'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/neighborhood-switch');
   });
 
   it('실패(FAILED)면 다시 시도', () => {
@@ -151,7 +155,7 @@ describe('현장 제보 현황', () => {
   it('현재 동네가 아니면 제보 버튼을 끄고 이유를 보여준다', () => {
     renderHome(homeView({ fieldReports: ok(fieldReportStatus()) }), { viewingKind: 'interest' });
     expect(screen.getByTestId('field-report-button').props.accessibilityState.disabled).toBe(true);
-    expect(screen.getByText('현장 제보는 현재 동네에서만 할 수 있어요')).toBeTruthy();
+    expect(screen.getByText('현장 제보는 내 동네에서만 할 수 있어요')).toBeTruthy();
   });
 });
 

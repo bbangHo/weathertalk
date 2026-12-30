@@ -83,6 +83,17 @@ export function dateLabel(date: string): string {
   return `${Number(m)}월 ${Number(d)}일 (${weekday})`;
 }
 
+/** YYYY-MM-DD → 주간 예보의 좁은 날짜 칸 { weekday: "목", monthDay: "10.15" } */
+export function shortDate(date: string): { weekday: string; monthDay: string } {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) {
+    return { weekday: date, monthDay: '' };
+  }
+  const [, y, m, d] = match;
+  const weekday = WEEKDAYS[new Date(Date.UTC(Number(y), Number(m) - 1, Number(d))).getUTCDay()];
+  return { weekday, monthDay: `${Number(m)}.${Number(d)}` };
+}
+
 /** 신선도 안내. 판정은 weather가 했고 앱은 받은 상태를 그대로 글로 바꾼다(07 SCR-01 "지연 상태 그대로"). */
 export function freshnessText(freshness: Freshness): string | null {
   switch (freshness) {

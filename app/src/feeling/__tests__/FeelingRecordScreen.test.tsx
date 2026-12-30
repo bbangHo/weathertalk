@@ -116,55 +116,6 @@ it('비회원은 저장 때 가입 유도 — 고른 태그를 보류 행동으�
   expect(screen.getByTestId('temperature-COLD').props.accessibilityState.selected).toBe(true);
 });
 
-it('판정이 오래됐으면 저장 전에 기기 안에서 재판정하고, 바뀐 동네를 확인받은 뒤 좌표 대신 그 동네 ID·요청 식별자로 보낸다', async () => {
-  await asMember();
-  await viewingStore.applyJudgement('N1', '2026-01-01T00:00:00Z');
-  const { calls } = installFetch((call) => {
-    if (pathOf(call) === '/api/v1/feeling/records') {
-      return jsonResponse(200, saved);
-    }
-    return problem(500, 'X');
-  });
-  const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
-  // 다시 판정한 동네(반포2동)가 화면의 현재 동네(N1)와 달라 확인 창이 뜬다 — 확인을 누른다
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => buttons?.[1]?.onPress?.());
-  renderScreen();
-  fireEvent.press(screen.getByTestId('temperature-COLD'));
-  fireEvent.press(screen.getByTestId('record-save'));
-
-  expect(await screen.findByTestId('record-saved')).toBeTruthy();
-  expect(alert).toHaveBeenCalledWith('지금 위치는 반포2동이에요', expect.any(String), expect.any(Array));
-  alert.mockRestore();
-  // 동네 이름 조회(GET /neighborhoods/{id})는 표시용이라 빼고 본다
-  const paths = calls.map(pathOf).filter((path) => !path.startsWith('/api/v1/neighborhoods/'));
-  expect(paths).toEqual(['/api/v1/feeling/records']);
-  const post = recordPosts(calls)[0];
-  // 기본 모의 좌표(37.5, 127.0)는 반포2동
-  expect(post.body).toEqual({ temperature: 'COLD', humidity: null, wind: null, neighborhoodId: '1165057000' });
-  expect(post.headers['Idempotency-Key']).toEqual(expect.any(String));
-  expect(viewingStore.getState().current?.neighborhoodId).toBe('1165057000');
-  expect(screen.getByText('글로도 남기기')).toBeTruthy();
-  expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.home.all });
-  expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.me.feelingRecords() });
-});
-
-it('다시 판정한 동네로 바꾸기를 거절하면 보내지 않고 현재 동네도 그대로 둔다', async () => {
-  await asMember();
-  await viewingStore.applyJudgement('N1', '2026-01-01T00:00:00Z');
-  const { calls } = installFetch(() => problem(500, 'X'));
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => buttons?.[0]?.onPress?.());
-  renderScreen();
-  fireEvent.press(screen.getByTestId('temperature-COLD'));
-  fireEvent.press(screen.getByTestId('record-save'));
-
-  await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
-  await act(async () => undefined);
-  expect(recordPosts(calls)).toHaveLength(0);
-  expect(viewingStore.getState().current?.neighborhoodId).toBe('N1');
-  expect(screen.queryByTestId('record-saved')).toBeNull();
-  alert.mockRestore();
-});
-
 it('저장 실패: 사유를 그대로 보여주고 선택을 유지하며, 다시 시도는 같은 요청 식별자 — 선택을 바꾸면 새 식별자', async () => {
   await asMember();
   await viewingStore.applyJudgement('N1', new Date().toISOString());
@@ -205,58 +156,6 @@ it('현재 동네를 확인할 수 없으면 기록하지 않는다', async () =
 
   expect(await screen.findByText(RECORD_LOCATION_UNAVAILABLE)).toBeTruthy();
   expect(recordPosts(calls)).toHaveLength(0);
-});
-
-it('위치가 꺼져 있으면 "위치 켜고 다시 확인" → 사전 안내 → 허용하면 고른 값 그대로 다시 확인해 저장한다', async () => {
-  await asMember();
-  await viewingStore.applyJudgement('N1', new Date().toISOString());
-  mockedLocation.getForegroundPermissionsAsync.mockResolvedValue({ ...(permission('denied') as object), canAskAgain: true } as never);
-  mockedLocation.requestForegroundPermissionsAsync.mockClear();
-  mockedLocation.requestForegroundPermissionsAsync.mockImplementationOnce(async () => {
-    mockedLocation.getForegroundPermissionsAsync.mockResolvedValue(permission('granted'));
-    return permission('granted');
-  });
-  const { calls } = installFetch((call) =>
-    pathOf(call) === '/api/v1/feeling/records' ? jsonResponse(200, saved) : problem(500, 'X'),
-  );
-  renderScreen();
-  fireEvent.press(screen.getByTestId('temperature-COLD'));
-  fireEvent.press(screen.getByTestId('wind-LIGHT'));
-  fireEvent.press(screen.getByTestId('record-save'));
-
-  fireEvent.press(await screen.findByTestId('write-location-enable'));
-  // 권한 창은 사전 안내에서 "위치 켜기"를 누른 뒤에만 뜬다
-  expect(mockedLocation.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
-  fireEvent.press(screen.getByTestId('location-preprompt-accept'));
-
-  expect(await screen.findByTestId('record-saved')).toBeTruthy();
-  expect(recordPosts(calls)).toHaveLength(1);
-  expect(recordPosts(calls)[0].body).toMatchObject({ temperature: 'COLD', humidity: null, wind: 'LIGHT', neighborhoodId: 'N1' });
-});
-
-it('위치 권한을 다시 물을 수 없으면 설정 열기로 안내하고, 켜고 돌아와 다시 시도하면 저장한다', async () => {
-  await asMember();
-  await viewingStore.applyJudgement('N1', new Date().toISOString());
-  mockedLocation.getForegroundPermissionsAsync.mockResolvedValue(permission('denied'));
-  const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
-  mockedLocation.requestForegroundPermissionsAsync.mockClear();
-  const { calls } = installFetch((call) =>
-    pathOf(call) === '/api/v1/feeling/records' ? jsonResponse(200, saved) : problem(500, 'X'),
-  );
-  renderScreen();
-  fireEvent.press(screen.getByTestId('temperature-COLD'));
-  fireEvent.press(screen.getByTestId('record-save'));
-
-  fireEvent.press(await screen.findByTestId('write-location-settings'));
-  expect(openSettings).toHaveBeenCalled();
-  expect(mockedLocation.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
-  openSettings.mockRestore();
-
-  // 설정에서 켜고 돌아왔다
-  mockedLocation.getForegroundPermissionsAsync.mockResolvedValue(permission('granted'));
-  fireEvent.press(screen.getByTestId('record-save'));
-  expect(await screen.findByTestId('record-saved')).toBeTruthy();
-  expect(recordPosts(calls)[0].body).toMatchObject({ temperature: 'COLD' });
 });
 
 it('재동의 전에는 저장하지 않고 재동의 시트로(입력은 보류 행동으로 보존)', async () => {

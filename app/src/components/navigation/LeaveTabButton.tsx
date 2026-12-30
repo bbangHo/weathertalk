@@ -8,10 +8,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui';
 import { useNeighborhoodDetail } from '@/neighborhood/hooks';
 import { useViewingState } from '@/neighborhood/viewingStore';
+import { useCloseOnBack } from '@/platform/useCloseOnBack';
 import { routes } from '@/navigation/routes';
 import { colors, radii, spacing } from '@/theme';
 
-import { TAB_ICON_SIZE, tabLabelStyle } from './tabBar';
+import { TAB_ICON_SIZE, TAB_LABEL_MAX_SCALE, tabLabelStyle } from './tabBar';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -21,7 +22,7 @@ type Choice = { label: string; description: string; icon: IconName; color: strin
 const CHOICES: readonly Choice[] = [
   {
     label: '체감 기록',
-    description: '지금 느끼는 날씨를 남겨요',
+    description: '지금 느끼는 온도를 남겨요 · 10초',
     icon: 'thermometer-outline',
     color: colors.primary,
     tint: colors.primarySoft,
@@ -29,15 +30,15 @@ const CHOICES: readonly Choice[] = [
   },
   {
     label: '현장 제보',
-    description: '비·맑음·미세먼지 같은 지금 상태를 알려요',
+    description: '비·눈·미세먼지를 바로 알려요',
     icon: 'megaphone-outline',
     color: colors.warning,
     tint: colors.warningSoft,
     href: routes.fieldReport(),
   },
   {
-    label: '글쓰기',
-    description: '우리 동네에 글을 남겨요',
+    label: '동네 글쓰기',
+    description: '이웃과 이야기를 나눠요',
     icon: 'create-outline',
     color: colors.textSecondary,
     tint: colors.background,
@@ -48,6 +49,7 @@ const CHOICES: readonly Choice[] = [
 /** wide: 넓은 화면 사이드바용 파란 버튼. 선택 시트도 아래 시트 대신 가운데 창으로 연다. */
 export function LeaveTabButton({ wide = false }: { wide?: boolean }) {
   const [open, setOpen] = useState(false);
+  useCloseOnBack(open, () => setOpen(false));
   const insets = useSafeAreaInsets();
   const viewing = useViewingState();
   const currentName = useNeighborhoodDetail(viewing.current?.neighborhoodId ?? null).data?.eupmyeondongName ?? null;
@@ -62,7 +64,12 @@ export function LeaveTabButton({ wide = false }: { wide?: boolean }) {
         style={wide ? styles.wideButton : styles.tabButton}
       >
         <Ionicons name="add" size={wide ? 20 : TAB_ICON_SIZE} color={wide ? colors.onPrimary : colors.textSecondary} />
-        <Text style={wide ? styles.wideLabel : [tabLabelStyle, styles.tabLabel]}>남기기</Text>
+        <Text
+          style={wide ? styles.wideLabel : [tabLabelStyle, styles.tabLabel]}
+          maxFontSizeMultiplier={wide ? undefined : TAB_LABEL_MAX_SCALE}
+        >
+          남기기
+        </Text>
       </Pressable>
 
       <Modal visible={open} transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={() => setOpen(false)}>
@@ -86,7 +93,7 @@ export function LeaveTabButton({ wide = false }: { wide?: boolean }) {
               </Pressable>
             </View>
             <AppText variant="caption" style={styles.where}>
-              {currentName ? `${currentName}(현재 동네)에 남아요` : '남길 때 현재 동네를 확인해요'}
+              {currentName ? `${currentName}(내 동네)에 남아요` : '내 동네를 골라야 남길 수 있어요'}
             </AppText>
             <View style={styles.choices}>
               {CHOICES.map((choice, index) => (

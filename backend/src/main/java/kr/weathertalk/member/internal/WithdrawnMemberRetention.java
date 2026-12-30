@@ -9,7 +9,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import kr.weathertalk.member.MemberWithdrawn;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 
 @Component
@@ -34,6 +33,6 @@ class WithdrawnMemberRetention {
 		repository.moveTermsAgreementsToEvidence(cutoff, now);
 		repository.deleteMembers(cutoff, now);
 		repository.deleteExpiredEvidence(now);
-		repository.deleteCompletedEventPublications(MemberWithdrawn.class.getName(), cutoff, now);
+		repository.deleteCompletedEventPublications(cutoff, now);
 	}
 }

@@ -15,6 +15,7 @@ import { termsStatus } from '@/auth/termsStatus';
 import { homeCache } from '@/home/homeCache';
 import { viewingStore } from '@/neighborhood/viewingStore';
 import { pendingActionStore, restoredActions } from '@/pending/pendingAction';
+import { openExternalLink } from '@/platform/openExternalLink';
 import { sessionStore } from '@/session/sessionStore';
 import { generalStore } from '@/storage';
 import { type FakeCall, jsonResponse, problem } from '@/test-utils/apiClient';
@@ -23,6 +24,14 @@ import { homeView, sensitivityFeelingsOk } from '@/test-utils/homeFixtures';
 
 const APP_DIR = 'src/app';
 jest.setTimeout(30000);
+
+let mockIsTossMiniApp = false;
+jest.mock('@/platform/features', () => ({
+  __esModule: true,
+  PUSH_NOTIFICATIONS_ENABLED: true,
+  get IS_TOSS_MINIAPP() { return mockIsTossMiniApp; },
+}));
+jest.mock('@/platform/openExternalLink', () => ({ openExternalLink: jest.fn().mockResolvedValue(undefined) }));
 
 // 기기 안 동네 판정은 이 테스트의 가상 동네 N1(역삼1동)로 둔다 — 서버로는 아무것도 보내지 않는다.
 jest.mock('@/location/localNeighborhood', () => ({
@@ -105,6 +114,8 @@ function server(route: Route) {
 }
 
 beforeEach(async () => {
+  mockIsTossMiniApp = false;
+  jest.mocked(openExternalLink).mockClear();
   await AsyncStorage.clear();
   (SecureStore as unknown as { __store: Map<string, string> }).__store.clear();
   sessionStore.becomeGuest();
@@ -119,6 +130,43 @@ beforeEach(async () => {
   await generalStore.set('lastViewedNeighborhood', { neighborhoodId: 'N1' });
   await generalStore.set('currentNeighborhood', { neighborhoodId: 'N1', resolvedAt: new Date().toISOString() });
   await generalStore.set('guestTemperatureSensitivity', 'NORMAL');
+});
+
+describe('토스 약관 보기와 동의', () => {
+  function renderReagreement(terms: TermsResponse[]) {
+    mockIsTossMiniApp = true;
+    termsStatus.update(true, terms);
+    return render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
+          <SignupScreen mode="reagree" />
+        </SafeAreaProvider>
+      </QueryClientProvider>,
+    );
+  }
+
+  it('Android용 2판을 받으면 토스용 3판 두 문서를 미리 보여주고 동의 버튼을 숨긴다', () => {
+    const view = renderReagreement([
+      { ...service, version: 2, contentUrl: 'https://bbangho-server.duckdns.org/legal/terms-google' },
+    ]);
+    fireEvent.press(view.getByText('이용약관 3판 보기'));
+    fireEvent.press(view.getByText('개인정보 처리방침 3판 보기'));
+    expect(openExternalLink).toHaveBeenNthCalledWith(1, 'https://weather-talk.shop/legal/terms');
+    expect(openExternalLink).toHaveBeenNthCalledWith(2, 'https://weather-talk.shop/legal/privacy');
+    expect(view.queryByTestId('terms-submit')).toBeNull();
+  });
+
+  it.each([
+    'https://weather-talk.shop/legal/terms',
+    'https://bbangho-server.duckdns.org/legal/terms',
+  ])('서버가 토스용 3판을 활성화하면 %s를 열고 같은 버전으로 제출할 수 있다', (url) => {
+    const view = renderReagreement([{ ...service, version: 3, contentUrl: url }]);
+    fireEvent.press(view.getByRole('link'));
+    expect(openExternalLink).toHaveBeenCalledWith(url);
+    expect(view.getByTestId('terms-submit')).toBeDisabled();
+    fireEvent.press(view.getByTestId('terms-SERVICE'));
+    expect(view.getByTestId('terms-submit')).toBeEnabled();
+  });
 });
 
 async function openSignupFromFeedback() {
@@ -180,11 +228,11 @@ describe('가입 유도 (07 §3)', () => {
     expect(await screen.findByTestId('signup-terms')).toBeTruthy();
     expect(screen.getByTestId('signup-sensitivity')).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId('sensitivity-NORMAL').props.accessibilityState.selected).toBe(true));
-    // 필수 약관에 동의하기 전에는 가입 버튼이 꺼져 있다
-    expect(screen.getByTestId('signup-submit').props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(screen.getByTestId('terms-SERVICE'));
+    // 원클릭: 체크하지 않아도 버튼 하나로 필수 약관에 동의하고 가입한다(민감도는 '보통'이 미리 골라져 있다)
+    expect(screen.getByTestId('signup-submit').props.accessibilityState.disabled).toBeFalsy();
     // 가입 전 피드백(체감 답)을 이어서 남긴다는 문구
-    expect(screen.getByText('가입하고 체감 답 남기기')).toBeTruthy();
+    expect(screen.getByText('모두 동의하고 체감 답 남기기')).toBeTruthy();
+    expect(screen.getByText(/만 14세 이상/)).toBeTruthy();
     fireEvent.press(screen.getByTestId('signup-submit'));
 
     expect(await screen.findByText("닉네임은 '맑은하늘12'이에요. 마이페이지에서 바꿀 수 있어요.")).toBeTruthy();
@@ -199,7 +247,8 @@ describe('가입 유도 (07 §3)', () => {
     // 로그인 직후: 기기 확인 → (관심 동네 없음) → 현재 동네 판정(기기 안에서만, 서버로 보내지 않음)
     const paths = calls.map(pathOf);
     expect(paths).toContain('/api/v1/notification/devices/confirm');
-    expect(paths).not.toContain('/api/v1/members/me/current-neighborhood');
+    // 직접 고른 내 동네는 가입 직후 계정에 맞춘다
+    expect(paths).toContain('/api/v1/members/me/current-neighborhood');
     await expect(generalStore.get('guestTemperatureSensitivity')).resolves.toBeNull();
 
     fireEvent.press(screen.getByTestId('signup-ack'));

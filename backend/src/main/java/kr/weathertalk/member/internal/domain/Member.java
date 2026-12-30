@@ -97,6 +97,25 @@ public class Member {
 		nicknameChangedAt = now;
 	}
 
+	public boolean pendingWithdrawal() {
+		return status == MemberStatus.PENDING_WITHDRAWAL;
+	}
+
+	public Instant withdrawnAt() {
+		return withdrawnAt;
+	}
+
+	/** 탈퇴 신청: 유예 기간 동안 정보를 남긴다. */
+	public void requestWithdrawal(Instant now) {
+		status = MemberStatus.PENDING_WITHDRAWAL;
+		withdrawnAt = now;
+	}
+
+	public void restore() {
+		status = MemberStatus.ACTIVE;
+		withdrawnAt = null;
+	}
+
 	/** 로컬 확정: 상태 탈퇴, 닉네임·이메일 삭제(닉네임은 즉시 해제된다, BR-MEM-08). */
 	public void withdraw(Instant now) {
 		status = MemberStatus.WITHDRAWN;

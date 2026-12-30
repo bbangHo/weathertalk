@@ -125,6 +125,24 @@ public class ShortTermStore {
 			.optional();
 	}
 
+	/** 그 기간을 예보한 모든 발표분의 칸, 최근 발표분 먼저. 지난 칸의 값을 앞선 발표분에서 찾을 때 쓴다. */
+	public List<SourceData.ShortTermSlot> findSlotsBetween(ForecastGrid grid, Instant from, Instant until,
+			Instant issuedAtOrBefore) {
+		return jdbc.sql("""
+				SELECT * FROM weather_short_term_slot
+				WHERE grid_nx = :nx AND grid_ny = :ny AND forecast_at >= :from AND forecast_at < :until
+				AND issued_at <= :issued
+				ORDER BY issued_at DESC, forecast_at
+				""")
+			.param("nx", grid.nx())
+			.param("ny", grid.ny())
+			.param("from", ts(from))
+			.param("until", ts(until))
+			.param("issued", ts(issuedAtOrBefore))
+			.query(ShortTermStore::slot)
+			.list();
+	}
+
 	private List<SourceData.ShortTermSlot> slots(ForecastGrid grid, Instant issuedAt) {
 		return jdbc.sql("""
 				SELECT * FROM weather_short_term_slot WHERE grid_nx = :nx AND grid_ny = :ny AND issued_at = :issued

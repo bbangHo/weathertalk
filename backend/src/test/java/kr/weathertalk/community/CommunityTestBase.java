@@ -37,7 +37,7 @@ public abstract class CommunityTestBase extends FeelingTestBase {
 	@BeforeEach
 	void resetCommunity() {
 		kr.weathertalk.TestTables.clear(jdbc, "community_post_image", "community_like", "community_comment", "community_post",
-				"community_admin_deletion");
+				"community_admin_deletion", "community_report", "community_block");
 	}
 
 	protected AuthTestClient.Session member() throws Exception {

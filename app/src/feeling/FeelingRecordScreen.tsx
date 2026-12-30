@@ -1,5 +1,5 @@
 // SCR-04 체감 기록 작성 (07 SCR-04, §3.1, 04 FR-FEL-01·BR-FEL-03·04)
-// - 보는 동네와 무관하게 현재 동네에 기록한다. 판정이 app.write-location-max-age보다 오래됐으면 저장 전에 재판정한다.
+// - 보는 동네와 무관하게 내 동네에 기록한다.
 // - 아무 태그도 미리 선택하지 않는다(BR-FEL-03). 선택지·문구는 서버 태그 정의를 쓴다.
 // - 비회원은 저장 때 가입 유도(선택 보존). 실패하면 선택 유지 + 같은 요청 식별자로 다시 시도.
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -23,9 +23,8 @@ import {
   withDirection,
 } from '@/components/ui';
 import type { HomeView } from '@/home/types';
-import { WriteLocationOff } from '@/location/LocationPreprompt';
-import { prepareWriteLocation } from '@/location/writeLocation';
 import { useNeighborhoodDetail } from '@/neighborhood/hooks';
+import { PickMine } from '@/neighborhood/PickMine';
 import { useViewingState, viewingStore } from '@/neighborhood/viewingStore';
 import { routes } from '@/navigation/routes';
 import { type PendingPayloads, useRestoredAction } from '@/pending/pendingAction';
@@ -40,7 +39,7 @@ import type { FeelingRecordResult, HumidityTagName, TagDefinition, TemperatureTa
 type Selection = PendingPayloads['feelingRecord'];
 
 const EMPTY: Selection = { temperature: null, humidity: null, wind: null };
-export const RECORD_LOCATION_UNAVAILABLE = '현재 동네를 확인할 수 없어 기록할 수 없어요';
+export const RECORD_LOCATION_UNAVAILABLE = '내 동네를 골라야 기록할 수 있어요';
 const RECORD_ROUTE = '/feeling-record';
 
 /** 기록 간격 안의 내 기록이 있는가: 홈 응답의 피드백 상태(현재 동네일 때만 실림)를 쓴다. */
@@ -64,7 +63,7 @@ export function FeelingRecordScreen() {
   const [selection, setSelection] = useState<Selection>(EMPTY);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [locationOff, setLocationOff] = useState<{ canAskAgain: boolean } | null>(null);
+  const [needsMine, setNeedsMine] = useState(false);
   const [saved, setSaved] = useState<FeelingRecordResult | null>(null);
   // 켜면 저장 뒤 바로 글쓰기로 간다(방금 남긴 기록이 붙는다)
   const [alsoPost, setAlsoPost] = useState(false);
@@ -100,13 +99,10 @@ export function FeelingRecordScreen() {
     }
     setError(null);
     setNotice(null);
-    setLocationOff(null);
-    const where = await prepareWriteLocation({ store: viewingStore });
-    if (where.status === 'cancelled') {
-      return;
-    }
-    if (where.status !== 'ok') {
-      setLocationOff(where.status === 'location-off' ? { canAskAgain: where.canAskAgain } : null);
+    setNeedsMine(false);
+    const mine = viewingStore.getState().current?.neighborhoodId;
+    if (!mine) {
+      setNeedsMine(true);
       setError(RECORD_LOCATION_UNAVAILABLE);
       return;
     }
@@ -114,7 +110,7 @@ export function FeelingRecordScreen() {
       const result = await postFeelingRecord(
         api,
         { temperature: selection.temperature, humidity: selection.humidity, wind: selection.wind },
-        where.neighborhoodId,
+        mine,
         key.current(),
       );
       attempted.current = null;
@@ -170,7 +166,7 @@ export function FeelingRecordScreen() {
           <View style={styles.where}>
             <Ionicons name="location" size={16} color={colors.primaryText} />
             <AppText variant="caption" style={styles.whereText} testID="record-neighborhood">
-              {currentId ? '현재 동네에 기록돼요' : '저장할 때 현재 동네를 확인해요'}
+              {currentId ? '내 동네에 기록돼요' : '내 동네를 골라야 저장할 수 있어요'}
             </AppText>
           </View>
           {hasRecent ? <AppText tone="secondary">이전 기록을 바꿔요</AppText> : null}
@@ -233,7 +229,7 @@ export function FeelingRecordScreen() {
             {error}
           </AppText>
         ) : null}
-        {locationOff ? <WriteLocationOff canAskAgain={locationOff.canAskAgain} onEnabled={save} /> : null}
+        {needsMine ? <PickMine /> : null}
       </ScrollView>
       <BottomBar>
         <Button

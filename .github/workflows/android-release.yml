@@ -59,7 +59,7 @@ jobs:
         run: |
           test -n "$KAKAO_KEY" && test -n "$GOOGLE_WEB_CLIENT_ID" || { echo '::error::카카오·구글 로그인 시크릿이 비었어요'; exit 1; }
           {
-            echo 'EXPO_PUBLIC_API_BASE_URL=https://bbangho-server.duckdns.org'
+            echo 'EXPO_PUBLIC_API_BASE_URL=https://weather-talk.shop'
             echo "EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY=$KAKAO_KEY"
             echo "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID"
           } > .env

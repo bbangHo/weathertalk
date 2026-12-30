@@ -33,6 +33,7 @@ export const queryKeys = {
   me: {
     all: ['me'] as const,
     profile: () => ['me', 'profile'] as const,
+    blocks: () => ['me', 'blocks'] as const,
     posts: () => ['me', 'posts'] as const,
     feelingRecords: () => ['me', 'feeling-records'] as const,
     calibrationOffer: () => ['me', 'calibration-offer'] as const,

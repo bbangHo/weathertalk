@@ -29,7 +29,7 @@ import kr.weathertalk.weather.internal.source.KmaSource;
  * <p>
  * 대상은 neighborhood의 활성 예보 격자·활성 동네뿐이며 개수 제한이 없다(ADR 0005). 대상별 수집은 요청 시 수집과 같은 경로라
  * 같은 점유 규칙으로 서로 중복되지 않는다. 한 대상의 실패는 다른 대상에 영향이 없다. 동시 외부 호출 수는 weather.collect.max-concurrency.
- * 발표분이 아직 없으면 not-ready-retry-interval 뒤 다음 실행에서 다시 시도하고 not-ready-max-wait를 넘기면 그 회차를 포기한다.
+ * 발표분이 아직 없으면 not-ready-retry-interval 뒤 다음 실행에서 다시 시도하고 not-ready-max-wait를 넘기면 not-ready-late-retry-interval로 늦춘다.
  */
 @Service
 public class PreRefreshService {

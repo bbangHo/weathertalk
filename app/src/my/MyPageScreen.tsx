@@ -14,10 +14,12 @@ import {
   type AuthProvider,
   changeTemperatureSensitivity,
   getMyProfile,
+  getTerms,
   type MyProfile,
   SENSITIVITY_LABEL,
   SENSITIVITY_ORDER,
 } from '@/auth/api';
+import { termsLink, TOSS_TERMS_V3 } from '@/auth/termsLink';
 import { AppText, Button, ListGroup, ListRow, type ListRowProps, Screen, SectionState } from '@/components/ui';
 import { fetchMyPosts } from '@/community/api';
 import { codePointLength } from '@/community/format';
@@ -27,7 +29,7 @@ import { CalibrationOfferCard } from '@/home/components/FeelingSections';
 import { routes } from '@/navigation/routes';
 import { writeGate } from '@/pending/writeGate';
 import { Alert } from '@/platform/alert';
-import { PUSH_NOTIFICATIONS_ENABLED } from '@/platform/features';
+import { IS_TOSS_MINIAPP, PUSH_NOTIFICATIONS_ENABLED } from '@/platform/features';
 import { openExternalLink } from '@/platform/openExternalLink';
 import { queryKeys } from '@/query/queryKeys';
 import { useSession } from '@/session/useSession';
@@ -104,13 +106,9 @@ function GuestMyPage() {
         </AppText>
         <Button title="가입하기" onPress={() => writeGate.openSignup()} testID="guest-signup" />
       </Card>
+      <SectionTitle>내 기준</SectionTitle>
       <Card>
-        <AppText variant="heading">이 기기 설정</AppText>
         <GuestSensitivity />
-      </Card>
-      <Card>
-        <AppText variant="heading">외출 시각</AppText>
-        <AppText tone="secondary">외출 시각 설정은 곧 열려요</AppText>
       </Card>
       <Menu />
     </Screen>
@@ -162,15 +160,15 @@ function MemberMyPage({ signOutDeps }: { signOutDeps?: SignOutDeps }) {
       <MyTitle />
       <Card testID="profile-card">
         <NicknameEditor profile={me} />
+      </Card>
+      <SectionTitle>내 기준</SectionTitle>
+      <Card>
         <MemberSensitivity profile={me} />
       </Card>
       <MyCalibrationOffer />
+      <SectionTitle>내 활동</SectionTitle>
       <MyPostsPreview />
       <MyFeelingPreview />
-      <Card>
-        <AppText variant="heading">외출 시각(이 기기)</AppText>
-        <AppText tone="secondary">외출 시각 설정은 곧 열려요</AppText>
-      </Card>
       <LoginAccounts profile={me} />
       <Menu />
       <AccountActions signOutDeps={signOutDeps} />
@@ -389,12 +387,19 @@ function MyPostsPreview() {
   const items = posts.data?.items ?? [];
   return (
     <Card testID="my-posts-preview">
-      <SectionHeader title="내가 쓴 글" onMore={() => router.push(routes.myPosts())} moreTestID="my-posts-more" />
+      <SectionHeader title="내 글" onMore={() => router.push(routes.myPosts())} moreTestID="my-posts-more" />
       {posts.isPending ? <ActivityIndicator color={colors.primary} /> : null}
       {posts.isError ? (
         <SectionState status="failed" failedMessage="글을 불러오지 못했어요" onRetry={() => posts.refetch()} />
       ) : null}
-      {posts.data && items.length === 0 ? <AppText tone="secondary">아직 쓴 글이 없어요</AppText> : null}
+      {posts.data && items.length === 0 ? (
+        <SectionState
+          status="empty"
+          plain
+          emptyMessage="아직 쓴 글이 없어요"
+          emptyAction={<Button title="첫 글 쓰기" variant="secondary" onPress={() => router.push(routes.postEditor())} />}
+        />
+      ) : null}
       {items.slice(0, size).map((post) => (
         <MyPostRow key={post.postId} post={post} onOpen={() => router.push(routes.postDetail(post.postId))} />
       ))}
@@ -419,7 +424,14 @@ function MyFeelingPreview() {
       ) : null}
       {records.data ? <FeelingPatternView pattern={records.data.pattern} /> : null}
       {records.data && items.length === 0 ? (
-        <AppText tone="secondary">최근 30일 동안 남긴 기록이 없어요</AppText>
+        <SectionState
+          status="empty"
+          plain
+          emptyMessage="최근 30일 동안 남긴 기록이 없어요"
+          emptyAction={
+            <Button title="체감 기록 남기기" variant="secondary" onPress={() => router.push(routes.feelingRecord())} />
+          }
+        />
       ) : null}
       {items.slice(0, size).map((record) => (
         <FeelingRecordRow key={record.id.value} record={record} />
@@ -459,8 +471,6 @@ function LoginAccounts({ profile }: { profile: MyProfile }) {
           </Pressable>
         </View>
       ))}
-      {/* 다른 제공자 계정 연결은 소셜 로그인과 함께 붙인다(A5). */}
-      <Button title="다른 계정 연결 (준비 중)" variant="secondary" disabled onPress={() => undefined} />
       {error ? (
         <AppText tone="danger" accessibilityRole="alert" testID="accounts-error">
           {error}
@@ -471,33 +481,42 @@ function LoginAccounts({ profile }: { profile: MyProfile }) {
 }
 
 function Menu() {
+  const isMember = useSession().status === 'member';
   const version = appVersionText();
+  const terms = useQuery({ queryKey: queryKeys.terms.all, queryFn: () => getTerms(api), enabled: !IS_TOSS_MINIAPP });
+  const serviceUrl = IS_TOSS_MINIAPP
+    ? TOSS_TERMS_V3.SERVICE
+    : termsLink(terms.data?.find((item) => item.kind === 'SERVICE')?.contentUrl) ?? termsLink(TERMS_OF_SERVICE_URL);
+  const privacyUrl = IS_TOSS_MINIAPP
+    ? TOSS_TERMS_V3.PRIVACY
+    : termsLink(terms.data?.find((item) => item.kind === 'PRIVACY')?.contentUrl) ?? termsLink(PRIVACY_POLICY_URL);
   const open = (url: string | null) => {
     if (url) {
       openExternalLink(url).catch(() => undefined);
     }
   };
   return (
-    <ListGroup testID="my-menu">
+    <ListGroup title="설정" testID="my-menu">
       {PUSH_NOTIFICATIONS_ENABLED ? (
         <MenuRow
           icon="notifications-outline"
-          label="알림 구독 설정"
+          label="알림"
           onPress={() => router.push(routes.notificationSettings())}
         />
       ) : null}
-      <MenuRow icon="location" label="관심 동네 관리" onPress={() => router.push(routes.interestNeighborhoods())} />
+      <MenuRow icon="location" label="관심 동네" onPress={() => router.push(routes.interestNeighborhoods())} />
+      {isMember ? <MenuRow icon="ban-outline" label="차단한 이웃" onPress={() => router.push(routes.blocks())} /> : null}
       <MenuRow
         icon="document-text-outline"
         label="이용약관"
-        detail={TERMS_OF_SERVICE_URL ? undefined : '준비 중'}
-        onPress={TERMS_OF_SERVICE_URL ? () => open(TERMS_OF_SERVICE_URL) : undefined}
+        detail={serviceUrl ? undefined : '준비 중'}
+        onPress={serviceUrl ? () => open(serviceUrl) : undefined}
       />
       <MenuRow
         icon="shield-checkmark-outline"
         label="개인정보처리방침"
-        detail={PRIVACY_POLICY_URL ? undefined : '준비 중'}
-        onPress={PRIVACY_POLICY_URL ? () => open(PRIVACY_POLICY_URL) : undefined}
+        detail={privacyUrl ? undefined : '준비 중'}
+        onPress={privacyUrl ? () => open(privacyUrl) : undefined}
       />
       <MenuRow icon="information-circle-outline" label="앱 버전" detail={version ?? '정보 없음'} testID="app-version" />
     </ListGroup>
@@ -535,7 +554,7 @@ function AccountActions({ signOutDeps }: { signOutDeps?: SignOutDeps }) {
           setBusy(true);
           try {
             await performWithdraw(signOutDeps);
-            Alert.alert('탈퇴했어요', WITHDRAW_DONE);
+            Alert.alert('탈퇴했어요', WITHDRAW_DONE, [{ text: '확인' }]);
           } catch (cause) {
             // 인증 만료로 이미 비회원이 됐다면 가입 시트 대신 사유만 보여준다.
             setError(
@@ -622,6 +641,15 @@ function MenuRow({
   );
 }
 
+/** A′ 묶음 위 작은 회색 제목(ListGroup 제목과 같은 모양) */
+function SectionTitle({ children }: { children: string }) {
+  return (
+    <AppText variant="caption" tone="secondary" style={styles.sectionTitle}>
+      {children}
+    </AppText>
+  );
+}
+
 /** A′ 탭 첫 화면 큰 제목 */
 function MyTitle() {
   return (
@@ -633,6 +661,7 @@ function MyTitle() {
 
 const styles = StyleSheet.create({
   loading: { marginTop: spacing.xl },
+  sectionTitle: { fontWeight: '700', paddingHorizontal: spacing.sm, marginBottom: -spacing.xs },
   title: { paddingHorizontal: spacing.xs, paddingTop: spacing.sm },
   // A′ 흰 카드: 모서리 24 · 안쪽 20
   card: {

@@ -114,11 +114,12 @@ public class ExternalUnlinkService {
 		return processed;
 	}
 
-	/** 실패 작업 자격 보관 기한 경과분 파기(FR-MEM-09 규칙 4), 만료된 가입 티켓 정리. */
+	/** 보관 기한 경과분 정리: 실패 작업 자격(FR-MEM-09 규칙 4), 끝난 작업 기록, 만료된 가입 티켓. */
 	public void purgeExpired() {
 		Instant now = clock.instant();
 		tx.executeWithoutResult(status -> {
 			jobs.purgeFailedCredentials(now.minus(settings.retention()));
+			jobs.deleteFinished(now.minus(settings.retention()));
 			tickets.deleteExpiredBefore(now.minus(Duration.ofDays(1)));
 		});
 	}

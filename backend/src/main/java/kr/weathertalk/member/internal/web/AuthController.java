@@ -21,6 +21,7 @@ import kr.weathertalk.member.internal.AuthService;
 import kr.weathertalk.member.internal.TermsService;
 import kr.weathertalk.member.internal.auth.ProviderCredential;
 import kr.weathertalk.member.internal.domain.AuthProvider;
+import kr.weathertalk.member.internal.domain.Terms.Audience;
 import kr.weathertalk.member.internal.web.LoginResponse.TermsResponse;
 import kr.weathertalk.member.internal.web.LoginResponse.TokenResponse;
 import kr.weathertalk.shared.error.DomainException;
@@ -68,7 +69,8 @@ class AuthController {
 	 * @param token 카카오 접근 토큰 / 애플 identity token / 구글 ID 토큰 / 앱인토스 식별키 인증 코드
 	 * @param authorizationCode 애플 인가 코드·구글 서버 인가 코드(연결 해제용 자격 획득, 선택)
 	 */
-	record LoginRequest(@NotNull AuthProvider provider, @NotBlank String token, String authorizationCode) {
+	record LoginRequest(@NotNull AuthProvider provider, @NotBlank String token, String authorizationCode,
+			Boolean restore) {
 
 		@Override
 		public String toString() {
@@ -103,7 +105,8 @@ class AuthController {
 			throw new DomainException(ErrorCode.INVALID_REQUEST, "지원하지 않는 로그인 제공자입니다.");
 		}
 		return LoginResponse.from(authService
-			.login(new ProviderCredential(request.provider(), request.token(), request.authorizationCode(), null)));
+			.login(new ProviderCredential(request.provider(), request.token(), request.authorizationCode(), null),
+				Boolean.TRUE.equals(request.restore())));
 	}
 
 	/**
@@ -138,8 +141,8 @@ class AuthController {
 
 	/** 현재 시행 중인 약관 (가입·재동의 화면용, 비회원 공개). */
 	@GetMapping("/api/v1/terms")
-	List<TermsResponse> terms() {
-		return TermsResponse.from(termsService.currentTerms());
+	List<TermsResponse> terms(@RequestParam(defaultValue = "ANDROID") Platform platform) {
+		return TermsResponse.from(termsService.currentTerms(platform == Platform.TOSS ? Audience.TOSS : Audience.NATIVE));
 	}
 
 }

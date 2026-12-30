@@ -14,10 +14,12 @@ import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 class AdminDeletionRetention {
 
 	private final AdminDeletionRepository deletions;
+	private final ModerationRepository reports;
 	private final Clock clock;
 
-	AdminDeletionRetention(AdminDeletionRepository deletions, Clock clock) {
+	AdminDeletionRetention(AdminDeletionRepository deletions, ModerationRepository reports, Clock clock) {
 		this.deletions = deletions;
+		this.reports = reports;
 		this.clock = clock;
 	}
 
@@ -26,5 +28,6 @@ class AdminDeletionRetention {
 	public void purge() {
 		ZonedDateTime now = ZonedDateTime.now(clock);
 		deletions.deleteExpired(now.minusYears(1).toInstant(), now.toInstant());
+		reports.deleteReportsBefore(now.minusYears(1).toInstant());
 	}
 }

@@ -1,6 +1,6 @@
 // SCR-01 홈 (07 SCR-01, §1.4-4, §2, §7.3). 첫 실행이면 첫 실행 안내로, 보는 동네가 없으면 "동네를 골라 주세요".
 // 경로 파라미터 focus(hourly·field-report)면 그 섹션으로 스크롤해 강조한다.
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { AppText, Button, SkyBackground } from '@/components/ui';
 import { useInterestNeighborhoods } from '@/neighborhood/hooks';
 import { useViewingState, viewingKindOf, viewingStore } from '@/neighborhood/viewingStore';
 import { routes } from '@/navigation/routes';
+import { PUSH_NOTIFICATIONS_ENABLED } from '@/platform/features';
 import { useSession } from '@/session/useSession';
 import { colors, spacing } from '@/theme';
 
@@ -43,22 +44,26 @@ function HomeBody() {
   const { query, enabled, home, cachedSavedAt } = useHome();
   const interests = useInterestNeighborhoods();
   const [pulling, setPulling] = useState(false);
-  const handledErrorAt = useRef(0);
+  const sentToSearch = useRef(false);
+  const isFocused = useIsFocused();
   const params = useLocalSearchParams<{ focus?: string }>();
   const focus = parseHomeFocus(params.focus);
 
-  // 보는 동네를 정할 수 없으면(동네 ID 없음·없는 동네) 동네 검색으로 보낸다(07 §1.4-4). 같은 오류로 두 번 보내지 않는다.
+  // 보는 동네를 정할 수 없으면(동네 ID 없음·없는 동네) 동네 검색으로 보낸다(07 §1.4-4). 성공하기 전에는 다시 보내지 않는다(갱신 때마다 검색 화면이 쌓이던 문제).
+  // 홈이 가려져 있을 때(가입 시트 위 로그인 등)는 보내지 않는다. 시트의 back()이 검색을 닫고 빈 가입 화면이 남던 문제.
   useEffect(() => {
-    const error = query.error;
-    if (!isApiError(error, ErrorCodes.VIEWING_NEIGHBORHOOD_UNRESOLVED) || handledErrorAt.current === query.errorUpdatedAt) {
+    if (query.isSuccess) {
+      sentToSearch.current = false;
+    }
+    if (!isFocused || !isApiError(query.error, ErrorCodes.VIEWING_NEIGHBORHOOD_UNRESOLVED) || sentToSearch.current) {
       return;
     }
-    handledErrorAt.current = query.errorUpdatedAt;
+    sentToSearch.current = true;
     if (viewing.viewingNeighborhoodId !== null) {
       viewingStore.setViewing(null).catch(() => undefined);
     }
     router.push(routes.neighborhoodSearch());
-  }, [query.error, query.errorUpdatedAt, viewing.viewingNeighborhoodId]);
+  }, [query.error, query.errorUpdatedAt, query.isSuccess, viewing.viewingNeighborhoodId, isFocused]);
 
   const refresh = () => {
     setPulling(true);
@@ -103,7 +108,7 @@ function HomeBody() {
           refreshing={pulling}
           onRefresh={refresh}
           onOpenSwitch={() => router.push(routes.neighborhoodSwitch())}
-          onOpenNotifications={() => router.push(routes.notificationSettings())}
+          onOpenNotifications={PUSH_NOTIFICATIONS_ENABLED ? () => router.push(routes.notificationSettings()) : undefined}
           isMember={session.status === 'member'}
           focus={focus}
         />

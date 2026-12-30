@@ -29,7 +29,10 @@ export function useHome() {
     queryFn: async ({ signal }) => {
       const sensitivity = isMember ? null : await generalStore.get('guestTemperatureSensitivity');
       const home = await fetchHome(api, { neighborhoodId, temperatureSensitivity: sensitivity, signal });
-      await homeCache.save(home);
+      // GPS로 본 동네는 기기에도 남기지 않는다.
+      if (!viewingStore.getState().gpsViewing) {
+        await homeCache.save(home);
+      }
       return home;
     },
   });

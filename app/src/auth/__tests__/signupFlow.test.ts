@@ -116,17 +116,17 @@ describe('로그인 직후 처리 (07 §6.2)', () => {
         return { status: 'merged' as const, interests: [], skipped: [], discarded: ['N6'] };
       }),
       clearGuestSensitivity: step('clearGuestSensitivity'),
-      judgeCurrent: step('judgeCurrent'),
+      syncMine: step('syncMine'),
       onMember: jest.fn(),
       ...overrides,
     };
     return { deps, order };
   }
 
-  it('토큰 저장 → 기기 확인 → 관심 동네 이전 → 비회원 민감도 삭제 → 현재 동네 판정 순서', async () => {
+  it('토큰 저장 → 기기 확인 → 관심 동네 이전 → 비회원 민감도 삭제 → 내 동네 맞춤 순서', async () => {
     const { deps, order } = fakeDeps();
     const result = await completeLogin(tokens, member(), deps);
-    expect(order).toEqual(['saveTokens', 'syncDevice', 'mergeInterests', 'clearGuestSensitivity', 'judgeCurrent']);
+    expect(order).toEqual(['saveTokens', 'syncDevice', 'mergeInterests', 'clearGuestSensitivity', 'syncMine']);
     expect(result).toEqual({ discarded: ['N6'], failedSteps: [] });
     expect(deps.onMember).toHaveBeenCalledWith(member());
   });
@@ -139,7 +139,7 @@ describe('로그인 직후 처리 (07 §6.2)', () => {
       mergeInterests: jest.fn(async () => ({ status: 'failed' as const, error: new Error('x') })),
     });
     const result = await completeLogin(tokens, member(), deps);
-    expect(order).toEqual(['saveTokens', 'clearGuestSensitivity', 'judgeCurrent']);
+    expect(order).toEqual(['saveTokens', 'clearGuestSensitivity', 'syncMine']);
     expect(result).toEqual({ discarded: [], failedSteps: ['syncDevice', 'mergeInterests'] });
   });
 

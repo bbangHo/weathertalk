@@ -12,7 +12,8 @@
     },
     "android": {
       "package": "com.weather2",
-      "versionCode": 18,
+      "versionCode": 35,
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.ACCESS_FINE_LOCATION"],
       "adaptiveIcon": {
         "backgroundColor": "#2F6FED",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -52,7 +53,9 @@
           "microphonePermission": false
         }
       ],
-      "./plugins/withReleaseSigning"
+      ["expo-build-properties", { "android": { "enableMinifyInReleaseBuilds": true } }],
+      "./plugins/withReleaseSigning",
+      "./plugins/withLightTheme"
     ],
     "scheme": "weathertalk"
   }

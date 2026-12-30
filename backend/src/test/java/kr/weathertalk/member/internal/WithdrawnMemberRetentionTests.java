@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
@@ -104,6 +105,37 @@ class WithdrawnMemberRetentionTests {
 			.param("type", MemberWithdrawn.class.getName())
 			.param("event", "{\"memberId\":{\"value\":\"" + member + "\"}}")
 			.param("at", Timestamp.from(NOW.minus(Duration.ofDays(91))))
+			.update();
+		return id;
+	}
+
+	/** 회원 번호가 담긴 처리 끝난 이벤트 기록은 종류와 상관없이 90일 뒤 지운다. */
+	@Test
+	void completedEventRecordsOfAnyTypeAreDeletedAfterNinetyDays() {
+		clock.reset();
+		Instant now = clock.instant();
+		String old = insert("kr.weathertalk.community.CommentCreated", now.minus(Duration.ofDays(91)), now);
+		String recent = insert("kr.weathertalk.community.CommentCreated", now.minus(Duration.ofDays(89)), now);
+		String unfinished = insert("kr.weathertalk.community.CommentCreated", now.minus(Duration.ofDays(91)), null);
+
+		retention.purge();
+
+		List<String> left = jdbc.sql("SELECT id FROM EVENT_PUBLICATION WHERE id IN (:ids)")
+			.param("ids", List.of(old, recent, unfinished))
+			.query(String.class)
+			.list();
+		assertThat(left).containsExactlyInAnyOrder(recent, unfinished);
+		jdbc.sql("DELETE FROM EVENT_PUBLICATION WHERE id IN (:ids)").param("ids", left).update();
+	}
+
+	private String insert(String type, Instant published, Instant completed) {
+		String id = UUID.randomUUID().toString();
+		jdbc.sql("INSERT INTO EVENT_PUBLICATION (id, listener_id, event_type, serialized_event, publication_date, completion_date) "
+				+ "VALUES (:id, 'test', :type, '{}', :published, :completed)")
+			.param("id", id)
+			.param("type", type)
+			.param("published", Timestamp.from(published))
+			.param("completed", completed == null ? null : Timestamp.from(completed), java.sql.Types.TIMESTAMP)
 			.update();
 		return id;
 	}

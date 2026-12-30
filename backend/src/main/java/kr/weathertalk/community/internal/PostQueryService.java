@@ -67,19 +67,21 @@ public class PostQueryService implements CommunityApi {
 	private final CommentRepository comments;
 	private final PostImageService imageService;
 	private final MemberApi memberApi;
+	private final ModerationService moderation;
 	private final NeighborhoodApi neighborhoodApi;
 	private final FeelingApi feelingApi;
 	private final CommunityProperties properties;
 	private final Clock clock;
 
 	PostQueryService(PostRepository posts, PostImageRepository images, CommentRepository comments,
-			PostImageService imageService, MemberApi memberApi, NeighborhoodApi neighborhoodApi,
+			PostImageService imageService, MemberApi memberApi, ModerationService moderation, NeighborhoodApi neighborhoodApi,
 			FeelingApi feelingApi, CommunityProperties properties, Clock clock) {
 		this.posts = posts;
 		this.images = images;
 		this.comments = comments;
 		this.imageService = imageService;
 		this.memberApi = memberApi;
+		this.moderation = moderation;
 		this.neighborhoodApi = neighborhoodApi;
 		this.feelingApi = feelingApi;
 		this.properties = properties;
@@ -110,7 +112,7 @@ public class PostQueryService implements CommunityApi {
 		List<PostRow> candidates = posts.findPopularCandidates(neighborhoodId.value(), since,
 				properties.popular().minLikes());
 		Map<MemberId, MemberProfile> authors = activeProfiles(
-				candidates.stream().map(PostRow::authorId).collect(java.util.stream.Collectors.toSet()));
+				candidates.stream().map(PostRow::authorId).collect(java.util.stream.Collectors.toSet()), requester);
 		List<PostRow> top = candidates.stream()
 			.filter(r -> authors.containsKey(new MemberId(r.authorId())))
 			.limit(properties.popular().size())
@@ -147,7 +149,7 @@ public class PostQueryService implements CommunityApi {
 		Set<UUID> authorIds = new HashSet<>();
 		top.forEach(c -> addIfPresent(authorIds, c.authorId()));
 		replies.values().forEach(list -> list.forEach(r -> addIfPresent(authorIds, r.authorId())));
-		Map<MemberId, MemberProfile> profiles = activeProfiles(authorIds);
+		Map<MemberId, MemberProfile> profiles = activeProfiles(authorIds, viewer);
 		UUID viewerId = viewer instanceof Requester.Member m ? m.memberId().value() : null;
 
 		List<CommentView> items = new ArrayList<>();
@@ -189,7 +191,7 @@ public class PostQueryService implements CommunityApi {
 			return List.of();
 		}
 		Map<MemberId, MemberProfile> profiles = activeProfiles(
-				rows.stream().map(PostRow::authorId).collect(java.util.stream.Collectors.toSet()));
+				rows.stream().map(PostRow::authorId).collect(java.util.stream.Collectors.toSet()), viewer);
 		List<PostRow> visible = rows.stream().filter(r -> profiles.containsKey(new MemberId(r.authorId()))).toList();
 		if (visible.isEmpty()) {
 			return List.of();
@@ -256,7 +258,7 @@ public class PostQueryService implements CommunityApi {
 			new MemberId(CommunityMemberWithdrawalCleaner.ANONYMOUS_AUTHOR), "탈퇴한 이웃", null, MemberStatus.ACTIVE);
 
 	/** 활동 중인 작성자의 프로필만. 탈퇴·없는 회원은 빠진다(BR-COM-14). 익명으로 남긴 작성자는 "탈퇴한 이웃"으로 보인다. */
-	private Map<MemberId, MemberProfile> activeProfiles(Collection<UUID> memberIds) {
+	private Map<MemberId, MemberProfile> activeProfiles(Collection<UUID> memberIds, Requester viewer) {
 		if (memberIds.isEmpty()) {
 			return Map.of();
 		}
@@ -269,6 +271,10 @@ public class PostQueryService implements CommunityApi {
 				result.put(id, profile);
 			}
 		});
+		// 보는 사람이 차단한 작성자는 탈퇴한 작성자처럼 뺀다
+		if (viewer instanceof Requester.Member member) {
+			moderation.blockedBy(member.memberId().value()).forEach(id -> result.remove(new MemberId(id)));
+		}
 		return result;
 	}
 

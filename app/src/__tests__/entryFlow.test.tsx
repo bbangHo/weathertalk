@@ -3,12 +3,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { renderRouter, screen, testRouter } from 'expo-router/testing-library';
-import { Alert } from 'react-native';
 
 import { homeCache } from '@/home/homeCache';
 import { viewingStore } from '@/neighborhood/viewingStore';
-import { generalStore } from '@/storage';
-import { type FakeCall, jsonResponse, problem } from '@/test-utils/apiClient';
+import { sessionStore } from '@/session/sessionStore';
+import { generalStore, secureStore } from '@/storage';
+import { type FakeCall, jsonResponse, problem, tokens } from '@/test-utils/apiClient';
 import { installFetch, pathOf } from '@/test-utils/globalFetch';
 import { homeView, neighborhoodResponse } from '@/test-utils/homeFixtures';
 
@@ -43,6 +43,8 @@ function server(route: Route) {
 
 beforeEach(async () => {
   await AsyncStorage.clear();
+  await sessionStore.expire();
+  await secureStore.remove('deviceCredential');
   viewingStore.reset();
   homeCache.clearMemory();
   mockedLocation.getForegroundPermissionsAsync.mockResolvedValue(permission('undetermined'));
@@ -57,49 +59,46 @@ async function completedOnboarding(viewingId?: string) {
 }
 
 describe('첫 실행 (SCR-12)', () => {
-  it('첫 실행이면 안내로 가고, "나중에"는 권한을 묻지 않고 동네 검색으로 보낸다', async () => {
+  it('"동네 이름으로 고르기"는 권한을 묻지 않고 동네 검색으로 보낸다', async () => {
     server(() => undefined);
     await renderRouter(APP_DIR);
-
     await waitFor(() => expect(screen).toHavePathname('/welcome'));
-    expect(screen.getByText('위치는 동네를 찾는 데만 쓰고 저장하지 않아요')).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('welcome-later'));
 
     await waitFor(() => expect(screen).toHavePathname('/neighborhood-search'));
     expect(mockedLocation.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
     await expect(generalStore.get('onboardingCompleted')).resolves.toBe(true);
-    await expect(generalStore.get('permissionPrepromptHistory')).resolves.toHaveProperty('locationDeclinedAt');
   });
 
-  it('"위치 사용하기" → 권한 허용 → 판정한 현재 동네로 홈', async () => {
+  it('"지금 위치 날씨 보기"는 보기만 한다: 저장하지 않고, 그 동네 요청에는 계정·기기 헤더가 없다', async () => {
     mockedLocation.requestForegroundPermissionsAsync.mockResolvedValue(permission('granted'));
-    const { calls } = server((call, url) => {
-      if (url.pathname === '/api/v1/home') {
-        return jsonResponse(200, homeView());
-      }
-      return undefined;
-    });
     mockedLocation.getForegroundPermissionsAsync.mockResolvedValue(permission('granted'));
+    await secureStore.set('deviceCredential', { deviceId: 'd1', deviceKey: 'k1' });
+    await sessionStore.saveTokens(tokens('m'));
+    const { calls } = server((_call, url) => (url.pathname === '/api/v1/home' ? jsonResponse(200, homeView()) : undefined));
     await renderRouter(APP_DIR);
     await waitFor(() => expect(screen).toHavePathname('/welcome'));
 
-    // 판정 결과는 한 번 묻고 확인한 뒤에 적용한다
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => buttons?.[1]?.onPress?.());
     fireEvent.press(screen.getByTestId('welcome-use-location'));
 
     await waitFor(() => expect(screen).toHavePathname('/'));
-    expect(alert).toHaveBeenCalledWith('지금 위치는 역삼1동이에요', '이 동네로 할까요?', expect.any(Array));
-    alert.mockRestore();
     expect(await screen.findByText('역삼1동')).toBeTruthy();
-    expect(screen.getByText('현재 동네')).toBeTruthy();
-    const homeCall = calls.find((call) => pathOf(call) === '/api/v1/home');
-    expect(new URL(homeCall!.url).searchParams.get('neighborhoodId')).toBe('N1');
-    await expect(generalStore.get('currentNeighborhood')).resolves.toMatchObject({ neighborhoodId: 'N1' });
+    const withId = calls.filter((call) => call.url.includes('N1'));
+    expect(withId.length).toBeGreaterThan(0);
+    for (const call of withId) {
+      const names = Object.keys(call.headers).map((name) => name.toLowerCase());
+      expect(names).not.toContain('authorization');
+      expect(names).not.toContain('x-device-id');
+      expect(names).not.toContain('x-device-key');
+    }
+    await expect(generalStore.get('currentNeighborhood')).resolves.toBeNull();
+    await expect(generalStore.get('lastViewedNeighborhood')).resolves.toBeNull();
+    await expect(generalStore.get('lastHomeResponse')).resolves.toBeNull();
     expect(calls.map(pathOf)).not.toContain('/api/v1/members/me/current-neighborhood');
   });
 
-  it('권한을 거부하면 동네 검색으로', async () => {
+  it('권한을 거부하면 안내하고 첫 화면에 남는다', async () => {
     mockedLocation.requestForegroundPermissionsAsync.mockResolvedValue(permission('denied', false));
     server(() => undefined);
     await renderRouter(APP_DIR);
@@ -107,7 +106,8 @@ describe('첫 실행 (SCR-12)', () => {
 
     fireEvent.press(screen.getByTestId('welcome-use-location'));
 
-    await waitFor(() => expect(screen).toHavePathname('/neighborhood-search'));
+    expect(await screen.findByText(/위치를 켜지 않았어요/)).toBeTruthy();
+    expect(screen).toHavePathname('/welcome');
   });
 });
 
@@ -263,7 +263,7 @@ describe('동네 전환 시트 (SCR-02)', () => {
     fireEvent.press(screen.getByTestId('home-header'));
     await waitFor(() => expect(screen).toHavePathname('/neighborhood-switch'));
 
-    expect(await screen.findByText('위치 사용 안 함')).toBeTruthy();
+    expect(await screen.findByText('아직 고르지 않았어요')).toBeTruthy();
     expect(await screen.findByTestId('interest-full')).toBeTruthy();
     expect(screen.getByTestId('interest-add').props.accessibilityState).toMatchObject({ disabled: true });
 

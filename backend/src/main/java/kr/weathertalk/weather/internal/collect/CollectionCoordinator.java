@@ -58,7 +58,7 @@ public class CollectionCoordinator {
 	/**
 	 * @param latestStored 이 수집 단위에 저장된 가장 최근 발표(관측·측정) 시각
 	 * @param collect 그 발표 시각을 받아 통째로 교체 저장한다. 실패는 {@link SourceException}
-	 * @param preRefresh 사전 갱신이면 not-ready-max-wait를 넘긴 발표분은 그 회차에서 포기한다
+	 * @param preRefresh 사전 갱신이면 not-ready-max-wait를 넘긴 발표분은 간격을 늦춰 다시 시도한다
 	 */
 	public Outcome ensure(CollectionKind kind, String unitKey, Supplier<Optional<Instant>> latestStored,
 			Consumer<Instant> collect, boolean preRefresh) {
@@ -131,11 +131,13 @@ public class CollectionCoordinator {
 				if (!target.equals(state.lastAttemptTarget())) {
 					yield false;
 				}
-				if (preRefresh && now.isAfter(
-						issueTimes.availableAt(kind, target).plus(properties.collect().notReadyMaxWait()))) {
-					yield true;
-				}
-				yield state.lastAttemptAt().plus(properties.collect().notReadyRetryInterval()).isAfter(now);
+				// 완전히 포기하면 중기는 다음 발표(12시간 뒤)까지 옛 값이 남는다
+				boolean late = preRefresh && now.isAfter(
+						issueTimes.availableAt(kind, target).plus(properties.collect().notReadyMaxWait()));
+				yield state.lastAttemptAt()
+					.plus(late ? properties.collect().notReadyLateRetryInterval()
+							: properties.collect().notReadyRetryInterval())
+					.isAfter(now);
 			}
 		};
 	}

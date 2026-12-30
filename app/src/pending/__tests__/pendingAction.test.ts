@@ -1,9 +1,7 @@
-// 07 §3 보류 행동: 저장·덮어쓰기·취소, 복원(좋아요만 자동 적용), 재시작 규칙, 현재 동네 재판정, 쓰기 관문
+// 07 §3 보류 행동: 저장·덮어쓰기·취소, 복원(좋아요만 자동 적용), 재시작 규칙, 내 동네 비교, 쓰기 관문
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Location from 'expo-location';
 
 import { resetAppParams } from '@/config/appParams';
-import { ensureFreshCurrentNeighborhood, isJudgementFresh, prepareWriteLocation } from '@/location/writeLocation';
 import { viewingStore } from '@/neighborhood/viewingStore';
 import { generalStore } from '@/storage';
 import { problem } from '@/test-utils/apiClient';
@@ -23,10 +21,6 @@ import {
 import { resumePendingOnLaunch } from '../restore';
 import { createWriteGate } from '../writeGate';
 
-const mockedLocation = Location as jest.Mocked<typeof Location>;
-const granted = { status: 'granted', granted: true, canAskAgain: true, expires: 'never' } as never;
-/** jest.setup의 기본 모의 좌표(37.5, 127.0)를 기기 안에서 판정한 동네(서울 서초구 반포2동) */
-const BANPO2 = '1165057000';
 
 const record: PendingAction = {
   kind: 'feelingRecord',
@@ -53,7 +47,6 @@ beforeEach(async () => {
   viewingStore.reset();
   restoredActions.reset();
   resetAppParams();
-  mockedLocation.getForegroundPermissionsAsync.mockResolvedValue({ status: 'undetermined', canAskAgain: true } as never);
 });
 
 function deps(overrides: Partial<RestoreDeps> = {}) {
@@ -175,103 +168,6 @@ describe('가입 중 앱 종료 후 재시작 (§3 규칙 6)', () => {
     const outcome = await resumePendingOnLaunch(true);
     expect(outcome).toMatchObject({ status: 'restored', notice: NOT_CURRENT_NOTICE });
     expect(restoredActions.take('feelingRecord')).toMatchObject({ action: record });
-  });
-});
-
-describe('쓰기 직전 현재 동네 (app.write-location-max-age)', () => {
-  const now = Date.parse('2026-10-15T03:00:00Z');
-
-  it('판정 시각이 max-age 안이면 신선하다', () => {
-    const fresh = { neighborhoodId: 'N1', resolvedAt: '2026-10-15T02:56:00Z' };
-    const stale = { neighborhoodId: 'N1', resolvedAt: '2026-10-15T02:54:00Z' };
-    expect(isJudgementFresh(fresh, now, 5 * 60_000)).toBe(true);
-    expect(isJudgementFresh(stale, now, 5 * 60_000)).toBe(false);
-    expect(isJudgementFresh(null, now, 5 * 60_000)).toBe(false);
-  });
-
-  it('신선하면 재판정하지 않는다', async () => {
-    const { calls } = installFetch(() => problem(500, 'X'));
-    await viewingStore.applyJudgement('N1', '2026-10-15T02:58:00Z');
-    await expect(ensureFreshCurrentNeighborhood({ store: viewingStore, now: () => now })).resolves.toBe('N1');
-    expect(calls).toHaveLength(0);
-  });
-
-  it('오래됐으면 기기 안에서 재판정하고(서버 호출 없음), 권한이 없으면 판정 불가', async () => {
-    await viewingStore.applyJudgement('N1', '2026-10-15T01:00:00Z');
-    const { calls } = installFetch(() => problem(500, 'X'));
-    await expect(ensureFreshCurrentNeighborhood({ store: viewingStore, now: () => now })).resolves.toBeNull();
-
-    mockedLocation.getForegroundPermissionsAsync.mockResolvedValue(granted);
-    // 기본 모의 좌표(37.5, 127.0)는 서초구 반포2동. 비교용일 뿐 확인 전이라 저장하지 않는다.
-    await expect(ensureFreshCurrentNeighborhood({ store: viewingStore, now: () => now })).resolves.toBe(BANPO2);
-    expect(calls).toHaveLength(0);
-    expect(viewingStore.getState().current?.neighborhoodId).toBe('N1');
-  });
-
-  it('다시 판정한 동네가 화면의 현재 동네와 다르면 묻고, 거절하면 보내지 않는다', async () => {
-    mockedLocation.getForegroundPermissionsAsync.mockResolvedValue(granted);
-    await viewingStore.applyJudgement('N1', '2026-10-15T01:00:00Z');
-    const confirmChange = jest.fn(async () => false);
-
-    const result = await prepareWriteLocation({ store: viewingStore, now: () => now, confirmChange });
-
-    expect(result).toEqual({ status: 'cancelled' });
-    expect(confirmChange).toHaveBeenCalledWith(expect.objectContaining({ id: BANPO2, eupmyeondongName: '반포2동' }));
-    expect(viewingStore.getState().current?.neighborhoodId).toBe('N1');
-  });
-
-  it('다시 판정한 동네와 같으면 묻지 않고 보낸다', async () => {
-    mockedLocation.getForegroundPermissionsAsync.mockResolvedValue(granted);
-    await viewingStore.applyJudgement(BANPO2, '2026-10-15T01:00:00Z');
-    const confirmChange = jest.fn(async () => true);
-
-    await expect(prepareWriteLocation({ store: viewingStore, now: () => now, confirmChange })).resolves.toEqual({
-      status: 'ok',
-      neighborhoodId: BANPO2,
-    });
-    expect(confirmChange).not.toHaveBeenCalled();
-  });
-
-  it('쓰기용 좌표는 한 번만 받아 기기 안에서 재판정하고, 바뀐 동네를 확인하면 그 동네 ID만 돌려준다', async () => {
-    mockedLocation.getForegroundPermissionsAsync.mockResolvedValue(granted);
-    mockedLocation.getCurrentPositionAsync.mockClear();
-    await viewingStore.applyJudgement('N1', '2026-10-15T01:00:00Z');
-    const { calls } = installFetch(() => problem(500, 'X'));
-
-    const result = await prepareWriteLocation({ store: viewingStore, now: () => now, confirmChange: async () => true });
-
-    expect(result).toEqual({ status: 'ok', neighborhoodId: BANPO2 });
-    expect(mockedLocation.getCurrentPositionAsync).toHaveBeenCalledTimes(1);
-    expect(calls).toHaveLength(0);
-    // 기기에는 좌표가 남지 않는다
-    await expect(generalStore.get('currentNeighborhood')).resolves.toEqual({
-      neighborhoodId: BANPO2,
-      resolvedAt: expect.any(String),
-    });
-  });
-
-  it('신선한 판정이면 보여준 현재 동네를 그대로 쓴다', async () => {
-    mockedLocation.getForegroundPermissionsAsync.mockResolvedValue(granted);
-    await viewingStore.applyJudgement('N1', '2026-10-15T02:58:00Z');
-
-    await expect(prepareWriteLocation({ store: viewingStore, now: () => now })).resolves.toEqual({
-      status: 'ok',
-      neighborhoodId: 'N1',
-    });
-  });
-
-  it('위치 정확도가 기준(500m)보다 나쁘거나 모르면 쓰지 않는다', async () => {
-    mockedLocation.getForegroundPermissionsAsync.mockResolvedValue(granted);
-    await viewingStore.applyJudgement('N1', '2026-10-15T02:58:00Z');
-    const position = (accuracy: number | null) =>
-      ({ coords: { latitude: 37.5, longitude: 127.0, accuracy }, timestamp: 0 }) as never;
-
-    mockedLocation.getCurrentPositionAsync.mockResolvedValueOnce(position(500));
-    await expect(prepareWriteLocation({ store: viewingStore, now: () => now })).resolves.toMatchObject({ status: 'ok' });
-    mockedLocation.getCurrentPositionAsync.mockResolvedValueOnce(position(500.1));
-    await expect(prepareWriteLocation({ store: viewingStore, now: () => now })).resolves.toEqual({ status: 'unavailable' });
-    mockedLocation.getCurrentPositionAsync.mockResolvedValueOnce(position(null));
-    await expect(prepareWriteLocation({ store: viewingStore, now: () => now })).resolves.toEqual({ status: 'unavailable' });
   });
 });
 

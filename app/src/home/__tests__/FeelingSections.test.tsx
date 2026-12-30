@@ -141,7 +141,7 @@ describe('체감 피드백 버튼 (SCR-01 5번)', () => {
   it('보는 동네가 현재 동네가 아니면 비활성 + 안내', () => {
     renderHome(withFeelings(), { viewingKind: 'interest' });
     expect(screen.getByTestId('feedback-RIGHT').props.accessibilityState.disabled).toBe(true);
-    expect(screen.getByText('현재 동네에서만 답할 수 있어요')).toBeTruthy();
+    expect(screen.getByText('내 동네에서만 답할 수 있어요')).toBeTruthy();
   });
 
   it('회원: 현재 동네가 아니라고 home이 알려주면 비활성', () => {

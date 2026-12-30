@@ -29,9 +29,10 @@ class CommunityMemberWithdrawalCleaner {
 	private final PostService postService;
 	private final CommentService commentService;
 	private final Clock clock;
+	private final ModerationService moderation;
 
 	CommunityMemberWithdrawalCleaner(PostRepository posts, CommentRepository comments, LikeRepository likes,
-			PostImageRepository images, PostService postService, CommentService commentService, Clock clock) {
+			PostImageRepository images, PostService postService, CommentService commentService, Clock clock, ModerationService moderation) {
 		this.posts = posts;
 		this.comments = comments;
 		this.likes = likes;
@@ -39,6 +40,7 @@ class CommunityMemberWithdrawalCleaner {
 		this.postService = postService;
 		this.commentService = commentService;
 		this.clock = clock;
+		this.moderation = moderation;
 	}
 
 	/** 익명으로 남긴 글·댓글의 작성자. 실제 회원 ID와 겹치지 않는다. 조회에서는 "탈퇴한 이웃"으로 보인다. */
@@ -47,6 +49,7 @@ class CommunityMemberWithdrawalCleaner {
 	@ApplicationModuleListener
 	void on(MemberWithdrawn event) {
 		UUID memberId = event.memberId().value();
+		moderation.forget(memberId);
 		if (event.keepCommunityContent()) {
 			// 카카오 연결 해제 웹훅 탈퇴: 지우지 않고 회원과의 연결만 끊는다. 다시 전달되면 바꿀 행이 없다(멱등).
 			posts.anonymizeAuthor(memberId, ANONYMOUS_AUTHOR);

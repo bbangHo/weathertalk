@@ -102,6 +102,94 @@ class DailyForecastTests extends WeatherTestBase {
 		assertThat(day8.pmPrecipitationProbability()).isEqualTo(30);
 	}
 
+	/** 낮이 지나도 오늘 최고·최저는 내려가지 않는다 — 앞선 발표분의 지난 칸까지 본다. */
+	@Test
+	void todayRangeKeepsPastHoursFromEarlierIssues() {
+		clock.set(kst("2026-10-13T05:15"));
+		stubs.shortTerm(N7_GRID, kst("2026-10-13T05:00"), 66, at -> {
+			if (at.getDayOfMonth() == 13 && at.getHour() == 15) {
+				return Map.of("TMX", "24.0");
+			}
+			if (at.getDayOfMonth() == 13 && at.getHour() == 6) {
+				return Map.of("TMN", "2.0");
+			}
+			return Map.of();
+		});
+		stubMidTerm();
+		weatherApi.findDailyForecast(N7);
+
+		clock.set(kst("2026-10-13T17:15"));
+		stubs.shortTerm(N7_GRID, kst("2026-10-13T17:00"), 54, at -> Map.of());
+
+		DailyForecastDay today = weatherApi.findDailyForecast(N7).days().get(0);
+
+		assertThat(today.issuedAt()).isEqualTo(kst("2026-10-13T17:00"));
+		assertThat(today.maxTemperature()).isEqualTo(24.0);
+		assertThat(today.minTemperature()).isEqualTo(2.0);
+	}
+
+	/** 23시 발표분은 다음 날 0시부터라 오늘 남은 칸이 없다. 그래도 저장해 둔 오늘 칸으로 최고·최저를 낸다. */
+	@Test
+	void todayRangeSurvivesAfter23WhenLatestIssueHasNoSlotForToday() {
+		clock.set(kst("2026-10-13T05:15"));
+		stubs.shortTerm(N7_GRID, kst("2026-10-13T05:00"), 66, at -> {
+			if (at.getDayOfMonth() == 13 && at.getHour() == 15) {
+				return Map.of("TMX", "24.0");
+			}
+			if (at.getDayOfMonth() == 13 && at.getHour() == 6) {
+				return Map.of("TMN", "2.0");
+			}
+			return Map.of();
+		});
+		stubMidTerm();
+		weatherApi.findDailyForecast(N7);
+
+		clock.set(kst("2026-10-13T23:15"));
+		stubs.shortTerm(N7_GRID, kst("2026-10-13T23:00"), 48, at -> Map.of());
+
+		DailyForecastDay today = weatherApi.findDailyForecast(N7).days().get(0);
+
+		assertThat(today.source()).isEqualTo(DailyForecastSource.SHORT_TERM);
+		assertThat(today.issuedAt()).isEqualTo(kst("2026-10-13T23:00"));
+		assertThat(today.maxTemperature()).isEqualTo(24.0);
+		assertThat(today.minTemperature()).isEqualTo(2.0);
+		assertThat(today.pmSky()).isNotNull();
+	}
+
+	/** 3일 뒤부터는 3시간 간격이라 마지막 칸이 21시다. 그 날도 단기예보로 채운다. */
+	@Test
+	void dayEndingAt21IsStillAShortTermDay() {
+		clock.set(kst("2026-10-13T09:15"));
+		stubs.shortTerm(N7_GRID, kst("2026-10-13T08:00"), 61);
+		stubMidTerm();
+
+		DailyForecastDay day2 = weatherApi.findDailyForecast(N7).days().get(2);
+
+		assertThat(day2.source()).isEqualTo(DailyForecastSource.SHORT_TERM);
+	}
+
+	/** 오후에 처음 조회한 격자도 오늘 아침 발표분을 함께 받아 오늘 최고·최저를 구한다. */
+	@Test
+	void firstAfternoonCollectionAlsoFetchesTodaysEarlyIssue() {
+		clock.set(kst("2026-10-13T17:15"));
+		stubs.shortTerm(N7_GRID, kst("2026-10-13T02:00"), 70, at -> {
+			if (at.getDayOfMonth() == 13 && at.getHour() == 15) {
+				return Map.of("TMX", "24.0");
+			}
+			if (at.getDayOfMonth() == 13 && at.getHour() == 6) {
+				return Map.of("TMN", "2.0");
+			}
+			return Map.of();
+		});
+		stubs.shortTerm(N7_GRID, kst("2026-10-13T17:00"), 54);
+		stubMidTerm();
+
+		DailyForecastDay today = weatherApi.findDailyForecast(N7).days().get(0);
+
+		assertThat(today.maxTemperature()).isEqualTo(24.0);
+		assertThat(today.minTemperature()).isEqualTo(2.0);
+	}
+
 	/** FR-WEA-03 실패 케이스: 중기 부분이 '없음'이면 단기로 만든 날만 돌려준다. */
 	@Test
 	void midTermNoneReturnsOnlyShortTermDays() {

@@ -230,6 +230,41 @@ class LoginAccountAndUnlinkTests {
 				+ "AND column_name = 'member_id'").query(Integer.class).single()).isZero();
 	}
 
+	/** 끝난 해제 작업 기록(제공자 계정 식별값)은 보관 기한 뒤 지운다. 대기 중인 작업은 남긴다. */
+	@Test
+	void finishedUnlinkRecordsAreDeletedAfterRetention() throws Exception {
+		long doneId = newKakaoId();
+		long pendingId = newKakaoId();
+		AuthTestClient.Session done = kakaoMember(doneId, "purge-done");
+		kakaoUnlinkResponds(200, "{\"id\":" + doneId + "}");
+		withdraw(done);
+		String doneKey = Long.toString(doneId);
+		await().atMost(Duration.ofSeconds(10))
+			.untilAsserted(() -> assertThat(jobStatus("KAKAO", doneKey)).isEqualTo("SUCCEEDED"));
+		AuthTestClient.Session pending = kakaoMember(pendingId, "purge-pending");
+		kakaoUnlinkResponds(503, "{}");
+		withdraw(pending);
+		String pendingKey = Long.toString(pendingId);
+		await().atMost(Duration.ofSeconds(10))
+			.untilAsserted(() -> assertThat(((Number) job("KAKAO", pendingKey).get("attempts")).intValue()).isEqualTo(1));
+
+		clock.advance(Duration.ofDays(29));
+		unlinks.purgeExpired();
+		assertThat(jobCount(doneKey)).isEqualTo(1);
+
+		clock.advance(Duration.ofDays(2));
+		unlinks.purgeExpired();
+		assertThat(jobCount(doneKey)).isZero();
+		assertThat(jobCount(pendingKey)).isEqualTo(1);
+	}
+
+	private int jobCount(String providerUserId) {
+		return jdbc.sql("SELECT count(*) FROM member_external_unlink WHERE provider_user_id = :id")
+			.param("id", providerUserId)
+			.query(Integer.class)
+			.single();
+	}
+
 	/** BR-MEM-10: 일시 오류는 backoff(1분)부터 두 배씩 미뤄 재시도, max-attempts(8)를 다 쓰면 실패로 남기고 탈퇴는 되돌리지 않는다. */
 	@Test
 	void transientFailuresRetryWithBackoffThenFailWithoutUndoingWithdrawal() throws Exception {

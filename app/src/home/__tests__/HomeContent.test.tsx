@@ -43,7 +43,7 @@ describe('홈 헤더', () => {
   it('보는 동네 이름과 현재 동네 표시, 누르면 동네 전환', () => {
     const { onOpenSwitch } = renderHome(homeView());
     expect(screen.getByText('역삼1동')).toBeTruthy();
-    expect(screen.getByText('현재 동네')).toBeTruthy();
+    expect(screen.getByText('내 동네')).toBeTruthy();
     fireEvent.press(screen.getByTestId('home-header'));
     expect(onOpenSwitch).toHaveBeenCalled();
   });
@@ -170,6 +170,12 @@ describe('날씨 카드(A′)', () => {
     expect(hiLo.getByText('최저 10°')).toBeTruthy();
   });
 
+  it('관측 기온이 예보 최고를 넘으면 최고를 관측 기온으로 보여준다', () => {
+    jest.useFakeTimers({ now: new Date('2026-10-15T03:00:00Z') });
+    renderHome(currentWith({ temperature: 23 }));
+    expect(within(screen.getByTestId('today-hi-lo')).getByText('최고 23°')).toBeTruthy();
+  });
+
   it('오늘이 아닌 날짜뿐이면 최고·최저 줄이 없다', () => {
     jest.useFakeTimers({ now: new Date('2026-10-20T03:00:00Z') });
     renderHome(homeView());
@@ -187,6 +193,19 @@ describe('날씨 카드(A′)', () => {
   it('다음 시간 예보를 최대 6칸 보여 준다', () => {
     renderHome(homeView());
     expect(within(screen.getByTestId('current-weather-hourly-strip')).getByText('22시')).toBeTruthy();
+  });
+
+  it('"지금" 칸 기온은 큰 기온과 같고, 큰 기온이 없으면 예보값을 쓴다', () => {
+    jest.useFakeTimers({ now: new Date('2026-10-15T13:00:00Z') });
+    renderHome(homeView());
+    const strip = within(screen.getByTestId('current-weather-hourly-strip'));
+    expect(strip.getByText('지금')).toBeTruthy();
+    expect(strip.getByText('18°')).toBeTruthy();
+    expect(strip.queryByText('15°')).toBeNull();
+    screen.unmount();
+
+    renderHome(currentWith({ temperature: null }));
+    expect(within(screen.getByTestId('current-weather-hourly-strip')).getByText('15°')).toBeTruthy();
   });
 });
 
@@ -252,6 +271,10 @@ describe('주간 예보', () => {
     expect(within(days[0]).getByText('10°')).toBeTruthy();
     expect(within(days[0]).getByText('20°')).toBeTruthy();
     expect(within(days[1]).getByText('정보 없음')).toBeTruthy();
+    // 날짜 칸은 요일 + 월.일(전체 날짜는 읽어 주기로), 온도가 있는 날만 범위 막대
+    expect(within(days[1]).getByLabelText('10월 16일 (금)')).toBeTruthy();
+    expect(within(days[1]).getByText('10.16')).toBeTruthy();
+    expect(screen.getAllByTestId('daily-range-bar')).toHaveLength(1);
   });
 });
 

@@ -74,6 +74,8 @@ member:
     change-interval: 30d
     min-length: 2    # 미결 #1
     max-length: 10   # 미결 #1
+  withdrawal:
+    grace-period: 30d   # 탈퇴 신청 뒤 복구 가능 기간. 처리방침·약관의 30일과 같아야 한다
   external-unlink:
     max-attempts: 8
     backoff: 1m
@@ -159,6 +161,7 @@ weather:
     max-concurrency: 10
     not-ready-retry-interval: 5m
     not-ready-max-wait: 40m
+    not-ready-late-retry-interval: 1h
   next-precip:
     horizon: 24h
   feels-like:

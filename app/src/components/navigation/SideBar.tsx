@@ -73,7 +73,7 @@ function NeighborhoodList() {
   const currentId = viewing.current?.neighborhoodId ?? null;
   const current = useNeighborhoodDetail(currentId);
   const rows = [
-    ...(current.data ? [{ id: current.data.id, name: current.data.eupmyeondongName, sub: '현재 동네' }] : []),
+    ...(current.data ? [{ id: current.data.id, name: current.data.eupmyeondongName, sub: '내 동네' }] : []),
     ...(interests.query.data ?? [])
       .filter((item) => item.id !== currentId)
       .map((item) => ({ id: item.id, name: item.eupmyeondongName, sub: item.sigunguName })),

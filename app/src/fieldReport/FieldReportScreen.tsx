@@ -1,5 +1,5 @@
 // SCR-05 현장 제보 (07 SCR-05, §3.1, 03 FR-WEA-04·05·14, BR-WEA-15·16·16a)
-// - 보는 동네와 무관하게 현재 동네에 제보한다(SCR-04와 같은 규칙: 판정이 오래됐으면 재판정, 판정 불가면 막음).
+// - 보는 동네와 무관하게 내 동네에 제보한다(SCR-04와 같은 규칙: 내 동네가 없으면 고르게 함).
 // - 축마다 따로 제보한다. 본인 유효 제보는 선택 상태로 보이고, 서버가 준 취소 기한 안에서만 "제보 취소"를 보여준다.
 // - 비회원은 제보 때 가입 유도(선택 보존, 자동 제출 없음). 실패는 선택을 유지하고 같은 요청 식별자로 다시 시도한다.
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -20,9 +20,8 @@ import {
   withTopic,
 } from '@/components/ui';
 import { kstTimeText } from '@/home/format';
-import { WriteLocationOff } from '@/location/LocationPreprompt';
-import { prepareWriteLocation } from '@/location/writeLocation';
 import { useNeighborhoodDetail } from '@/neighborhood/hooks';
+import { PickMine } from '@/neighborhood/PickMine';
 import { useViewingState, viewingStore } from '@/neighborhood/viewingStore';
 import { type PendingAction, useRestoredAction } from '@/pending/pendingAction';
 import { writeGate } from '@/pending/writeGate';
@@ -91,7 +90,7 @@ export function FieldReportScreen() {
   const [errors, setErrors] = useState<PerAxis>({});
   const [done, setDone] = useState<PerAxis>({});
   const [notice, setNotice] = useState<string | null>(null);
-  const [locationOff, setLocationOff] = useState<{ canAskAgain: boolean } | null>(null);
+  const [needsMine, setNeedsMine] = useState(false);
   // 취소 기한 지남으로 거절된 제보는 서버 기한과 무관하게 버튼을 숨긴다.
   const [expired, setExpired] = useState<ReadonlySet<string>>(new Set());
   const [now, setNow] = useState(() => Date.now());
@@ -159,18 +158,15 @@ export function FieldReportScreen() {
     setAxis(setErrors, axis, null);
     setAxis(setDone, axis, null);
     setNotice(null);
-    setLocationOff(null);
-    const where = await prepareWriteLocation({ store: viewingStore });
-    if (where.status === 'cancelled') {
-      return false;
-    }
-    if (where.status !== 'ok') {
-      setLocationOff(where.status === 'location-off' ? { canAskAgain: where.canAskAgain } : null);
+    setNeedsMine(false);
+    const mine = viewingStore.getState().current?.neighborhoodId;
+    if (!mine) {
+      setNeedsMine(true);
       setAxis(setErrors, axis, REPORT_LOCATION_UNAVAILABLE);
       return false;
     }
     try {
-      const result = await submitFieldReport(api, kind, where.neighborhoodId, key);
+      const result = await submitFieldReport(api, kind, mine, key);
       delete keys.current[axis];
       setPicked((prev) => ({ ...prev, [axis]: undefined }));
       setAxis(setDone, axis, '제보했어요');
@@ -232,7 +228,7 @@ export function FieldReportScreen() {
           <View style={styles.where}>
             <Ionicons name="location" size={16} color={colors.primaryText} />
             <AppText variant="caption" style={styles.whereText} testID="report-neighborhood">
-              {currentId ? '제보는 현재 동네에 남고 1시간 뒤 사라져요' : '제보할 때 현재 동네를 확인해요'}
+              {currentId ? '제보는 내 동네에 남고 1시간 뒤 사라져요' : '내 동네를 골라야 제보할 수 있어요'}
             </AppText>
           </View>
           {notice ? (
@@ -268,7 +264,7 @@ export function FieldReportScreen() {
             />
           );
         })}
-        {locationOff ? <WriteLocationOff canAskAgain={locationOff.canAskAgain} onEnabled={submitAll} /> : null}
+        {needsMine ? <PickMine /> : null}
       </ScrollView>
       <BottomBar>
         <Button

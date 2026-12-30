@@ -6,38 +6,35 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { HeaderHeightContext } from 'expo-router/react-navigation';
+import { forwardRef, useContext, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
 import { ErrorCodes, isApiError } from '@/api/errors';
 import { useIdempotencyKey } from '@/api/idempotency';
+import { getMyProfile } from '@/auth/api';
 import { AppText, Button, SectionState } from '@/components/ui';
 import { getAppParams } from '@/config/appParams';
 import { routes } from '@/navigation/routes';
 import { useRestoredAction } from '@/pending/pendingAction';
 import { writeGate } from '@/pending/writeGate';
 import { Alert } from '@/platform/alert';
+import { useCloseOnBack } from '@/platform/useCloseOnBack';
 import { useWideLayout } from '@/platform/wideLayout';
 import { queryKeys } from '@/query/queryKeys';
+import { useSession } from '@/session/useSession';
 import { colors, radii, spacing } from '@/theme';
 
-import { createComment, createReply, deleteComment, deletePost, fetchComments, fetchPost } from './api';
+import { createComment, createReply, deleteAsAdmin, deleteComment, deletePost, fetchComments, fetchPost } from './api';
 import { AttachedFeelingView, AuthorLine, LikeButton, PostImageView } from './components/PostParts';
 import { relativeTimeText, sensitivityText } from './format';
 import { useLikeAction } from './likes';
+import { ModerationActions } from './ModerationActions';
 import { invalidatePostLists } from './postCache';
 import type { CommentView, PostImage } from './types';
+import { useKeyboardOverlap } from './useKeyboardOverlap';
 
 export const POST_DELETED = '삭제된 글이에요';
 export const DELETED_COMMENT = '삭제된 댓글';
@@ -79,13 +76,19 @@ export function PostDetailScreen({
     queryFn: ({ signal }) => fetchPost(api, postId, signal),
   });
   const likes = useLikeAction(route);
+  const isMember = useSession().status === 'member';
+  const profile = useQuery({ queryKey: queryKeys.me.profile(), queryFn: () => getMyProfile(api), enabled: isMember });
+  const isAdmin = profile.data?.admin === true;
   // 이어 붙인 댓글 페이지. 상세를 새로 불러오면(base가 달라지면) 버린다 — 첫 페이지가 새로 왔으므로.
   const [more, setMore] = useState<{ base: number; items: CommentView[]; nextCursor: string | null } | null>(null);
   const [moreError, setMoreError] = useState(false);
   const [viewer, setViewer] = useState<PostImage | null>(null);
+  useCloseOnBack(viewer !== null, () => setViewer(null));
   const [message, setMessage] = useState<string | null>(null);
   const [pulling, setPulling] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
+  const headerHeight = useContext(HeaderHeightContext) ?? 0;
+  const keyboardOverlap = useKeyboardOverlap();
   const commentsY = useRef<number | null>(null);
   const scrolled = useRef(false);
   const composerRef = useRef<ComposerHandle>(null);
@@ -157,6 +160,30 @@ export function PostDetailScreen({
       invalidatePostLists(queryClient),
     ]);
 
+  const afterBlock = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.me.blocks() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.home.all }),
+      refreshAfterChange(),
+    ]).catch(() => undefined);
+
+  const confirmAdminDelete = (targetType: 'POST' | 'COMMENT', targetId: string) =>
+    Alert.alert('관리자 권한으로 지울까요?', undefined, [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '삭제',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deleteAsAdmin(api, targetType, targetId);
+            await refreshAfterChange();
+          } catch (error) {
+            setMessage(errorText(error, '지우지 못했어요. 다시 시도해 주세요.'));
+          }
+        },
+      },
+    ]);
+
   const confirmDeletePost = () =>
     Alert.alert('글을 지울까요?', '댓글과 좋아요도 함께 지워져요.', [
       { text: '취소', style: 'cancel' },
@@ -196,6 +223,12 @@ export function PostDetailScreen({
     ]);
 
   return (
+    // edge-to-edge에서는 창이 키보드만큼 줄지 않아 직접 올려야 댓글 입력칸이 보인다
+    <KeyboardAvoidingView
+      style={[styles.root, { paddingBottom: keyboardOverlap }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={headerHeight}
+    >
     <SafeAreaView style={[styles.root, wide && styles.rootWide]} edges={['left', 'right', 'bottom']}>
       <ScrollView
         ref={scrollRef}
@@ -230,7 +263,7 @@ export function PostDetailScreen({
           <View style={styles.row}>
             <LikeButton post={post} pending={likes.isPending(post.postId)} onPress={() => likes.toggle(post)} icon />
             {post.mine ? (
-              <View style={styles.row}>
+              <View style={styles.actions}>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => router.push(routes.postEditor({ postId }))}
@@ -242,7 +275,24 @@ export function PostDetailScreen({
                   <AppText tone="danger">삭제</AppText>
                 </Pressable>
               </View>
-            ) : null}
+            ) : (
+              <View style={styles.actions}>
+                <ModerationActions target="posts" id={post.postId} onBlocked={() => {
+                    // 먼저 떠난다. 갱신부터 하면 "삭제된 글"이 비친다
+                    onGone();
+                    afterBlock();
+                  }} />
+                {isAdmin ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => confirmAdminDelete('POST', post.postId)}
+                    testID="post-admin-delete"
+                  >
+                    <AppText tone="danger">관리자 삭제</AppText>
+                  </Pressable>
+                ) : null}
+              </View>
+            )}
           </View>
           {likes.notice || message ? (
             <AppText tone="danger" accessibilityRole="alert" testID="detail-notice">
@@ -268,9 +318,14 @@ export function PostDetailScreen({
             {/* 각 댓글 위 구분선 중 첫 줄 것은 판 밖으로 밀어 가린다 */}
             <View style={styles.commentsInner}>
               {allComments.length === 0 ? (
-                <AppText tone="secondary" style={styles.noComments}>
-                  첫 댓글을 남겨 보세요
-                </AppText>
+                <View style={styles.noComments}>
+                  <SectionState
+                    status="empty"
+                    plain
+                    emptyMessage="첫 댓글을 남겨 보세요"
+                    emptyAction={<Button title="댓글 쓰기" onPress={() => composerRef.current?.focus()} />}
+                  />
+                </View>
               ) : null}
               {allComments.map((comment) => (
                 <CommentItem
@@ -279,6 +334,8 @@ export function PostDetailScreen({
                   isReply={false}
                   onReply={() => composerRef.current?.replyTo(comment)}
                   onDelete={confirmDeleteComment}
+                  onBlocked={afterBlock}
+                  onAdminDelete={isAdmin ? (id) => confirmAdminDelete('COMMENT', id) : undefined}
                 />
               ))}
             </View>
@@ -307,6 +364,7 @@ export function PostDetailScreen({
         </Pressable>
       </Modal>
     </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -315,11 +373,15 @@ function CommentItem({
   isReply,
   onReply,
   onDelete,
+  onBlocked,
+  onAdminDelete,
 }: {
   comment: CommentView;
   isReply: boolean;
   onReply: () => void;
   onDelete: (comment: CommentView) => void;
+  onBlocked: () => void;
+  onAdminDelete?: (commentId: string) => void;
 }) {
   return (
     <View style={[styles.comment, isReply && styles.reply]} testID={`comment-${comment.commentId}`}>
@@ -355,18 +417,35 @@ function CommentItem({
                   삭제
                 </AppText>
               </Pressable>
+            ) : (
+              <ModerationActions target="comments" id={comment.commentId} onBlocked={onBlocked} />
+            )}
+            {onAdminDelete && !comment.mine ? (
+              <Pressable accessibilityRole="button" onPress={() => onAdminDelete(comment.commentId)}>
+                <AppText variant="caption" tone="danger">
+                  관리자 삭제
+                </AppText>
+              </Pressable>
             ) : null}
           </View>
         </>
       )}
       {comment.replies.map((reply) => (
-        <CommentItem key={reply.commentId} comment={reply} isReply onReply={() => undefined} onDelete={onDelete} />
+        <CommentItem
+          key={reply.commentId}
+          comment={reply}
+          isReply
+          onReply={() => undefined}
+          onDelete={onDelete}
+          onBlocked={onBlocked}
+          onAdminDelete={onAdminDelete}
+        />
       ))}
     </View>
   );
 }
 
-type ComposerHandle = { replyTo: (comment: CommentView) => void };
+type ComposerHandle = { replyTo: (comment: CommentView) => void; focus: () => void };
 
 const CommentComposer = forwardRef<
   ComposerHandle,
@@ -380,7 +459,10 @@ const CommentComposer = forwardRef<
   const [notice, setNotice] = useState<string | null>(null);
   const max = getAppParams().commentMaxLength;
 
+  const input = useRef<TextInput>(null);
+
   useImperativeHandle(ref, () => ({
+    focus: () => input.current?.focus(),
     replyTo: (comment) => {
       setParentId(comment.commentId);
       setError(null);
@@ -465,6 +547,7 @@ const CommentComposer = forwardRef<
       ) : null}
       <View style={styles.composerRow}>
         <TextInput
+          ref={input}
           style={styles.input}
           value={body}
           onChangeText={(text) => {
@@ -501,6 +584,7 @@ const styles = StyleSheet.create({
   // A′: 글은 흰 카드(모서리 24 · 안쪽 20)
   postCard: { backgroundColor: colors.surface, borderRadius: radii.lg, padding: spacing.card, gap: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap' },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   comments: { gap: spacing.sm, marginTop: spacing.sm },
   commentsTitle: { fontWeight: '700', paddingHorizontal: spacing.sm },
   commentsCard: {

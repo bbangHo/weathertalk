@@ -45,8 +45,14 @@ export function MyPostsScreen() {
   }
   if (items.length === 0) {
     return (
-      <View style={styles.padded}>
-        <SectionState status="empty" emptyMessage={MY_POSTS_EMPTY} />
+      <View style={styles.full}>
+        <SectionState
+          status="empty"
+          fill
+          icon="create-outline"
+          emptyMessage={MY_POSTS_EMPTY}
+          emptyAction={<Button title="첫 글 쓰기" onPress={() => router.push(routes.postEditor())} testID="my-posts-write" />}
+        />
       </View>
     );
   }
@@ -89,8 +95,10 @@ export function MyPostsScreen() {
 
 export function MembersOnly() {
   return (
-    <View style={styles.padded}>
-      <AppText tone="secondary">가입한 회원만 볼 수 있어요</AppText>
+    <View style={[styles.full, styles.center]}>
+      <AppText tone="secondary" style={styles.centerText}>
+        가입한 회원만 볼 수 있어요
+      </AppText>
       <Button title="가입하기" onPress={() => writeGate.openSignup()} />
     </View>
   );
@@ -100,5 +108,8 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   loading: { marginTop: spacing.xl },
   padded: { padding: spacing.lg, gap: spacing.md },
+  full: { flex: 1, padding: spacing.lg, gap: spacing.md },
+  center: { justifyContent: 'center' },
+  centerText: { textAlign: 'center' },
   content: { padding: spacing.lg, gap: spacing.md },
 });

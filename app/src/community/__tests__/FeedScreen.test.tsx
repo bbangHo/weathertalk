@@ -91,6 +91,17 @@ describe('피드 목록', () => {
     expect(calls.filter((call) => pathOf(call) === '/api/v1/community/neighborhoods/N1/posts')).toHaveLength(2);
   });
 
+  it('보여줄 글이 없는 페이지가 오면 다음 페이지를 바로 부른다', async () => {
+    await setViewing('N1', 'N1');
+    server((call) => {
+      const cursor = new URL(call.url).searchParams.get('cursor');
+      return jsonResponse(200, cursor ? page([post('p3')]) : page([], 'c1'));
+    });
+    renderWithClient(<FeedScreen />);
+
+    expect(await screen.findByText('본문 p3')).toBeTruthy();
+  });
+
   it('현재 동네의 글이 없으면 빈 상태와 첫 글 쓰기를 보여준다', async () => {
     await setViewing('N1', 'N1');
     server(() => jsonResponse(200, page([])));

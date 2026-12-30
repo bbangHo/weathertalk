@@ -81,7 +81,8 @@ public record WeatherProperties(
 			@NotNull @DurationMin(seconds = 1) Duration lockLease,
 			@NotNull @Min(1) Integer maxConcurrency,
 			@NotNull @DurationMin(seconds = 1) Duration notReadyRetryInterval,
-			@NotNull @DurationMin(seconds = 1) Duration notReadyMaxWait) {
+			@NotNull @DurationMin(seconds = 1) Duration notReadyMaxWait,
+			@NotNull @DurationMin(seconds = 1) Duration notReadyLateRetryInterval) {
 	}
 
 	public record NextPrecip(@NotNull @DurationMin(hours = 1) Duration horizon) {
