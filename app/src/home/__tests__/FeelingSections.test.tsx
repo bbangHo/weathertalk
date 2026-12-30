@@ -7,7 +7,7 @@ import * as SecureStore from 'expo-secure-store';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { termsStatus } from '@/auth/termsStatus';
-import type { CalibrationOffer } from '@/feeling/types';
+import type { CalibrationOffer, DerivationSource } from '@/feeling/types';
 import type { ViewingKind } from '@/neighborhood/viewingStore';
 import { viewingStore } from '@/neighborhood/viewingStore';
 import { pendingActionStore } from '@/pending/pendingAction';
@@ -70,6 +70,8 @@ const withFeelings = (overrides: Partial<HomeView> = {}) =>
     ...overrides,
   });
 
+const detail = (group: string) => screen.getByTestId(`group-${group}-detail`).props.children as string;
+
 /** 체질별 결과는 '지금 내 느낌은?' 카드 안에 접혀 있어 펼친 뒤 확인한다(A′). */
 function openGroups() {
   fireEvent.press(screen.getByTestId('feelings-groups-toggle'));
@@ -86,7 +88,7 @@ describe('내 기록 반영 표시 (04 FR-FEL-14)', () => {
       expect(screen.getByTestId('neighbors-summary-source').props.children).toBe('비슷한 날씨의 기록 · 이 동네 기록이 아직 적어요');
       expect(screen.getByText('보통 기준')).toBeTruthy();
       openGroups();
-      expect(within(screen.getByTestId('group-NORMAL')).getByText('비슷한 날씨의 기록')).toBeTruthy();
+      expect(detail('NORMAL')).toContain('비슷한 날씨의 기록');
       screen.unmount();
     }
   });
@@ -99,8 +101,9 @@ describe('내 기록 반영 표시 (04 FR-FEL-14)', () => {
     expect(screen.queryByText(/이 동네 기록이 아직 적어요/)).toBeNull();
     expect(screen.getByText('보통 기준 · 내 기록 반영 · 한 단계 춥게')).toBeTruthy();
     openGroups();
-    expect(within(screen.getByTestId('group-NORMAL')).getByText('내 기록 반영 · 한 단계 춥게')).toBeTruthy();
-    expect(within(screen.getByTestId('group-COLD_SENSITIVE')).getByText('기본 기준')).toBeTruthy();
+    expect(detail('NORMAL')).toContain('내 기록 반영 · 한 단계 춥게');
+    expect(detail('NORMAL')).not.toContain('비슷한 날씨의 기록');
+    expect(detail('COLD_SENSITIVE')).toContain('기본 기준');
   });
 
   it('+1이면 "한 단계 덥게"', () => {
@@ -132,14 +135,40 @@ describe('민감도별 체감 3그룹 (SCR-01 4번)', () => {
     openGroups();
     const heat = within(screen.getByTestId('group-HEAT_SENSITIVE'));
     expect(heat.getByText('조금 더움')).toBeTruthy();
-    expect(heat.getByText('이 동네 주민 기록')).toBeTruthy();
-    expect(within(screen.getByTestId('group-NORMAL')).getByText('비슷한 날씨의 기록')).toBeTruthy();
-    expect(within(screen.getByTestId('group-COLD_SENSITIVE')).getByText('기본 기준')).toBeTruthy();
+    // 출처·습도가 줄마다 달라 그 줄에 작게, 바람은 셋 다 없어 아래 공통 줄도 없다
+    expect(detail('HEAT_SENSITIVE')).toContain('이 동네 주민 기록');
+    expect(detail('NORMAL')).toContain('비슷한 날씨의 기록');
+    expect(detail('COLD_SENSITIVE')).toBe('기본 기준');
+    expect(screen.queryByTestId('groups-common')).toBeNull();
 
     expect(screen.getByTestId('group-NORMAL').props.accessibilityState.selected).toBe(true);
     expect(screen.getByTestId('group-HEAT_SENSITIVE').props.accessibilityState.selected).toBe(false);
     expect(screen.getByText('나 · 보통')).toBeTruthy();
     expect(screen.queryByTestId('sensitivity-chips')).toBeNull();
+  });
+
+  it('세 줄에 같은 출처·습도는 아래에 한 번만, 내 기록 반영 문구는 내 줄에 둔다. 접근성 라벨에 줄 정보와 공통 정보가 모두 담긴다', () => {
+    const groups = sensitivityFeelingsOk().data!.groups.map((g) => ({
+      ...g,
+      source: 'NEIGHBORHOOD_FEELING' as DerivationSource,
+      humidityTag: 'COMFORTABLE' as const,
+    }));
+    groups[1] = { ...groups[1], source: 'FEELING_MAPPING' };
+    renderHome(
+      withFeelings({
+        sensitivityFeelings: ok({ neighborhoodId: { value: 'N1' }, basisTime: '2026-10-15T03:00:00Z', groups }),
+        personal: { highlightedGroup: 'NORMAL', basisGroup: 'NORMAL', selectionSuggested: false, personalOffset: -1 },
+      }),
+    );
+    openGroups();
+    const common = screen.getByTestId('groups-common').props.children as string;
+    expect(common).toContain('이 동네 주민 기록');
+    expect(screen.queryByTestId('group-HEAT_SENSITIVE-detail')).toBeNull();
+    expect(detail('NORMAL')).toBe('내 기록 반영 · 한 단계 춥게');
+    const label = screen.getByTestId('group-NORMAL').props.accessibilityLabel as string;
+    expect(label).toContain('나 · 보통');
+    expect(label).toContain('내 기록 반영 · 한 단계 춥게');
+    expect(label).toContain(common);
   });
 
   it('민감도를 고르지 않은 비회원은 강조 없이 "나는 어느 쪽?" 칩 — 고르면 기기에 저장하고 홈을 다시 부른다', async () => {
