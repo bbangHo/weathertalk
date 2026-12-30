@@ -16,7 +16,7 @@ import kr.weathertalk.shared.Ids.MemberId;
 import kr.weathertalk.shared.Ids.NeighborhoodId;
 
 /**
- * 개인 체감 조정 (FR-FEL-12). 기준표: 23.5℃ → 보통 5, 추위를 많이 탐 4. 0℃ → 보통 1(매우 추움).
+ * 개인 체감 조정 (FR-FEL-14). 기준표: 23.5℃ → 보통 5, 추위를 많이 탐 4. 0℃ → 보통 1(매우 추움).
  */
 @IntegrationTest
 class PersonalFeelingOffsetTests extends FeelingTestBase {

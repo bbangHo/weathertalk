@@ -23,7 +23,7 @@ public record SensitivityFeeling(NeighborhoodId neighborhoodId, TemperatureSensi
 		TemperatureTag weatherBasedTemperatureTag, Instant derivedAt) {
 
 	/**
-	 * 개인 체감 조정(FR-FEL-12)을 적용한 사본: 온도 태그만 offset 단계 옮기고 양 끝(1, 7)을 넘지 않는다.
+	 * 개인 체감 조정(FR-FEL-14)을 적용한 사본: 온도 태그만 offset 단계 옮기고 양 끝(1, 7)을 넘지 않는다.
 	 * 동네 체감 값은 그대로 둔다. 경향은 매핑·기준표 대비라, 동네 값에 또 옮기면 이웃과 기준표의 차이까지 두 번 반영된다.
 	 */
 	public SensitivityFeeling personalized(int offset) {
