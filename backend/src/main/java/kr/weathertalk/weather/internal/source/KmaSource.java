@@ -24,7 +24,7 @@ public interface KmaSource {
 	/** 중기 기온(getMidTa). */
 	List<SourceData.MidTemperatureDay> fetchMidTemperature(String regionId, Instant issuedAt);
 
-	/** 생활기상지수 자외선(getUVIdxV4). */
+	/** 생활기상지수 자외선(getUVIdxV5). */
 	List<SourceData.UvValue> fetchUv(String areaNo, Instant issuedAt);
 
 }

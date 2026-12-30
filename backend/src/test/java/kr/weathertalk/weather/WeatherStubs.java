@@ -40,7 +40,7 @@ public final class WeatherStubs {
 	public static final String VILAGE = "/kma/VilageFcstInfoService_2.0/getVilageFcst";
 	public static final String MID_LAND = "/kma/MidFcstInfoService/getMidLandFcst";
 	public static final String MID_TA = "/kma/MidFcstInfoService/getMidTa";
-	public static final String UV = "/kma/LivingWthrIdxServiceV4/getUVIdxV4";
+	public static final String UV = "/kma/LivingWthrIdxServiceV5/getUVIdxV5";
 	public static final String STATION_LIST = "/air/MsrstnInfoInqireSvc/getMsrstnList";
 	public static final String REALTIME = "/air/ArpltnInforInqireSvc/getCtprvnRltmMesureDnsty";
 
