@@ -36,7 +36,7 @@ import kr.weathertalk.shared.error.DomainException;
 import kr.weathertalk.shared.error.ErrorCode;
 
 /**
- * {@link FeelingApi} 구현 (FR-FEL-03·04·05·10·11·12).
+ * {@link FeelingApi} 구현 (FR-FEL-03·04·05·10·11·14).
  */
 @Service
 class FeelingApiService implements FeelingApi {
