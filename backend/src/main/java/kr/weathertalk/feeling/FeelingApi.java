@@ -50,6 +50,12 @@ public interface FeelingApi {
 	/** 회원의 체감 기록 목록 조회 + 내 체감 패턴 (FR-FEL-11). */
 	MyFeelingRecords findMyRecords(MemberId memberId);
 
+	/**
+	 * 개인 체감 조정 단계 (FR-FEL-12). 회원의 최근 기록이 지금 그룹의 예상보다 평균 feeling.my-pattern.tendency-threshold 이상
+	 * 춥게 느끼면 −1, 덥게 느끼면 +1, 그 밖(비슷·기록 부족)은 0. 본인에게 보여줄 값에만 쓴다. 저장 기록·동네 체감·매핑·적중률은 그대로다.
+	 */
+	int findPersonalOffset(MemberId memberId, TemperatureSensitivity currentSensitivity);
+
 	/** 민감도 보정 제안 조회 (FR-FEL-08 규칙 1). 유효한 '제안됨' 제안이 없으면 빈 값. 홈·마이페이지 표시용(푸시 없음). */
 	Optional<CalibrationOffer> findCalibrationOffer(MemberId memberId);
 
