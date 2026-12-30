@@ -72,7 +72,7 @@ class WithdrawalGraceTests extends CommunityTestBase {
 		String kakaoId = Long.toString(Math.abs(UUID.randomUUID().getMostSignificantBits() % 1_000_000_000L));
 		jdbc.sql("UPDATE member_login_account SET provider = 'KAKAO', provider_user_id = :k WHERE member_id = :m")
 			.param("k", kakaoId)
-			.param("m", leaving.memberId().value())
+			.param("m", kr.weathertalk.shared.jdbc.UuidBytes.of(leaving.memberId().value()))
 			.update();
 
 		mvc.perform(post("/api/v1/webhooks/kakao/unlink")
@@ -96,13 +96,13 @@ class WithdrawalGraceTests extends CommunityTestBase {
 
 	private String memberStatus(AuthTestClient.Session session) {
 		return jdbc.sql("SELECT status FROM member_member WHERE id = :id")
-			.param("id", session.memberId().value())
+			.param("id", kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value()))
 			.query(String.class)
 			.single();
 	}
 
 	private int postCount(UUID post) {
-		return jdbc.sql("SELECT count(*) FROM community_post WHERE id = :id").param("id", post).query(Integer.class).single();
+		return jdbc.sql("SELECT count(*) FROM community_post WHERE id = :id").param("id", kr.weathertalk.shared.jdbc.UuidBytes.of(post)).query(Integer.class).single();
 	}
 
 }

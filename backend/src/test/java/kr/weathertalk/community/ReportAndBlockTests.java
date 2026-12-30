@@ -33,10 +33,10 @@ class ReportAndBlockTests extends CommunityTestBase {
 		report(reporter, "posts", post, "SPAM").andExpect(status().isNoContent());
 
 		var row = jdbc.sql("SELECT reporter_id, target_type, target_author_id, reason, body FROM community_report "
-				+ "WHERE target_id = :id").param("id", post).query().singleRow();
-		assertThat(row.get("reporter_id")).isEqualTo(reporter.memberId().value());
+				+ "WHERE target_id = :id").param("id", kr.weathertalk.shared.jdbc.UuidBytes.of(post)).query().singleRow();
+		assertThat(kr.weathertalk.shared.jdbc.UuidBytes.from((byte[]) row.get("reporter_id"))).isEqualTo(reporter.memberId().value());
 		assertThat(row.get("target_type")).isEqualTo("POST");
-		assertThat(row.get("target_author_id")).isEqualTo(author.memberId().value());
+		assertThat(kr.weathertalk.shared.jdbc.UuidBytes.from((byte[]) row.get("target_author_id"))).isEqualTo(author.memberId().value());
 		assertThat(row.get("reason")).isEqualTo("ABUSE");
 		assertThat(row.get("body")).isEqualTo("신고할 글");
 		report(author, "posts", post, "ABUSE").andExpect(status().isBadRequest());
@@ -86,7 +86,7 @@ class ReportAndBlockTests extends CommunityTestBase {
 		org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(10)).untilAsserted(() -> assertThat(jdbc
 			.sql("SELECT (SELECT count(*) FROM community_block) + (SELECT count(*) FROM community_report "
 					+ "WHERE reporter_id = :m)")
-			.param("m", leaving.memberId().value())
+			.param("m", kr.weathertalk.shared.jdbc.UuidBytes.of(leaving.memberId().value()))
 			.query(Integer.class)
 			.single()).isZero());
 	}

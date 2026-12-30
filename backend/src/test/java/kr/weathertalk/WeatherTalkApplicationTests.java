@@ -30,7 +30,7 @@ class WeatherTalkApplicationTests {
 		assertThat(jdbc.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()",
 				String.class))
 			.contains("member_external_unlink", "nbr_notification_subscription", "weather_precip_episode",
-					"feeling_calibration_member", "community_admin_deletion", "noti_daily_round", "EVENT_PUBLICATION");
+					"feeling_calibration_member", "community_admin_deletion", "community_report", "community_block", "noti_daily_round", "EVENT_PUBLICATION");
 	}
 
 	@Test
@@ -46,8 +46,8 @@ class WeatherTalkApplicationTests {
 		// 2026-12-18 00:00 KST 시행 = UTC 2026-12-17 15:00
 		assertThat(jdbc.queryForList("SELECT kind, content_url, effective_at FROM member_terms WHERE version = 2 ORDER BY kind"))
 			.extracting(row -> row.get("kind") + " " + row.get("content_url") + " " + row.get("effective_at"))
-			.containsExactly("PRIVACY https://bbangho-server.duckdns.org/legal/privacy-google 2026-12-17T15:00",
-					"SERVICE https://bbangho-server.duckdns.org/legal/terms-google 2026-12-17T15:00");
+			.containsExactly("PRIVACY https://weather-talk.shop/legal/privacy-google 2026-12-17T15:00",
+					"SERVICE https://weather-talk.shop/legal/terms-google 2026-12-17T15:00");
 	}
 
 }

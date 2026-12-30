@@ -1,4 +1,4 @@
--- MySQL 8 기준선. PostgreSQL 시절 V1~V17을 한 파일로 다시 썼다(운영 데이터는 옮기지 않는다).
+-- MySQL 8 기준선. PostgreSQL 시절 V1~V21을 한 파일로 다시 썼다(운영 데이터는 옮기지 않는다).
 -- 공통 규칙
 --   식별자: BINARY(16). 시각: DATETIME(6), UTC로 저장(접속 설정 connectionTimeZone=UTC).
 --   조건부 유일성: 조건일 때만 값을 갖고 아니면 NULL인 생성 컬럼에 유일 인덱스를 건다(NULL은 유일성 검사에서 빠진다).
@@ -10,9 +10,11 @@
 -- ─────────────────────────────────────────────────────────────────────────────
 
 -- 회원. 탈퇴 회원은 닉네임·이메일이 지워진 껍데기로 남는다(회원 ID 재사용 없음).
+-- 탈퇴 30일 유예: 신청하면 PENDING_WITHDRAWAL(닉네임·이메일·로그인 계정 유지), 기한이 지나면 WITHDRAWN.
+-- PENDING_WITHDRAWAL 동안 withdrawn_at 은 신청 시각이다.
 CREATE TABLE member_member (
     id                      BINARY(16)   NOT NULL PRIMARY KEY,
-    status                  VARCHAR(20)  NOT NULL,               -- ACTIVE / WITHDRAWN
+    status                  VARCHAR(20)  NOT NULL,               -- ACTIVE / PENDING_WITHDRAWAL / WITHDRAWN
     nickname                VARCHAR(30),                         -- 탈퇴 시 NULL (즉시 해제)
     nickname_changed_at     DATETIME(6),                         -- 회원이 직접 바꾼 시각. 무작위 부여는 세지 않는다
     temperature_sensitivity VARCHAR(20)  NOT NULL,
@@ -22,10 +24,10 @@ CREATE TABLE member_member (
     withdrawn_at            DATETIME(6),
     retention_hold_until    DATETIME(6),                         -- 분쟁·수사 등으로 보유 기간 삭제를 미룰 때 그 기한
     CONSTRAINT member_member_nickname_uk UNIQUE (nickname),
-    CONSTRAINT member_member_status_ck CHECK (status IN ('ACTIVE', 'WITHDRAWN')),
+    CONSTRAINT member_member_status_ck CHECK (status IN ('ACTIVE', 'PENDING_WITHDRAWAL', 'WITHDRAWN')),
     CONSTRAINT member_member_role_ck CHECK (role IN ('USER', 'ADMIN')),
     CONSTRAINT member_member_email_ck CHECK (email IS NULL OR (email <> '' AND lower(email) <> 'null')),
-    CONSTRAINT member_member_withdrawn_ck CHECK (status = 'ACTIVE' OR (nickname IS NULL AND email IS NULL))
+    CONSTRAINT member_member_withdrawn_ck CHECK (status <> 'WITHDRAWN' OR (nickname IS NULL AND email IS NULL))
 );
 -- 탈퇴 90일 뒤 정리 대상 찾기(WithdrawnMemberRetention)
 CREATE INDEX member_withdrawn_retention_idx ON member_member (status, withdrawn_at);
@@ -89,7 +91,9 @@ CREATE TABLE member_terms (
     major_revision BOOLEAN      NOT NULL,              -- 중대 개정(필수 약관이면 기존 회원 재동의 필요)
     effective_at   DATETIME(6)  NOT NULL,
     content_url    VARCHAR(500) NOT NULL,
-    PRIMARY KEY (kind, version)
+    audience       VARCHAR(12)  NOT NULL DEFAULT 'COMMON',  -- COMMON / NATIVE / TOSS. 버전 번호는 종류별로 하나로 이어진다
+    PRIMARY KEY (kind, version),
+    CONSTRAINT member_terms_audience_ck CHECK (audience IN ('COMMON', 'NATIVE', 'TOSS'))
 );
 
 -- 약관 동의 이력: (회원, 종류, 버전)당 1건 (BR-MEM-06).
@@ -111,11 +115,15 @@ CREATE TABLE member_terms_agreement (
 INSERT INTO member_terms (kind, version, title, required, major_revision, effective_at, content_url) VALUES
     ('SERVICE', 1, '서비스 이용약관(자리표시)', true, true, '2025-12-31 15:00:00', 'about:blank#terms-service-v1-placeholder'),
     ('PRIVACY', 1, '개인정보 처리방침(자리표시)', true, true, '2025-12-31 15:00:00', 'about:blank#terms-privacy-v1-placeholder');
--- 2판: 공개한 본문(2026-12-18 00:00 KST 시행). 앱 종류를 구분하지 않아 Android(Google Play)판으로 통일한다(2026-12-20 결정).
+-- 2판: 공개한 본문(2026-12-18 00:00 KST 시행). 기존 앱 모두에 쓰는 공통판(Android, Google Play판 본문)이다.
 -- 자리표시에 동의한 회원은 본문을 본 적이 없으므로 중대 개정으로 두어 다시 동의를 받는다.
 INSERT INTO member_terms (kind, version, title, required, major_revision, effective_at, content_url) VALUES
-    ('SERVICE', 2, '서비스 이용약관', true, true, '2026-12-17 15:00:00', 'https://bbangho-server.duckdns.org/legal/terms-google'),
-    ('PRIVACY', 2, '개인정보 처리방침', true, true, '2026-12-17 15:00:00', 'https://bbangho-server.duckdns.org/legal/privacy-google');
+    ('SERVICE', 2, '서비스 이용약관', true, true, '2026-12-17 15:00:00', 'https://weather-talk.shop/legal/terms-google'),
+    ('PRIVACY', 2, '개인정보 처리방침', true, true, '2026-12-17 15:00:00', 'https://weather-talk.shop/legal/privacy-google');
+-- 3판: 토스판. 새로 동의를 받는다. 2027-01-04 00:00 KST 시행.
+INSERT INTO member_terms (kind, version, title, required, major_revision, effective_at, content_url, audience) VALUES
+    ('SERVICE', 3, '서비스 이용약관', true, true, '2027-01-03 15:00:00', 'https://weather-talk.shop/legal/terms', 'TOSS'),
+    ('PRIVACY', 3, '개인정보 처리방침', true, true, '2027-01-03 15:00:00', 'https://weather-talk.shop/legal/privacy', 'TOSS');
 
 -- 탈퇴 회원의 약관 동의 증빙. 회원 행이 지워진 뒤에도 탈퇴일(KST)로부터 1년 보관한다(회원 표를 참조하지 않는다).
 CREATE TABLE member_withdrawn_terms_evidence (
@@ -623,6 +631,30 @@ CREATE TABLE community_admin_deletion (
 );
 CREATE INDEX community_admin_deletion_target_idx ON community_admin_deletion (target_type, target_id);
 CREATE INDEX community_admin_deletion_retention_idx ON community_admin_deletion (deleted_at);
+
+-- 게시물·작성자 신고. 운영자가 확인하고, 1년 뒤 지운다.
+CREATE TABLE community_report (
+    id               BINARY(16)    NOT NULL PRIMARY KEY,
+    reporter_id      BINARY(16)    NOT NULL,
+    target_type      VARCHAR(10)   NOT NULL,
+    target_id        BINARY(16)    NOT NULL,
+    target_author_id BINARY(16)    NOT NULL,
+    reason           VARCHAR(20)   NOT NULL,
+    body             VARCHAR(2000),                    -- 작성자가 지워도 확인할 수 있게 남기는 사본
+    created_at       DATETIME(6)   NOT NULL,
+    CONSTRAINT community_report_once_uk UNIQUE (reporter_id, target_id),
+    CONSTRAINT community_report_type_ck CHECK (target_type IN ('POST', 'COMMENT')),
+    CONSTRAINT community_report_reason_ck CHECK (reason IN ('ABUSE', 'ILLEGAL', 'SPAM', 'PRIVACY', 'USER', 'OTHER'))
+);
+
+-- 차단. 차단한 회원에게 상대의 글·댓글을 숨긴다.
+CREATE TABLE community_block (
+    id         BINARY(16)  NOT NULL PRIMARY KEY,
+    blocker_id BINARY(16)  NOT NULL,
+    blocked_id BINARY(16)  NOT NULL,
+    created_at DATETIME(6) NOT NULL,
+    CONSTRAINT community_block_once_uk UNIQUE (blocker_id, blocked_id)
+);
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- notification 모듈 (docs/to-be/06-notification.md §3). 좌표는 저장하지 않는다(ADR 0009). 다른 모듈 테이블은 참조하지 않고 ID만 둔다.
