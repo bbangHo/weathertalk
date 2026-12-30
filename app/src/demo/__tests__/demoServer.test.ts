@@ -22,7 +22,7 @@ function demoApi() {
 }
 
 describe('데모 가짜 서버', () => {
-  it('홈은 모든 섹션이 채워지고 체감은 동네 체감 기준이다', async () => {
+  it('홈은 모든 섹션이 채워지고, 체감은 동네 체감 기준이되 회원 내 그룹만 내 기록에 맞춰 한 단계 춥다', async () => {
     const home = await demoApi().get<HomeView>('/api/v1/home');
     expect(home.neighborhood).toMatchObject({ id: DEMO_CURRENT_ID, eupmyeondongName: '역삼1동', current: true });
     for (const key of [
@@ -38,7 +38,11 @@ describe('데모 가짜 서버', () => {
     ] as const) {
       expect(home[key]?.status).toBe('OK');
     }
-    expect(home.sensitivityFeelings.data!.groups.map((g) => g.source)).toEqual(Array(3).fill('NEIGHBORHOOD_FEELING'));
+    const mine = home.personal.highlightedGroup;
+    expect(home.personal.personalOffset).toBe(-1);
+    for (const group of home.sensitivityFeelings.data!.groups) {
+      expect(group.source).toBe(group.temperatureSensitivity === mine ? 'FEELING_MAPPING' : 'NEIGHBORHOOD_FEELING');
+    }
     expect(home.divergence.data!.axes.some((axis) => axis.badge)).toBe(true);
   });
 
