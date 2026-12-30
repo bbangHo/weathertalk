@@ -168,7 +168,7 @@ def build_post(homes, now):
     rain = max(p for p in (day.get("amPrecipitationProbability"), day.get("pmPrecipitationProbability"), 0)
                if p is not None)
     lines = [
-        f"{local:%m/%d}({WEEKDAY[local.weekday()]}) 서울 {place['eupmyeondongName']} "
+        f"{local:%m/%d}({WEEKDAY[local.weekday()]}) {place['sidoName'][:2]} {place['eupmyeondongName']} "
         f"{current['temperature']:.1f}°, 체감 {round(current['feelsLike']) + 0}°",
         f"오늘 {day['minTemperature']:.0f}°~{day['maxTemperature']:.0f}°" + (f" · 강수 {rain}%" if rain >= 30 else ""),
         "",

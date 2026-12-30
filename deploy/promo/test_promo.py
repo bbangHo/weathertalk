@@ -14,7 +14,7 @@ NOW = datetime(2026, 12, 30, 22, 30, tzinfo=timezone.utc)  # 12/31 07:30 KST
 
 def home(tag="VERY_COLD", outer=("롱패딩",), place="명동"):
     return {
-        "neighborhood": {"eupmyeondongName": place},
+        "neighborhood": {"sidoName": "서울특별시", "eupmyeondongName": place},
         "currentWeather": {"status": "OK", "data": {
             "observedAt": "2026-12-30T22:00:00Z", "temperature": -1.24, "feelsLike": -0.02,
             "weatherFreshness": "FRESH"}},
