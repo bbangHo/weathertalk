@@ -22,6 +22,17 @@ public record SensitivityFeeling(NeighborhoodId neighborhoodId, TemperatureSensi
 		DerivationSource source, Integer sampleCount, Integer mappingVersion, MappingLayer mappingLayer,
 		TemperatureTag weatherBasedTemperatureTag, Instant derivedAt) {
 
+	/**
+	 * 개인 체감 조정(FR-FEL-14)을 적용한 사본: 온도 태그만 offset 단계 옮기고 양 끝(1, 7)을 넘지 않는다.
+	 * 동네 체감 값은 그대로 둔다. 경향은 매핑·기준표 대비라, 동네 값에 또 옮기면 이웃과 기준표의 차이까지 두 번 반영된다.
+	 */
+	public SensitivityFeeling personalized(int offset) {
+		return offset == 0 || source == DerivationSource.NEIGHBORHOOD_FEELING ? this
+				: new SensitivityFeeling(neighborhoodId, temperatureSensitivity, basisTime, timeKind,
+						temperatureTag.shift(offset), humidityTag, windTag, source, sampleCount, mappingVersion,
+						mappingLayer, weatherBasedTemperatureTag, derivedAt);
+	}
+
 	/** 기준 시각이 현재 정시와 같으면 현재, 이후면 미래, 이전이면 과거 (FR-FEL-04 규칙 1). */
 	public enum TimeKind {
 

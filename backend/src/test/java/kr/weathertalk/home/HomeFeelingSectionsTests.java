@@ -210,4 +210,65 @@ class HomeFeelingSectionsTests extends FeelingTestBase {
 		Thread.sleep(Duration.ofSeconds(6).toMillis());
 	}
 
+
+	/**
+	 * 개인 체감 조정 (FR-FEL-14): 보통 그룹 회원이 23.5℃(기준표 5)에 평균 4단계로 기록해 왔으면 내 그룹 카드·옷 추천·외출 시각 기준이
+	 * 한 단계 춥게 보인다. 다른 그룹 카드는 그대로다. 조정된 값에 "맞아요"를 보내면 보여준 값 그대로 저장된다.
+	 * 동네 체감이 생기면 그 값은 옮기지 않는다.
+	 */
+	@Test
+	void memberSeesPersonallyAdjustedOwnGroup() throws Exception {
+		clock.set(NOW);
+		stubWeather();
+		AuthTestClient.Session session = signup(TemperatureSensitivity.NORMAL);
+		neighborhoodApi.confirmCurrentNeighborhood(session.memberId(), INSIDE_N1).orElseThrow();
+		for (int i = 0; i < 5; i++) {
+			insertRecord(N1, TemperatureSensitivity.NORMAL, NOW.minus(Duration.ofDays(i + 1)), 4, null, null,
+					kr.weathertalk.feeling.FeelingRecordSource.DIRECT, session.memberId().value(), 23.5);
+		}
+		String[] device = deviceWithDepartureTimes("\"13:00\"");
+
+		mvc.perform(get("/api/v1/home").header(HttpHeaders.AUTHORIZATION, session.bearer())
+			.header("X-Device-Id", device[0])
+			.header("X-Device-Key", device[1]))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.personal.personalOffset").value(-1))
+			.andExpect(jsonPath("$.sensitivityFeelings.data.groups[0].temperatureTag").value("SLIGHTLY_HOT"))
+			.andExpect(jsonPath("$.sensitivityFeelings.data.groups[1].temperatureSensitivity").value("NORMAL"))
+			.andExpect(jsonPath("$.sensitivityFeelings.data.groups[1].temperatureTag").value("JUST_RIGHT"))
+			.andExpect(jsonPath("$.sensitivityFeelings.data.groups[1].source").value("REFERENCE_TABLE"))
+			.andExpect(jsonPath("$.sensitivityFeelings.data.groups[1].weatherBasedTemperatureTag").value("SLIGHTLY_HOT"))
+			.andExpect(jsonPath("$.sensitivityFeelings.data.groups[2].temperatureTag").value("JUST_RIGHT"))
+			.andExpect(jsonPath("$.outfit.data.temperatureLevel").value(4))
+			.andExpect(jsonPath("$.departureOutfit.data.departures[0].feeling.temperatureTag").value("VERY_COLD"));
+
+		feedback(session, "RIGHT", "JUST_RIGHT", TemperatureSensitivity.NORMAL, N1, kst("2026-10-13T09:00"),
+				kst("2026-10-13T09:15"), INSIDE_N1)
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.temperatureTag").value("JUST_RIGHT"));
+
+		// 동네 체감(보통 그룹 3단계)이 생기면 그 값은 조정하지 않는다
+		for (int i = 0; i < 5; i++) {
+			insertRecord(N1, TemperatureSensitivity.NORMAL, NOW.minusSeconds(60 + i), 3);
+		}
+		mvc.perform(get("/api/v1/home").header(HttpHeaders.AUTHORIZATION, session.bearer()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.personal.personalOffset").value(-1))
+			.andExpect(jsonPath("$.sensitivityFeelings.data.groups[1].source").value("NEIGHBORHOOD_FEELING"))
+			.andExpect(jsonPath("$.sensitivityFeelings.data.groups[1].temperatureTag").value("SLIGHTLY_COLD"))
+			.andExpect(jsonPath("$.outfit.data.temperatureLevel").value(3));
+	}
+
+	/** 비회원은 조정하지 않는다. */
+	@Test
+	void guestHasNoPersonalOffset() throws Exception {
+		clock.set(NOW);
+		stubWeather();
+
+		mvc.perform(get("/api/v1/home").param("neighborhoodId", N1.value()).param("temperatureSensitivity", "NORMAL"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.personal.personalOffset").value(0))
+			.andExpect(jsonPath("$.sensitivityFeelings.data.groups[1].temperatureTag").value("SLIGHTLY_HOT"));
+	}
+
 }

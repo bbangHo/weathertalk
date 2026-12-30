@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -35,7 +36,7 @@ import kr.weathertalk.shared.error.DomainException;
 import kr.weathertalk.shared.error.ErrorCode;
 
 /**
- * {@link FeelingApi} 구현 (FR-FEL-03·04·05·10·11).
+ * {@link FeelingApi} 구현 (FR-FEL-03·04·05·10·11·14).
  */
 @Service
 class FeelingApiService implements FeelingApi {
@@ -155,28 +156,57 @@ class FeelingApiService implements FeelingApi {
 			distribution.put(tag, 0);
 		}
 		mine.forEach(r -> distribution.merge(r.temperature(), 1, Integer::sum));
-		Optional<LoadedMapping> active = mapping.active();
-		List<Integer> differences = mine.stream()
-			.filter(r -> r.snapshot().secured() && r.snapshot().temperature() != null)
-			.map(r -> r.temperature().level() - FeelingMappingLookup
-				.expected(active, mapping.referenceTable(), r.sensitivity(), r.recordedAt(), r.snapshot().temperature(),
-						r.snapshot().humidity(), r.snapshot().windSpeed())
-				.level())
-			.toList();
+		List<Integer> differences = differences(mine, StoredFeelingRecord::sensitivity);
 		if (differences.size() < properties.myPattern().minRecords()) {
 			return new MyFeelingRecords.Pattern(mine.size(), distribution, MyFeelingRecords.Tendency.INSUFFICIENT_RECORDS,
 					"기록이 더 쌓이면 내 체감 경향을 알려 드릴게요.", null, differences.size());
 		}
 		double average = differences.stream().mapToInt(Integer::intValue).average().orElse(0);
-		double threshold = properties.myPattern().tendencyThreshold();
-		MyFeelingRecords.Tendency tendency = average <= -threshold ? MyFeelingRecords.Tendency.FEELS_COLDER
-				: average >= threshold ? MyFeelingRecords.Tendency.FEELS_HOTTER : MyFeelingRecords.Tendency.SIMILAR;
+		MyFeelingRecords.Tendency tendency = tendency(average);
 		String phrase = switch (tendency) {
 			case FEELS_COLDER -> "같은 그룹보다 춥게 느끼는 편이에요.";
 			case FEELS_HOTTER -> "같은 그룹보다 덥게 느끼는 편이에요.";
 			default -> "같은 그룹과 비슷하게 느끼는 편이에요.";
 		};
 		return new MyFeelingRecords.Pattern(mine.size(), distribution, tendency, phrase, average, differences.size());
+	}
+
+	/**
+	 * 개인 체감 조정 (FR-FEL-14, 2026-12-30). 경향 판정(FR-FEL-11)과 같은 기록·기준을 쓰되, 예상 단계는 기록 시점 그룹이 아니라
+	 * 지금 그룹으로 구한다. 민감도를 바꾼 뒤 옛 그룹 기준 차이로 두 번 옮기지 않기 위해서다.
+	 */
+	@Override
+	public int findPersonalOffset(MemberId memberId, TemperatureSensitivity currentSensitivity) {
+		List<Integer> differences = differences(
+				records.findByMemberRecordedAfter(memberId.value(), clock.instant().minus(properties.myRecords().period())),
+				r -> currentSensitivity);
+		if (differences.size() < properties.myPattern().minRecords()) {
+			return 0;
+		}
+		return switch (tendency(differences.stream().mapToInt(Integer::intValue).average().orElse(0))) {
+			case FEELS_COLDER -> -1;
+			case FEELS_HOTTER -> 1;
+			default -> 0;
+		};
+	}
+
+	/** 관측 스냅샷 '확보' 기록마다 (기록 온도 단계 − 그 그룹의 예상 단계). 예상은 적용 중인 매핑, 없으면 고정 기준표. */
+	private List<Integer> differences(List<StoredFeelingRecord> mine,
+			Function<StoredFeelingRecord, TemperatureSensitivity> group) {
+		Optional<LoadedMapping> active = mapping.active();
+		return mine.stream()
+			.filter(r -> r.snapshot().secured() && r.snapshot().temperature() != null)
+			.map(r -> r.temperature().level() - FeelingMappingLookup
+				.expected(active, mapping.referenceTable(), group.apply(r), r.recordedAt(), r.snapshot().temperature(),
+						r.snapshot().humidity(), r.snapshot().windSpeed())
+				.level())
+			.toList();
+	}
+
+	private MyFeelingRecords.Tendency tendency(double average) {
+		double threshold = properties.myPattern().tendencyThreshold();
+		return average <= -threshold ? MyFeelingRecords.Tendency.FEELS_COLDER
+				: average >= threshold ? MyFeelingRecords.Tendency.FEELS_HOTTER : MyFeelingRecords.Tendency.SIMILAR;
 	}
 
 	@Override
