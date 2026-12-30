@@ -68,6 +68,22 @@ const TEMPERATURE_PHRASE: Record<string, string> = {
   VERY_HOT: '매우 더워요',
 };
 
+/**
+ * 서버가 이 값을 내 기록에 맞춰 옮겼으면 그 단계(−1·+1), 아니면 0 (04 FR-FEL-14).
+ * 서버는 내 그룹의 기준표·매핑 값만 옮기고 동네 체감 값은 그대로 둔다. 필드가 없는 옛 서버는 0.
+ */
+export function personalShift(home: HomeView, feeling: SensitivityFeeling | null): number {
+  const offset = home.personal.personalOffset ?? 0;
+  if (offset === 0 || !feeling || feeling.source === 'NEIGHBORHOOD_FEELING') {
+    return 0;
+  }
+  return feeling.temperatureSensitivity === home.personal.highlightedGroup ? offset : 0;
+}
+
+export function personalShiftText(shift: number): string {
+  return shift < 0 ? '내 기록 반영 · 한 단계 춥게' : '내 기록 반영 · 한 단계 덥게';
+}
+
 /** 결과가 어디서 왔는지와 그 뜻(점검 5-2): 주민 기록이 아니면 기록이 아직 적다고 밝힌다. */
 function sourceDetail(feeling: SensitivityFeeling): string {
   if (feeling.source === 'NEIGHBORHOOD_FEELING') {
@@ -87,9 +103,10 @@ export function NeighborsSummaryRow({ home }: { home: HomeView }) {
   if (!feeling) {
     return null;
   }
-  const who = mine ? '나 같은 사람은' : `${SENSITIVITY_LABEL[group]} 기준으로는`;
+  const shift = personalShift(home, feeling);
+  const who = shift !== 0 ? '내 기록에 맞추면' : mine ? '나 같은 사람은' : `${SENSITIVITY_LABEL[group]} 기준으로는`;
   const tag = TEMPERATURE_PHRASE[feeling.temperatureTag] ?? label(feeling.temperatureTag);
-  const source = sourceDetail(feeling);
+  const source = shift !== 0 ? personalShiftText(shift) : sourceDetail(feeling);
   return (
     <View accessible accessibilityLabel={`${who} ${tag}, ${source}`} style={styles.summary} testID="neighbors-summary">
       <View style={[styles.avatar, { backgroundColor: sensitivityColors[group] }]} />
@@ -98,7 +115,7 @@ export function NeighborsSummaryRow({ home }: { home: HomeView }) {
           {who}
         </AppText>
         <AppText style={styles.summaryTag}>{tag}</AppText>
-        <AppText variant="caption" tone="secondary">
+        <AppText variant="caption" tone={shift !== 0 ? 'primary' : 'secondary'} testID="neighbors-summary-source">
           {source}
         </AppText>
       </View>
@@ -157,6 +174,7 @@ export function SensitivityFeelingsSection({
                 group={group}
                 feeling={groups.find((item) => item.temperatureSensitivity === group) ?? null}
                 highlighted={group === mine}
+                shift={personalShift(home, groups.find((item) => item.temperatureSensitivity === group) ?? null)}
                 label={label}
               />
             ))}
@@ -175,11 +193,13 @@ function GroupCard({
   group,
   feeling,
   highlighted,
+  shift,
   label,
 }: {
   group: TemperatureSensitivity;
   feeling: SensitivityFeeling | null;
   highlighted: boolean;
+  shift: number;
   label: TagLabeler;
 }) {
   const extra = feeling ? [label(feeling.humidityTag), label(feeling.windTag)].filter(Boolean).join(' · ') : '';
@@ -196,7 +216,7 @@ function GroupCard({
       {extra ? <AppText variant="caption">{extra}</AppText> : null}
       {feeling ? (
         <AppText variant="caption" tone="secondary">
-          {SOURCE_TEXT[feeling.source]}
+          {shift !== 0 ? personalShiftText(shift) : SOURCE_TEXT[feeling.source]}
         </AppText>
       ) : null}
     </View>
@@ -258,7 +278,11 @@ function FeedbackArea({
       <AppText
         style={styles.question}
         testID="feedback-question"
-        accessibilityLabel={`나 같은 사람은 '${TEMPERATURE_PHRASE[shown.temperatureTag] ?? label(shown.temperatureTag) ?? ''}'래요. 나는 어때요?`}
+        accessibilityLabel={
+          personalShift(home, shown) !== 0
+            ? `내 기록에 맞추면 '${TEMPERATURE_PHRASE[shown.temperatureTag] ?? label(shown.temperatureTag) ?? ''}'. 나는 어때요?`
+            : `나 같은 사람은 '${TEMPERATURE_PHRASE[shown.temperatureTag] ?? label(shown.temperatureTag) ?? ''}'래요. 나는 어때요?`
+        }
       >
         나는 어때요?
       </AppText>
@@ -339,10 +363,16 @@ export function OutfitSection({
   const label = useHomeTagLabeler();
   const { outfit, departureOutfit, personal } = home;
   const recommendation = outfit.data;
+  const outfitShift = personalShift(
+    home,
+    home.sensitivityFeelings.data?.groups.find((g) => g.temperatureSensitivity === personal.basisGroup) ?? null,
+  );
   return (
     <Card title="오늘 옷차림" testID="section-outfit">
       <AppText variant="caption" tone="secondary">
-        {personal.selectionSuggested ? '보통 기준' : `${SENSITIVITY_LABEL[personal.basisGroup]} 기준`}
+        {personal.selectionSuggested
+          ? '보통 기준'
+          : `${SENSITIVITY_LABEL[personal.basisGroup]} 기준${outfitShift !== 0 ? ` · ${personalShiftText(outfitShift)}` : ''}`}
       </AppText>
       {personal.selectionSuggested ? (
         <Button

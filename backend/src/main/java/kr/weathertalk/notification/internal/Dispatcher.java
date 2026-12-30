@@ -31,6 +31,7 @@ import kr.weathertalk.notification.internal.config.NotificationProperties;
 import kr.weathertalk.notification.internal.push.PushMessage;
 import kr.weathertalk.notification.internal.push.PushResult;
 import kr.weathertalk.notification.internal.push.PushSender;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -140,7 +141,8 @@ public class Dispatcher {
 		Counters counters = new Counters();
 		// 인스턴스끼리 같은 순서로 예약해 잠금 순서가 엇갈리지 않게 한다
 		List<Candidate> sorted = candidates.stream()
-			.sorted(Comparator.comparing((Candidate c) -> c.recipient().deviceId())
+			// 기기 ID는 BINARY(16) 순서로 정렬한다. 자바 UUID 순서로 넣으면 중복 검사의 공유 간격 잠금과 엇갈려 교착이 난다
+			.sorted(Comparator.comparing((Candidate c) -> c.recipient().deviceId(), UuidBytes.BINARY_ORDER)
 				.thenComparing(c -> c.message().targetKey()))
 			.toList();
 		List<Ready> ready = new ArrayList<>();

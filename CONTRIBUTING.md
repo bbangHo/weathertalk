@@ -51,3 +51,16 @@ AI가 쓰거나 고친 코드는 아래 순서로 검증한다. 판정은 사람
 |---|---|---|
 | 서버 | jqwik | `backend/src/test/**/*Properties.java` |
 | 앱 | fast-check | `app/src/**/__tests__/*.property.test.ts` |
+
+## 울타리 (MySQL 전환 중)
+
+규칙은 글이 아니라 테스트로 지킨다. 걸리면 오류 메시지에 고치는 법이 나온다.
+
+| 테스트 | 막는 것 | 기준 목록 |
+|---|---|---|
+| `PostgresSyntaxFenceTests` | PostgreSQL 전용 문법(`ON CONFLICT`, `RETURNING`, `::`, PostGIS, 부분 인덱스 등) | `backend/src/test/resources/fence/postgres-syntax-baseline.txt` |
+| `SqlLocationFenceTests` | `Repository`·`Store`가 아닌 클래스의 SQL | `backend/src/test/resources/fence/archunit-store/` |
+
+- 기준 목록은 지금 있는 위반이다. 늘면 실패하고, 고쳐서 줄면 목록도 줄여야 통과한다.
+- 목록 줄이기: `FENCE_UPDATE=1 ./gradlew test --tests '*PostgresSyntaxFenceTests'`. ArchUnit 목록은 고치면 저절로 줄어든다.
+- 위반을 목록에 더해서 통과시키지 않는다.

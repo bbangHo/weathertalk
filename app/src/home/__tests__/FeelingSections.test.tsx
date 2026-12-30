@@ -75,6 +75,50 @@ function openGroups() {
   fireEvent.press(screen.getByTestId('feelings-groups-toggle'));
 }
 
+describe('내 기록 반영 표시 (04 FR-FEL-14)', () => {
+  const adjusted = (personalOffset: number | undefined) =>
+    withFeelings({ personal: { highlightedGroup: 'NORMAL', basisGroup: 'NORMAL', selectionSuggested: false, personalOffset } });
+
+  it('personalOffset이 없거나 0이면(옛 서버) 지금 문구 그대로다', () => {
+    for (const offset of [undefined, 0]) {
+      renderHome(adjusted(offset));
+      expect(screen.getByText('나 같은 사람은')).toBeTruthy();
+      expect(screen.getByTestId('neighbors-summary-source').props.children).toBe('비슷한 날씨의 기록 · 이 동네 기록이 아직 적어요');
+      expect(screen.getByText('보통 기준')).toBeTruthy();
+      openGroups();
+      expect(within(screen.getByTestId('group-NORMAL')).getByText('비슷한 날씨의 기록')).toBeTruthy();
+      screen.unmount();
+    }
+  });
+
+  it('−1이면 내 그룹 말풍선·카드·옷차림 기준에 "한 단계 춥게"를 보여준다. 다른 그룹은 그대로다', () => {
+    renderHome(adjusted(-1));
+    expect(screen.getByText('내 기록에 맞추면')).toBeTruthy();
+    expect(screen.queryByText('나 같은 사람은')).toBeNull();
+    expect(screen.getByTestId('neighbors-summary-source').props.children).toBe('내 기록 반영 · 한 단계 춥게');
+    expect(screen.queryByText(/이 동네 기록이 아직 적어요/)).toBeNull();
+    expect(screen.getByText('보통 기준 · 내 기록 반영 · 한 단계 춥게')).toBeTruthy();
+    openGroups();
+    expect(within(screen.getByTestId('group-NORMAL')).getByText('내 기록 반영 · 한 단계 춥게')).toBeTruthy();
+    expect(within(screen.getByTestId('group-COLD_SENSITIVE')).getByText('기본 기준')).toBeTruthy();
+  });
+
+  it('+1이면 "한 단계 덥게"', () => {
+    renderHome(adjusted(1));
+    expect(screen.getByTestId('neighbors-summary-source').props.children).toBe('내 기록 반영 · 한 단계 덥게');
+  });
+
+  it('내 그룹 값이 동네 체감이면 서버가 옮기지 않았으므로 표시하지 않는다', () => {
+    renderHome(
+      withFeelings({
+        personal: { highlightedGroup: 'HEAT_SENSITIVE', basisGroup: 'HEAT_SENSITIVE', selectionSuggested: false, personalOffset: -1 },
+      }),
+    );
+    expect(screen.getByText('나 같은 사람은')).toBeTruthy();
+    expect(screen.queryByText(/내 기록 반영/)).toBeNull();
+  });
+});
+
 describe('민감도별 체감 3그룹 (SCR-01 4번)', () => {
   it('체질별 결과는 처음엔 접혀 있고 누르면 펼쳐진다', () => {
     renderHome(withFeelings());

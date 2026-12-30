@@ -63,12 +63,12 @@ public class CollectStateRepository {
 		jdbc.sql("""
 				INSERT INTO weather_collect_state (kind, unit_key, last_success_issued_at, last_attempt_at,
 				                                   last_attempt_target, last_result, consecutive_failures)
-				VALUES (:kind, :unit, :issued, :attempted, :target, :result, :failures)
-				ON CONFLICT (kind, unit_key) DO UPDATE SET
-				    last_success_issued_at = COALESCE(EXCLUDED.last_success_issued_at, weather_collect_state.last_success_issued_at),
-				    last_attempt_at = EXCLUDED.last_attempt_at,
-				    last_attempt_target = EXCLUDED.last_attempt_target,
-				    last_result = EXCLUDED.last_result,
+				VALUES (:kind, :unit, :issued, :attempted, :target, :result, :failures) AS new
+				ON DUPLICATE KEY UPDATE
+				    last_success_issued_at = COALESCE(new.last_success_issued_at, weather_collect_state.last_success_issued_at),
+				    last_attempt_at = new.last_attempt_at,
+				    last_attempt_target = new.last_attempt_target,
+				    last_result = new.last_result,
 				    consecutive_failures = CASE WHEN :success THEN 0 ELSE weather_collect_state.consecutive_failures + 1 END
 				""")
 			.param("kind", kind.name())

@@ -10,7 +10,7 @@ import kr.weathertalk.weather.internal.store.AirStationStore;
 
 /**
  * 동네 → 가까운 순 측정소 대응 (03 §3.6). 동네 대표 좌표(사람의 위치 아님)에서 동기화된 측정소 목록(WGS84) 중 가까운
- * station-fallback-count곳을 PostGIS로 계산한다. 외부 호출이 없어 대응을 따로 저장하지 않고 매번 계산한다 — 목록 동기화로
+ * station-fallback-count곳을 하버사인 거리로 계산한다. 외부 호출이 없어 대응을 따로 저장하지 않고 매번 계산한다 — 목록 동기화로
  * 신설·폐지가 곧바로 반영된다.
  * <p>
  * 근접측정소 목록(getNearbyMsrstnList)을 부르는 비상 경로는 두지 않는다: 목록이 비는 경우는 측정소정보 서비스 자체 장애일 때인데

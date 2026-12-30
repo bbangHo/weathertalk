@@ -14,6 +14,8 @@ import org.springframework.stereotype.Repository;
 import kr.weathertalk.weather.FieldReportAxis;
 import kr.weathertalk.weather.FieldReportKind;
 import kr.weathertalk.weather.PrecipitationType;
+import kr.weathertalk.shared.jdbc.UuidBytes;
+import kr.weathertalk.shared.lock.TransactionLockStore;
 
 /** 현장 제보·현장 제보 강수 발행 기록 저장 (03 §3.7·§3.9). */
 @Repository
@@ -38,21 +40,23 @@ public class FieldReportRepository {
 	private static final String COLUMNS = "id, neighborhood_code, member_id, axis, kind, reported_at, replaced_at, canceled_at";
 
 	private final JdbcClient jdbc;
+	private final TransactionLockStore locks;
 
-	FieldReportRepository(JdbcClient jdbc) {
+	FieldReportRepository(JdbcClient jdbc, TransactionLockStore locks) {
 		this.jdbc = jdbc;
+		this.locks = locks;
 	}
 
 	/** 트랜잭션 끝까지 같은 키의 쓰기를 한 줄로 세운다. */
 	void lock(String key) {
-		jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))").param("key", key).query((rs, n) -> 1).single();
+		locks.lock(key);
 	}
 
 	void insert(StoredFieldReport report) {
 		jdbc.sql("INSERT INTO weather_field_report (" + COLUMNS + ") VALUES (:id, :nbr, :member, :axis, :kind, :at, NULL, NULL)")
-			.param("id", report.id())
+			.param("id", UuidBytes.of(report.id()))
 			.param("nbr", report.neighborhoodCode())
-			.param("member", report.memberId())
+			.param("member", UuidBytes.of(report.memberId()))
 			.param("axis", report.axis().name())
 			.param("kind", report.kind().name())
 			.param("at", Timestamp.from(report.reportedAt()))
@@ -65,7 +69,7 @@ public class FieldReportRepository {
 		return jdbc.sql("SELECT " + COLUMNS + " FROM weather_field_report WHERE member_id = :member "
 				+ "AND neighborhood_code = :nbr AND axis = :axis AND reported_at >= :since "
 				+ "AND replaced_at IS NULL AND canceled_at IS NULL ORDER BY reported_at DESC LIMIT 1")
-			.param("member", memberId)
+			.param("member", UuidBytes.of(memberId))
 			.param("nbr", neighborhoodCode)
 			.param("axis", axis.name())
 			.param("since", Timestamp.from(since))
@@ -75,7 +79,7 @@ public class FieldReportRepository {
 
 	void markReplaced(UUID id, Instant at) {
 		jdbc.sql("UPDATE weather_field_report SET replaced_at = :at WHERE id = :id")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.param("at", Timestamp.from(at))
 			.update();
 	}
@@ -84,7 +88,7 @@ public class FieldReportRepository {
 	int countByMemberBetween(UUID memberId, Instant from, Instant to) {
 		return jdbc.sql("SELECT count(*) FROM weather_field_report WHERE member_id = :member "
 				+ "AND reported_at >= :from AND reported_at < :to")
-			.param("member", memberId)
+			.param("member", UuidBytes.of(memberId))
 			.param("from", Timestamp.from(from))
 			.param("to", Timestamp.from(to))
 			.query(Integer.class)
@@ -93,14 +97,14 @@ public class FieldReportRepository {
 
 	Optional<StoredFieldReport> findForUpdate(UUID id) {
 		return jdbc.sql("SELECT " + COLUMNS + " FROM weather_field_report WHERE id = :id FOR UPDATE")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.query(FieldReportRepository::map)
 			.optional();
 	}
 
 	void markCanceled(UUID id, Instant at) {
 		jdbc.sql("UPDATE weather_field_report SET canceled_at = :at WHERE id = :id")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.param("at", Timestamp.from(at))
 			.update();
 	}
@@ -130,9 +134,9 @@ public class FieldReportRepository {
 		jdbc.sql("""
 				INSERT INTO weather_field_report_precip_publication (neighborhood_code, precipitation_type,
 				    last_published_at, reporter_count)
-				VALUES (:nbr, :type, :at, :count)
-				ON CONFLICT (neighborhood_code, precipitation_type) DO UPDATE SET
-				    last_published_at = EXCLUDED.last_published_at, reporter_count = EXCLUDED.reporter_count
+				VALUES (:nbr, :type, :at, :count) AS new
+				ON DUPLICATE KEY UPDATE
+				    last_published_at = new.last_published_at, reporter_count = new.reporter_count
 				""")
 			.param("nbr", neighborhoodCode)
 			.param("type", type.name())
@@ -144,7 +148,7 @@ public class FieldReportRepository {
 	/** 회원탈퇴함: 그 회원의 제보에서 회원 ID만 비운다(멱등). */
 	int anonymize(UUID memberId) {
 		return jdbc.sql("UPDATE weather_field_report SET member_id = NULL WHERE member_id = :member")
-			.param("member", memberId)
+			.param("member", UuidBytes.of(memberId))
 			.update();
 	}
 
@@ -161,8 +165,8 @@ public class FieldReportRepository {
 	}
 
 	private static StoredFieldReport map(ResultSet rs, int n) throws SQLException {
-		return new StoredFieldReport(rs.getObject("id", UUID.class), rs.getString("neighborhood_code"),
-				rs.getObject("member_id", UUID.class), FieldReportAxis.valueOf(rs.getString("axis")),
+		return new StoredFieldReport(UuidBytes.read(rs, "id"), rs.getString("neighborhood_code"),
+				UuidBytes.read(rs, "member_id"), FieldReportAxis.valueOf(rs.getString("axis")),
 				FieldReportKind.valueOf(rs.getString("kind")), instant(rs, "reported_at"), instant(rs, "replaced_at"),
 				instant(rs, "canceled_at"));
 	}

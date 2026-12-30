@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   test:
-    # ubuntu 러너에는 Docker가 있어 Testcontainers(PostGIS·Redis)가 그대로 돈다.
+    # ubuntu 러너에는 Docker가 있어 Testcontainers(MySQL·Redis)가 그대로 돈다.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:

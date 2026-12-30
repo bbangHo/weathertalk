@@ -1,6 +1,5 @@
 package kr.weathertalk.neighborhood.internal;
 
-import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
@@ -12,7 +11,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,14 +33,14 @@ import kr.weathertalk.shared.Ids.NeighborhoodId;
 public class CurrentNeighborhoodService {
 
 	private final NeighborhoodRepository neighborhoods;
-	private final JdbcClient jdbc;
+	private final CurrentNeighborhoodRepository current;
 	private final ApplicationEventPublisher events;
 	private final Clock clock;
 
-	CurrentNeighborhoodService(NeighborhoodRepository neighborhoods, JdbcClient jdbc, ApplicationEventPublisher events,
-			Clock clock) {
+	CurrentNeighborhoodService(NeighborhoodRepository neighborhoods, CurrentNeighborhoodRepository current,
+			ApplicationEventPublisher events, Clock clock) {
 		this.neighborhoods = neighborhoods;
-		this.jdbc = jdbc;
+		this.current = current;
 		this.events = events;
 		this.clock = clock;
 	}
@@ -75,15 +73,9 @@ public class CurrentNeighborhoodService {
 			return Map.of();
 		}
 		List<UUID> ids = memberIds.stream().map(MemberId::value).distinct().toList();
-		record Row(UUID memberId, String code, Instant confirmedAt) {
-		}
-		List<Row> rows = jdbc
-			.sql("SELECT member_id, neighborhood_code, confirmed_at FROM nbr_current_neighborhood WHERE member_id IN (:ids)")
-			.param("ids", ids)
-			.query((rs, n) -> new Row(rs.getObject("member_id", UUID.class), rs.getString("neighborhood_code"),
-					rs.getTimestamp("confirmed_at").toInstant()))
-			.list();
-		Map<String, Neighborhood> byCode = neighborhoods.findByIds(rows.stream().map(Row::code).distinct().toList())
+		List<CurrentNeighborhoodRepository.Row> rows = current.findAll(ids);
+		Map<String, Neighborhood> byCode = neighborhoods
+			.findByIds(rows.stream().map(CurrentNeighborhoodRepository.Row::code).distinct().toList())
 			.stream()
 			.collect(Collectors.toMap(Neighborhood::administrativeCode, Function.identity()));
 		return rows.stream()
@@ -93,18 +85,8 @@ public class CurrentNeighborhoodService {
 
 	/** 덮어쓰기(이력 없음). 동네가 바뀌었으면 현재동네변경됨 발행. */
 	private void save(MemberId memberId, Neighborhood neighborhood, Instant now) {
-		Optional<String> previous = jdbc
-			.sql("SELECT neighborhood_code FROM nbr_current_neighborhood WHERE member_id = :id FOR UPDATE")
-			.param("id", memberId.value())
-			.query(String.class)
-			.optional();
-		jdbc.sql("INSERT INTO nbr_current_neighborhood (member_id, neighborhood_code, confirmed_at) VALUES (:id, :code, :at) "
-				+ "ON CONFLICT (member_id) DO UPDATE SET neighborhood_code = EXCLUDED.neighborhood_code, "
-				+ "confirmed_at = EXCLUDED.confirmed_at")
-			.param("id", memberId.value())
-			.param("code", neighborhood.administrativeCode())
-			.param("at", Timestamp.from(now))
-			.update();
+		Optional<String> previous = current.findCodeForUpdate(memberId.value());
+		current.save(memberId.value(), neighborhood.administrativeCode(), now);
 		if (previous.isEmpty() || !previous.get().equals(neighborhood.administrativeCode())) {
 			events.publishEvent(new CurrentNeighborhoodChanged(UUID.randomUUID(), memberId,
 					previous.map(NeighborhoodId::new).orElse(null), neighborhood.id(), now));

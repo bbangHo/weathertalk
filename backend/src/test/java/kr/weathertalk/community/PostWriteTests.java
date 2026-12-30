@@ -28,6 +28,7 @@ import kr.weathertalk.IntegrationTest;
 import kr.weathertalk.feeling.FeelingRecordSource;
 import kr.weathertalk.member.TemperatureSensitivity;
 import kr.weathertalk.shared.idempotency.IdempotencyKey;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 
 /**
  * 게시글 작성·수정·삭제 (FR-COM-02·03·04, BR-COM-01·03·04·06·07·09·12).
@@ -56,7 +57,7 @@ class PostWriteTests extends CommunityTestBase {
 
 		UUID mine = newPost(session, "재동의 전에 쓴 글");
 		jdbc.sql("INSERT INTO member_terms (kind, version, title, required, major_revision, effective_at, content_url) "
-				+ "VALUES ('SERVICE', 97, 'v97', true, true, '2026-01-02 00:00:00+09', 'about:blank')").update();
+				+ "VALUES ('SERVICE', 97, 'v97', true, true, '2026-01-02 00:00:00+09:00', 'about:blank')").update();
 		try {
 			createPost(session, "재동의 전").andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.code").value("TERMS_REAGREEMENT_REQUIRED"));
@@ -84,7 +85,7 @@ class PostWriteTests extends CommunityTestBase {
 		createPost(session, "🌧".repeat(1000)).andExpect(status().isOk());
 		createPost(session, "가".repeat(1000)).andExpect(status().isOk());
 		UUID one = newPost(session, "  비  ");
-		assertThat(jdbc.sql("SELECT body FROM community_post WHERE id = :id").param("id", one).query(String.class).single())
+		assertThat(jdbc.sql("SELECT body FROM community_post WHERE id = :id").param("id", UuidBytes.of(one)).query(String.class).single())
 			.isEqualTo("비");
 		assertThat(count("community_post")).isEqualTo(3);
 	}
@@ -123,7 +124,7 @@ class PostWriteTests extends CommunityTestBase {
 				assertThat(e.neighborhoodId()).isEqualTo(N1);
 			});
 		// 구독자가 없는 이벤트는 발행 저장소에 미완료로 쌓이지 않는다(후순위 원칙 — M7에서 구독자를 붙인다)
-		assertThat(jdbc.sql("SELECT count(*) FROM event_publication WHERE event_type = :t AND completion_date IS NULL")
+		assertThat(jdbc.sql("SELECT count(*) FROM EVENT_PUBLICATION WHERE event_type = :t AND completion_date IS NULL")
 			.param("t", PostCreated.class.getName())
 			.query(Integer.class)
 			.single()).isZero();
@@ -189,7 +190,7 @@ class PostWriteTests extends CommunityTestBase {
 			.andExpect(jsonPath("$.post.attachedFeelingRecord.temperature").value("SLIGHTLY_COLD"))
 			.andExpect(jsonPath("$.post.attachedFeelingRecord.temperatureSensitivity").value("NORMAL"));
 		// 첨부된 기록을 조회할 수 없으면 첨부 없이 보여준다(FR-COM-05 규칙 6)
-		jdbc.sql("DELETE FROM feeling_record WHERE id = :id").param("id", ok).update();
+		jdbc.sql("DELETE FROM feeling_record WHERE id = :id").param("id", UuidBytes.of(ok)).update();
 		detail(null, postId).andExpect(status().isOk()).andExpect(jsonPath("$.post.attachedFeelingRecord").doesNotExist());
 	}
 

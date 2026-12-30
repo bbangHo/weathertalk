@@ -38,11 +38,11 @@ public class AirStore {
 		named.batchUpdate("""
 				INSERT INTO weather_air_measurement (station_name, measured_at, pm10, pm25, pm10_grade, pm25_grade,
 				    ozone_grade, collected_at)
-				VALUES (:station, :at, :pm10, :pm25, :pm10Grade, :pm25Grade, :ozone, :collectedAt)
-				ON CONFLICT (station_name, measured_at) DO UPDATE SET
-				    pm10 = EXCLUDED.pm10, pm25 = EXCLUDED.pm25, pm10_grade = EXCLUDED.pm10_grade,
-				    pm25_grade = EXCLUDED.pm25_grade, ozone_grade = EXCLUDED.ozone_grade,
-				    collected_at = EXCLUDED.collected_at
+				VALUES (:station, :at, :pm10, :pm25, :pm10Grade, :pm25Grade, :ozone, :collectedAt) AS new
+				ON DUPLICATE KEY UPDATE
+				    pm10 = new.pm10, pm25 = new.pm25, pm10_grade = new.pm10_grade,
+				    pm25_grade = new.pm25_grade, ozone_grade = new.ozone_grade,
+				    collected_at = new.collected_at
 				""", rows.stream().map(row -> {
 			SourceData.AirMeasurement m = row.measurement();
 			return new MapSqlParameterSource().addValue("station", row.stationName())
@@ -80,9 +80,10 @@ public class AirStore {
 	/** 보존 기간이 지난 측정을 지운다. 측정소마다 마지막 값은 남긴다(FR-WEA-11). */
 	public int deleteOlderThan(Instant cutoff) {
 		return jdbc.sql("""
-				DELETE FROM weather_air_measurement m WHERE m.measured_at < :cutoff
-				AND m.measured_at < (SELECT max(l.measured_at) FROM weather_air_measurement l
-				                     WHERE l.station_name = m.station_name)
+				DELETE m FROM weather_air_measurement m
+				JOIN (SELECT station_name, max(measured_at) AS latest FROM weather_air_measurement
+				      GROUP BY station_name) l ON l.station_name = m.station_name
+				WHERE m.measured_at < :cutoff AND m.measured_at < l.latest
 				""").param("cutoff", ts(cutoff)).update();
 	}
 

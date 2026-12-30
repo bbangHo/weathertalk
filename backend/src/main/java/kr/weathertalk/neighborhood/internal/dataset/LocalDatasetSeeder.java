@@ -11,7 +11,6 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
@@ -28,20 +27,16 @@ class LocalDatasetSeeder implements ApplicationRunner {
 	static final String RESOURCE = "neighborhood/kma/kma-administrative-dong-2607.csv";
 
 	private final NeighborhoodDatasetLoader loader;
-	private final JdbcClient jdbc;
+	private final NeighborhoodDatasetRepository dataset;
 
-	LocalDatasetSeeder(NeighborhoodDatasetLoader loader, JdbcClient jdbc) {
+	LocalDatasetSeeder(NeighborhoodDatasetLoader loader, NeighborhoodDatasetRepository dataset) {
 		this.loader = loader;
-		this.jdbc = jdbc;
+		this.dataset = dataset;
 	}
 
 	@Override
 	public void run(ApplicationArguments args) throws IOException {
-		Integer loaded = jdbc.sql("SELECT count(*) FROM nbr_dataset_version WHERE version = :v")
-			.param("v", VERSION)
-			.query(Integer.class)
-			.single();
-		if (loaded > 0) {
+		if (dataset.isLoaded(VERSION)) {
 			return;
 		}
 		try (Reader codes = new InputStreamReader(new ClassPathResource(RESOURCE).getInputStream(),

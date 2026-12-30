@@ -29,12 +29,12 @@ class NeighborhoodApiService implements NeighborhoodApi {
 	private final NeighborhoodRepository neighborhoods;
 	private final CurrentNeighborhoodService currentService;
 	private final InterestNeighborhoodService interestService;
-	private final ActiveNeighborhoodQuery activeQuery;
+	private final ActiveNeighborhoodRepository activeQuery;
 	private final NotificationSubscriptionCounter subscriptionCounter;
 	private final NeighborhoodProperties properties;
 
 	NeighborhoodApiService(NeighborhoodRepository neighborhoods, CurrentNeighborhoodService currentService,
-			InterestNeighborhoodService interestService, ActiveNeighborhoodQuery activeQuery,
+			InterestNeighborhoodService interestService, ActiveNeighborhoodRepository activeQuery,
 			NotificationSubscriptionCounter subscriptionCounter,
 			NeighborhoodProperties properties) {
 		this.neighborhoods = neighborhoods;

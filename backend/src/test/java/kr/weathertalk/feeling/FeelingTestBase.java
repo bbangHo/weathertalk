@@ -47,8 +47,8 @@ public abstract class FeelingTestBase extends WeatherTestBase {
 
 	@BeforeEach
 	void resetFeeling() {
-		jdbc.sql("TRUNCATE feeling_record, feeling_calibration_offer, feeling_calibration_member, "
-				+ "feeling_mapping_version CASCADE").update();
+		kr.weathertalk.TestTables.clear(jdbc, "feeling_record", "feeling_calibration_offer", "feeling_calibration_member",
+				"feeling_mapping_cell", "feeling_mapping_version");
 		mappingFlag.set(false);
 		// JVM에서 첫 외부 호출(HTTP 클라이언트·JIT 준비)은 테스트용 외부 제한 시간(0.4초)을 넘길 수 있어 한 번 데워 둔다
 		if (!weatherWarmedUp) {
@@ -155,8 +155,8 @@ public abstract class FeelingTestBase extends WeatherTestBase {
 				VALUES (:id, :member, :nbr, :at, :at, :temp, :hum, :wind, :sens, :source, :answer, :shown, :shownSource,
 				    :status, :observedAt, :snapTemp, :snapHum, :snapWind)
 				""")
-			.param("id", id)
-			.param("member", memberId, java.sql.Types.OTHER)
+			.param("id", kr.weathertalk.shared.jdbc.UuidBytes.of(id))
+			.param("member", kr.weathertalk.shared.jdbc.UuidBytes.of(memberId), java.sql.Types.BINARY)
 			.param("nbr", neighborhood.value())
 			.param("at", Timestamp.from(recordedAt))
 			.param("temp", temperature)

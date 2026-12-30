@@ -81,15 +81,9 @@ class NeighborhoodDatasetLoaderTests {
 	@Test
 	void newVersionReportsAddedChangedAndRetired() {
 		String codes = HEADER + "9900000001,샘플시,가상구,새이름1동,,,127.005,37.505,\n"
-				+ "9900000002,샘플시,가상구,가상2동,,,127.015,37.505,\n" + "9900000008,샘플시,새구,신설동,,,,,\n";
-		// 신설 동네는 대표 좌표 없이 경계만 준다 → 경계 안의 점이 대표 좌표가 된다.
-		String geo = """
-				{"type":"FeatureCollection","features":[
-				 {"type":"Feature","properties":{"code":"9900000008"},"geometry":{"type":"MultiPolygon","coordinates":[[[[127.100,37.600],[127.110,37.600],[127.110,37.610],[127.100,37.610],[127.100,37.600]]]]}}
-				]}""";
+				+ "9900000002,샘플시,가상구,가상2동,,,127.015,37.505,\n" + "9900000008,샘플시,새구,신설동,,,127.105,37.605,\n";
 
-		DatasetLoadReport report = loader.load("SAMPLE-test-2", NeighborhoodTestData.text(codes),
-				NeighborhoodTestData.text(geo));
+		DatasetLoadReport report = loader.load("SAMPLE-test-2", NeighborhoodTestData.text(codes));
 
 		assertThat(report.added()).containsExactly("9900000008");
 		assertThat(report.changed()).containsExactly("9900000001");
@@ -109,35 +103,12 @@ class NeighborhoodDatasetLoaderTests {
 		assertThat(restored.retired()).containsExactly("9900000008");
 	}
 
-	/** 경계(선택 입력)를 함께 적재하면 그 동네가 변경으로 집계된다. 판정에는 쓰지 않는다(앱이 대표점 최근접으로 판정, ADR 0009). */
-	@Test
-	void optionalBoundaryIsLoaded() {
-		// N2에만 경계: 경도 127.008~127.020, 위도 37.500~37.510
-		String geo = """
-				{"type":"FeatureCollection","features":[
-				 {"type":"Feature","properties":{"code":"9900000002"},"geometry":{"type":"Polygon","coordinates":[[[127.008,37.500],[127.020,37.500],[127.020,37.510],[127.008,37.510],[127.008,37.500]]]}}
-				]}""";
-
-		DatasetLoadReport report = loader.load("SAMPLE-test-boundary", NeighborhoodTestData.resource(NeighborhoodTestData.CODES),
-				NeighborhoodTestData.text(geo));
-
-		assertThat(report.changed()).containsExactly("9900000002");
-		assertThat(jdbc.queryForObject("SELECT boundary IS NOT NULL FROM nbr_neighborhood WHERE code = '9900000002'",
-				Boolean.class)).isTrue();
-	}
-
 	@Test
 	void invalidInputChangesNothing() {
 		String codes = HEADER + "9900000001,샘플시,가상구,가상1동,,,127.005,37.505,\n";
-		String unknownCodeGeo = """
-				{"type":"FeatureCollection","features":[
-				 {"type":"Feature","properties":{"code":"9900000002"},"geometry":{"type":"Polygon","coordinates":[[[127.0,37.5],[127.01,37.5],[127.01,37.51],[127.0,37.5]]]}}
-				]}""";
 		String duplicateCodes = codes + "9900000001,샘플시,가상구,가상1동,,,127.005,37.505,\n";
 		String withoutPoint = codes + "9900000002,샘플시,가상구,가상2동,,,,,\n";
 
-		assertThatThrownBy(() -> loader.load("bad-1", NeighborhoodTestData.text(codes),
-				NeighborhoodTestData.text(unknownCodeGeo))).isInstanceOf(IllegalArgumentException.class);
 		assertThatThrownBy(() -> loader.load("bad-2", NeighborhoodTestData.text(duplicateCodes)))
 			.isInstanceOf(IllegalArgumentException.class);
 		assertThatThrownBy(() -> loader.load("bad-3", NeighborhoodTestData.text(withoutPoint)))

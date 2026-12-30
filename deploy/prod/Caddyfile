@@ -1,0 +1,68 @@
+{
+    log {
+        level WARN
+        format filter {
+            wrap json
+            fields {
+                request delete
+            }
+        }
+        output file /data/weathertalk-error.log {
+            roll_interval 24h
+            roll_size 10MiB
+            roll_keep 29
+            roll_keep_for 672h
+        }
+    }
+}
+
+# API: /api 만 공개한다(운영 엔드포인트 8081은 공개하지 않음)
+# 그 밖의 경로는 웹 미리보기(앱 웹 빌드, caddy-data 볼륨의 /data/www)를 보여 준다 (2026-12-17)
+bbangho-server.duckdns.org {
+	encode gzip
+	handle /api/* {
+		# 같은 주소의 웹 미리보기에서 온 요청은 CORS 요청이 아니므로 Origin을 지운다(백엔드는 프록시 뒤라 같은 출처로 알아보지 못한다)
+		@sameorigin header Origin https://bbangho-server.duckdns.org
+		request_header @sameorigin -Origin
+		reverse_proxy backend:8080
+	}
+	# 약관·개인정보 처리방침 공개 페이지(caddy-data 볼륨의 /data/legal). 웹 미리보기를 다시 올려도 지워지지 않게 폴더를 나눈다 (2026-12-18)
+	handle /legal/* {
+		root * /data
+		try_files {path} {path}.html
+		file_server
+	}
+	handle {
+		root * /data/www
+		try_files {path} {path}.html /index.html
+		file_server
+	}
+}
+
+# 사진 저장소: 앱이 사전 서명 URL로 직접 올리고 받는다. 브라우저(토스 미니앱·웹 미리보기) CORS는 여기서 붙인다
+s3.bbangho-server.duckdns.org {
+	@allowed header_regexp Origin ^https://(weather-talk-talk\.(private-)?apps\.tossmini\.com|weathertalk-preview\.vercel\.app|bbangho-server\.duckdns\.org)$
+	header @allowed Access-Control-Allow-Origin {http.request.header.Origin}
+	header @allowed Access-Control-Allow-Methods "GET, PUT, HEAD"
+	header @allowed Access-Control-Allow-Headers "*"
+	header @allowed Access-Control-Max-Age "3600"
+	header @allowed Vary Origin
+	@preflight method OPTIONS
+	handle @preflight {
+		respond 204
+	}
+	handle {
+		# SeaweedFS도 CORS 헤더를 붙여 값이 두 번 나가면 브라우저가 막는다. 저장소 쪽 헤더를 지우고 위 허용 목록만 남긴다
+		reverse_proxy seaweedfs:8333 {
+			# SeaweedFS는 X-Forwarded-*로 서명 대상 주소를 다시 만든다. 브라우저가 서명한 Host 그대로 검증하게 지운다
+			header_up -X-Forwarded-Host
+			header_up -X-Forwarded-Proto
+			header_up -X-Forwarded-Port
+			header_down -Access-Control-Allow-Origin
+			header_down -Access-Control-Allow-Methods
+			header_down -Access-Control-Allow-Headers
+			header_down -Access-Control-Expose-Headers
+			header_down -Access-Control-Max-Age
+		}
+	}
+}

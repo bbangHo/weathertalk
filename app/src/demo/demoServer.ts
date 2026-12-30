@@ -634,9 +634,26 @@ export function createDemoServer(now: number = Date.now()) {
 
     const basisTime = at(5);
     const samples = (n: number) => n + (neighborhoodId === DEMO_CURRENT_ID ? extraSamples.count : 0);
-    const groups = (['HEAT_SENSITIVE', 'NORMAL', 'COLD_SENSITIVE'] as const).map((g, i) =>
-      feelingOf(neighborhoodId, g, bump(baseTag, GROUP_OFFSET[g]), basisTime, 'CURRENT', samples([17, 41, 23][i])),
-    );
+    // 회원 예시: 내 기록이 그룹보다 춥게 쌓여 내 그룹 값(비슷한 날씨의 기록)을 한 단계 춥게 옮긴 상태(04 FR-FEL-14)
+    const personalOffset = member ? -1 : 0;
+    const groups = (['HEAT_SENSITIVE', 'NORMAL', 'COLD_SENSITIVE'] as const).map((g, i) => {
+      const feeling = feelingOf(
+        neighborhoodId,
+        g,
+        bump(baseTag, GROUP_OFFSET[g]),
+        basisTime,
+        'CURRENT',
+        samples([17, 41, 23][i]),
+      );
+      return personalOffset !== 0 && g === group
+        ? {
+            ...feeling,
+            temperatureTag: bump(feeling.temperatureTag, personalOffset),
+            source: 'FEELING_MAPPING' as const,
+            mappingVersion: 1,
+          }
+        : feeling;
+    });
     const mine = groups.find((g) => g.temperatureSensitivity === group)!;
     const level = TEMPERATURE_TAGS.indexOf(mine.temperatureTag) + 1;
     const yesterdayTag = bump(mine.temperatureTag, 1);
@@ -698,7 +715,7 @@ export function createDemoServer(now: number = Date.now()) {
       }),
       hourlyForecast: ok({ neighborhoodId: id, issuedAt: at(40), freshness: 'FRESH', slots, nextPrecipitation: null }),
       dailyForecast: ok({ neighborhoodId: id, freshness: 'FRESH', days }),
-      personal: { highlightedGroup: group, basisGroup: group, selectionSuggested: false },
+      personal: { highlightedGroup: group, basisGroup: group, selectionSuggested: false, personalOffset },
       sensitivityFeelings: ok({ neighborhoodId: id, basisTime, groups }),
       feedbackStatus: member
         ? ok({

@@ -7,6 +7,8 @@ import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import kr.weathertalk.shared.lock.TransactionLockStore;
+
 /** 강수 구간 발행 기록 저장 (03 §3.9, BR-WEA-20). */
 @Repository
 public class PrecipEpisodeRepository {
@@ -16,16 +18,15 @@ public class PrecipEpisodeRepository {
 	}
 
 	private final JdbcClient jdbc;
+	private final TransactionLockStore locks;
 
-	PrecipEpisodeRepository(JdbcClient jdbc) {
+	PrecipEpisodeRepository(JdbcClient jdbc, TransactionLockStore locks) {
 		this.jdbc = jdbc;
+		this.locks = locks;
 	}
 
 	void lock(String neighborhoodCode) {
-		jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
-			.param("key", "weather.precip-start:" + neighborhoodCode)
-			.query((rs, n) -> 1)
-			.single();
+		locks.lock("weather.precip-start:" + neighborhoodCode);
 	}
 
 	List<Episode> find(String neighborhoodCode) {

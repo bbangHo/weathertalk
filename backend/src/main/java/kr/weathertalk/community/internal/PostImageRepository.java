@@ -13,6 +13,7 @@ import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 
 /** 게시글 이미지 기록 (community_post_image, 05 §3.2). 파일은 객체 저장소에 있고 여기에는 키·상태만 둔다. */
 @Repository
@@ -50,8 +51,8 @@ class PostImageRepository {
 	void insertUploading(UUID id, UUID uploaderId, String uploadKey, Instant createdAt) {
 		jdbc.sql("INSERT INTO community_post_image (id, uploader_id, status, upload_key, created_at) "
 				+ "VALUES (:id, :uploader, 'UPLOADING', :key, :created)")
-			.param("id", id)
-			.param("uploader", uploaderId)
+			.param("id", UuidBytes.of(id))
+			.param("uploader", UuidBytes.of(uploaderId))
 			.param("key", uploadKey)
 			.param("created", Timestamp.from(createdAt))
 			.update();
@@ -59,7 +60,7 @@ class PostImageRepository {
 
 	Optional<ImageRow> findById(UUID id) {
 		return jdbc.sql("SELECT " + COLUMNS + " FROM community_post_image WHERE id = :id")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.query(PostImageRepository::map)
 			.optional();
 	}
@@ -69,7 +70,7 @@ class PostImageRepository {
 			Instant uploadedAt) {
 		return jdbc.sql("UPDATE community_post_image SET status = 'UNATTACHED', object_key = :key, content_type = :type, "
 				+ "size_bytes = :size, width = :w, height = :h, uploaded_at = :at WHERE id = :id AND status = 'UPLOADING'")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.param("key", objectKey)
 			.param("type", contentType)
 			.param("size", sizeBytes)
@@ -80,7 +81,7 @@ class PostImageRepository {
 	}
 
 	void deleteRow(UUID id) {
-		jdbc.sql("DELETE FROM community_post_image WHERE id = :id").param("id", id).update();
+		jdbc.sql("DELETE FROM community_post_image WHERE id = :id").param("id", UuidBytes.of(id)).update();
 	}
 
 	/** 첨부 검증 동안 정리 배치·다른 게시글 작성과 겹치지 않게 잠근다. */
@@ -89,15 +90,15 @@ class PostImageRepository {
 			return List.of();
 		}
 		return jdbc.sql("SELECT " + COLUMNS + " FROM community_post_image WHERE id IN (:ids) ORDER BY id FOR UPDATE")
-			.param("ids", List.copyOf(ids))
+			.param("ids", UuidBytes.of(ids))
 			.query(PostImageRepository::map)
 			.list();
 	}
 
 	void attach(UUID id, UUID postId, int position) {
 		jdbc.sql("UPDATE community_post_image SET status = 'ATTACHED', post_id = :post, position = :pos WHERE id = :id")
-			.param("id", id)
-			.param("post", postId)
+			.param("id", UuidBytes.of(id))
+			.param("post", UuidBytes.of(postId))
 			.param("pos", position)
 			.update();
 	}
@@ -108,7 +109,7 @@ class PostImageRepository {
 		}
 		jdbc.sql("UPDATE community_post_image SET status = 'DISPOSABLE', post_id = NULL, position = NULL, disposed_at = :now "
 				+ "WHERE id IN (:ids)")
-			.param("ids", List.copyOf(ids))
+			.param("ids", UuidBytes.of(ids))
 			.param("now", Timestamp.from(now))
 			.update();
 	}
@@ -117,7 +118,7 @@ class PostImageRepository {
 	void disposeByPost(UUID postId, Instant now) {
 		jdbc.sql("UPDATE community_post_image SET status = 'DISPOSABLE', post_id = NULL, position = NULL, disposed_at = :now "
 				+ "WHERE post_id = :post")
-			.param("post", postId)
+			.param("post", UuidBytes.of(postId))
 			.param("now", Timestamp.from(now))
 			.update();
 	}
@@ -126,7 +127,7 @@ class PostImageRepository {
 	void disposeUnattachedByUploader(UUID uploaderId, Instant now) {
 		jdbc.sql("UPDATE community_post_image SET status = 'DISPOSABLE', disposed_at = :now "
 				+ "WHERE uploader_id = :u AND status IN ('UPLOADING', 'UNATTACHED')")
-			.param("u", uploaderId)
+			.param("u", UuidBytes.of(uploaderId))
 			.param("now", Timestamp.from(now))
 			.update();
 	}
@@ -139,7 +140,7 @@ class PostImageRepository {
 		}
 		jdbc.sql("SELECT " + COLUMNS + " FROM community_post_image WHERE post_id IN (:ids) AND status = 'ATTACHED' "
 				+ "ORDER BY post_id, position")
-			.param("ids", List.copyOf(postIds))
+			.param("ids", UuidBytes.of(postIds))
 			.query(PostImageRepository::map)
 			.list()
 			.forEach(row -> result.computeIfAbsent(row.postId(), k -> new java.util.ArrayList<>()).add(row));
@@ -167,13 +168,13 @@ class PostImageRepository {
 	}
 
 	void deleteDisposed(UUID id) {
-		jdbc.sql("DELETE FROM community_post_image WHERE id = :id AND status = 'DISPOSABLE'").param("id", id).update();
+		jdbc.sql("DELETE FROM community_post_image WHERE id = :id AND status = 'DISPOSABLE'").param("id", UuidBytes.of(id)).update();
 	}
 
 	private static ImageRow map(ResultSet rs, int rowNum) throws SQLException {
 		Timestamp uploaded = rs.getTimestamp("uploaded_at");
-		return new ImageRow(rs.getObject("id", UUID.class), rs.getObject("uploader_id", UUID.class),
-				rs.getObject("post_id", UUID.class), (Integer) rs.getObject("position", Integer.class),
+		return new ImageRow(UuidBytes.read(rs, "id"), UuidBytes.read(rs, "uploader_id"),
+				UuidBytes.read(rs, "post_id"), (Integer) rs.getObject("position", Integer.class),
 				Status.valueOf(rs.getString("status")), rs.getString("upload_key"), rs.getString("object_key"),
 				rs.getString("content_type"), rs.getObject("size_bytes", Long.class),
 				rs.getObject("width", Integer.class), rs.getObject("height", Integer.class),

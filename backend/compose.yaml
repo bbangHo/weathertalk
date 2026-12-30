@@ -1,16 +1,14 @@
 # 로컬 개발용. `./gradlew bootRun` 시 Spring Boot Docker Compose 지원이 자동으로 띄운다.
 services:
-  postgres:
-    image: 'postgis/postgis:16-3.4'
+  mysql:
+    image: 'mysql:8.4'
     environment:
-      - 'POSTGRES_DB=weathertalk'
-      - 'POSTGRES_USER=weathertalk'
-      - 'POSTGRES_PASSWORD=weathertalk'
+      - 'MYSQL_DATABASE=weathertalk'
+      - 'MYSQL_USER=weathertalk'
+      - 'MYSQL_PASSWORD=weathertalk'
+      - 'MYSQL_ROOT_PASSWORD=weathertalk'
     ports:
-      - '5432'
-    labels:
-      # postgis 이미지는 Boot가 PostgreSQL로 알아보지 못하므로 연결 종류를 직접 알려 준다
-      org.springframework.boot.service-connection: postgres
+      - '3306'
   redis:
     image: 'redis:7.4'
     ports:

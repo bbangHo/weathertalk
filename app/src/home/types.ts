@@ -161,6 +161,8 @@ export type PersonalBasis = {
   highlightedGroup: TemperatureSensitivity | null;
   basisGroup: TemperatureSensitivity;
   selectionSuggested: boolean;
+  /** 개인 체감 조정 단계(04 FR-FEL-14, 회원만): −1·0·+1. 내 그룹의 기준표·매핑 값에 이미 반영돼 있다. 옛 서버는 보내지 않는다 */
+  personalOffset?: number;
 };
 
 /** outfit OutfitRecommendation·Outfit (옷 추천). 빈 목록은 "없음" */

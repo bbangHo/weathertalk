@@ -49,11 +49,11 @@ class FieldReportWithdrawalAndCleanupTests extends FieldReportTestBase {
 
 		// 같은 이벤트가 다시 와도 결과가 같다(멱등)
 		assertThat(jdbc.sql("UPDATE weather_field_report SET member_id = NULL WHERE member_id = :m")
-			.param("m", session.memberId().value())
+			.param("m", kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value()))
 			.update()).isZero();
 		org.awaitility.Awaitility.await()
 			.atMost(Duration.ofSeconds(10))
-			.untilAsserted(() -> assertThat(jdbc.sql("SELECT count(*) FROM event_publication WHERE event_type = :t "
+			.untilAsserted(() -> assertThat(jdbc.sql("SELECT count(*) FROM EVENT_PUBLICATION WHERE event_type = :t "
 					+ "AND serialized_event LIKE :m AND completion_date IS NULL")
 				.param("t", MemberWithdrawn.class.getName())
 				.param("m", "%" + session.memberId().value() + "%")
@@ -81,7 +81,8 @@ class FieldReportWithdrawalAndCleanupTests extends FieldReportTestBase {
 
 		cleanup.cleanup();
 
-		assertThat(jdbc.sql("SELECT id FROM weather_field_report").query(UUID.class).list()).containsExactly(kept);
+		assertThat(jdbc.sql("SELECT id FROM weather_field_report").query((rs, n) -> kr.weathertalk.shared.jdbc.UuidBytes.read(rs, 1)).list())
+			.containsExactly(kept);
 		assertThat(jdbc.sql("SELECT precipitation_type FROM weather_field_report_precip_publication")
 			.query(String.class)
 			.list()).containsExactly("SNOW");
@@ -92,7 +93,7 @@ class FieldReportWithdrawalAndCleanupTests extends FieldReportTestBase {
 		UUID id = UUID.randomUUID();
 		jdbc.sql("INSERT INTO weather_field_report (id, neighborhood_code, member_id, axis, kind, reported_at) "
 				+ "VALUES (:id, '9900000001', NULL, 'SKY_PRECIPITATION', 'RAIN', :at)")
-			.param("id", id)
+			.param("id", kr.weathertalk.shared.jdbc.UuidBytes.of(id))
 			.param("at", Timestamp.from(reportedAt))
 			.update();
 		return id;
@@ -100,7 +101,7 @@ class FieldReportWithdrawalAndCleanupTests extends FieldReportTestBase {
 
 	private int memberReports(AuthTestClient.Session session) {
 		return jdbc.sql("SELECT count(*) FROM weather_field_report WHERE member_id = :m")
-			.param("m", session.memberId().value())
+			.param("m", kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value()))
 			.query(Integer.class)
 			.single();
 	}
