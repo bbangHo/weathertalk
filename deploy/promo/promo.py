@@ -167,23 +167,47 @@ def build_post(homes, now):
     issued = parse_time(day["issuedAt"]).astimezone(KST)
     rain = max(p for p in (day.get("amPrecipitationProbability"), day.get("pmPrecipitationProbability"), 0)
                if p is not None)
+    wears = {s: wear for s, _, wear in rows}
+    heat, cold = wears["HEAT_SENSITIVE"], wears["COLD_SENSITIVE"]
+    city = place["sidoName"][:2]
+    # 첫 줄은 옷차림 결론. 날짜·기온은 그 아래.
+    if len(set(wears.values())) == 1:
+        headline = f"오늘 {city}, 추위 타는 사람도 더위 타는 사람도 {cold}"
+    elif heat != cold:
+        headline = f"오늘 {city}, 추위 타면 {cold}, 더위 타면 {heat}"
+    else:
+        headline = f"오늘 {city}, 체질마다 옷차림이 달라요"
     lines = [
-        f"{local:%m/%d}({WEEKDAY[local.weekday()]}) {place['sidoName'][:2]} {place['eupmyeondongName']} "
+        headline,
+        "",
+        f"{local:%m/%d}({WEEKDAY[local.weekday()]}) {place['eupmyeondongName']} "
         f"{current['temperature']:.1f}°, 체감 {round(current['feelsLike']) + 0}°",
         f"오늘 {day['minTemperature']:.0f}°~{day['maxTemperature']:.0f}°" + (f" · 강수 {rain}%" if rain >= 30 else ""),
-        "",
     ]
-    if len({(label, wear) for _, label, wear in rows}) == 1:
-        lines.append(f"세 체질 모두 {rows[0][1]} · {rows[0][2]}")
+    # 둘째 묶음은 첫 줄에 없는 것만. 체질별 세 줄을 다 쓰면 X 글자 수를 넘는다.
+    if len(set(wears.values())) == 1:
+        if len({label for _, label, _ in rows}) == 1:
+            lines.append(f"체감은 모두 {rows[0][1]}")
+        else:
+            lines.append("체감: " + " · ".join(f"{GROUP_LABEL[s]} {label}" for s, label, _ in rows))
+    elif heat != cold:
+        lines.append(f"보통이면 {wears['NORMAL']}")
     else:
-        lines += [f"{GROUP_LABEL[s]}: {label} · {wear}" for s, label, wear in rows]
-    lines += [
-        "",
+        lines.append(" · ".join(f"{GROUP_LABEL[s]} {wear}" for s, _, wear in rows))
+    lines.append("")
+    promo_line = None
+    # 같은 홍보 문장을 매일 반복하지 않게 월·목에만 붙인다.
+    if local.weekday() in (0, 3):
         # 개인 보정은 체감 기록 5건부터라 "쓸수록"보다 조건을 밝힌다(과장 금지).
-        "체감 기록 5건부터 내게 맞춰지는 날씨앱 날씨톡톡",
-        f"자료: 기상청 관측·예보({issued:%H}시) / 체감·옷차림은 날씨톡톡 계산",
-    ]
+        status = "" if env("PROMO_LAUNCHED") == "1" else "출시 준비 중: "
+        promo_line = f"{status}체감 기록 5건부터 내게 맞춰지는 날씨앱 날씨톡톡"
+        lines.append(promo_line)
+    lines.append(f"자료: 기상청 관측·예보({issued:%H}시) / 체감·옷차림은 날씨톡톡 계산")
     text = "\n".join(lines)
+    # 옷 이름·동네 이름이 긴 날은 홍보 문장을 빼고 날씨를 남긴다.
+    if promo_line and x_weight(text) > X_MAX_WEIGHT:
+        lines.remove(promo_line)
+        text = "\n".join(lines)
     check_length(text)
     return text
 

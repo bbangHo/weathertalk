@@ -36,9 +36,11 @@ class BuildPostTest(unittest.TestCase):
 
     def test_same_feeling_collapses_to_one_line(self):
         text = promo.build_post(homes(), NOW)
-        self.assertIn("12/31(목) 서울 명동 -1.2°, 체감 0°", text)
+        self.assertIn("12/31(목) 명동 -1.2°, 체감 0°", text)
         self.assertIn("오늘 -3°~2° · 강수 60%", text)
-        self.assertIn("세 체질 모두 매우 추움 · 롱패딩", text)
+        self.assertTrue(text.startswith("오늘 서울, 추위 타는 사람도 더위 타는 사람도 롱패딩\n"))
+        self.assertIn("체감은 모두 매우 추움", text)
+        self.assertIn("출시 준비 중", text)  # 12/31은 목요일
         self.assertIn("기상청", text)
         self.assertIn("날씨톡톡", text)
         self.assertNotIn("http", text)
@@ -53,8 +55,27 @@ class BuildPostTest(unittest.TestCase):
             {"temperatureSensitivity": "COLD_SENSITIVE", "temperatureTag": "VERY_COLD"},
         ]
         text = promo.build_post(h, NOW)
-        self.assertIn("더위 탐: 조금 더움 · 얇은 셔츠(필요 시)", text)
+        self.assertIn("보통이면 얇은 재킷", text)
         self.assertLessEqual(promo.x_weight(text), promo.X_MAX_WEIGHT)
+        self.assertTrue(text.startswith("오늘 서울, 추위 타면 두꺼운 패딩, 더위 타면 얇은 셔츠(필요 시)\n"))
+
+    def test_every_outfit_branch_fits_x_limit_with_long_names(self):
+        short, long = "얇은 셔츠(필요 시)", "두꺼운 패딩"
+        for wears in ((short, short, short), (short, long, long), (short, long, short)):
+            h = {s: home(outer=[w], place="종로1·2·3·4가동") for s, w in zip(promo.SENSITIVITIES, wears)}
+            h["NORMAL"]["sensitivityFeelings"]["data"]["groups"] = [
+                {"temperatureSensitivity": s, "temperatureTag": tag}
+                for s, tag in zip(promo.SENSITIVITIES, ("SLIGHTLY_HOT", "SLIGHTLY_COLD", "VERY_COLD"))]
+            self.assertLessEqual(promo.x_weight(promo.build_post(h, NOW)), promo.X_MAX_WEIGHT)
+
+    def test_promo_line_only_on_monday_and_thursday(self):
+        h = homes()
+        h["NORMAL"]["currentWeather"]["data"]["observedAt"] = "2026-12-31T22:00:00Z"  # 01/01 금
+        h["NORMAL"]["dailyForecast"]["data"]["days"][0]["date"] = "2027-01-01"
+        text = promo.build_post(h, datetime(2026, 12, 31, 22, 30, tzinfo=timezone.utc))
+        self.assertNotIn("체감 기록 5건", text)
+        with mock.patch.dict(os.environ, {"PROMO_LAUNCHED": "1"}):
+            self.assertNotIn("출시 준비 중", promo.build_post(homes(), NOW))
 
     def test_stale_weather_is_rejected(self):
         h = homes()
