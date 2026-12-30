@@ -9,3 +9,8 @@
 
 # 문서는 저장소에 올리지 않는다(로컬에만 둔다)
 docs/
+
+# 홍보 자동 게시 상태(갱신된 토큰이 들어 있다)
+deploy/promo/state.json
+deploy/promo/state.json.tmp
+__pycache__/
