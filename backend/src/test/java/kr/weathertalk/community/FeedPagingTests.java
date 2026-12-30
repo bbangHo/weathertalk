@@ -23,6 +23,7 @@ import com.jayway.jsonpath.JsonPath;
 import kr.weathertalk.AuthTestClient;
 import kr.weathertalk.IntegrationTest;
 import kr.weathertalk.shared.Ids.NeighborhoodId;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 
 /**
  * 피드 커서 페이징 (FR-COM-05, BR-COM-08·14·15, legacy 03-#1·#2).
@@ -83,7 +84,7 @@ class FeedPagingTests extends CommunityTestBase {
 		assertThat(first.ids()).containsExactly(ids.get(0), ids.get(1));
 
 		// 이미 본 글(1번째)과 아직 안 본 글(4번째)을 지우고, 더 최신 글을 하나 쓴다
-		jdbc.sql("DELETE FROM community_post WHERE id IN (:ids)").param("ids", List.of(ids.get(0), ids.get(3))).update();
+		jdbc.sql("DELETE FROM community_post WHERE id IN (:ids)").param("ids", UuidBytes.of(List.of(ids.get(0), ids.get(3)))).update();
 		insertPost(author.memberId().value(), N1, NOW.plusSeconds(10), UUID.randomUUID());
 
 		Page second = page(author, N1, first.nextCursor(), 2);

@@ -159,7 +159,7 @@ class KakaoUnlinkWebhookTests {
 		await().atMost(Duration.ofSeconds(10))
 			.untilAsserted(() -> assertThat(jdbc
 				.sql("SELECT count(*) FROM feeling_record WHERE id IN (:ids) AND member_id IS NULL")
-				.param("ids", List.of(direct, feedback))
+				.param("ids", kr.weathertalk.shared.jdbc.UuidBytes.of(List.of(direct, feedback)))
 				.query(Integer.class)
 				.single()).isEqualTo(2));
 		server.verify(0, anyRequestedFor(urlPathEqualTo(ProviderStubs.KAKAO_UNLINK)));
@@ -178,8 +178,8 @@ class KakaoUnlinkWebhookTests {
 				    snapshot_status)
 				VALUES (:id, :member, :nbr, now(), now(), 2, 'NORMAL', :source, :answer, :shown, :shownSource, 'MISSING')
 				""")
-			.param("id", id)
-			.param("member", member.memberId().value())
+			.param("id", kr.weathertalk.shared.jdbc.UuidBytes.of(id))
+			.param("member", kr.weathertalk.shared.jdbc.UuidBytes.of(member.memberId().value()))
 			.param("nbr", NeighborhoodTestData.N1.value())
 			.param("source", source)
 			.param("answer", feedback ? "RIGHT" : null, java.sql.Types.VARCHAR)

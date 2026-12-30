@@ -1,0 +1,70 @@
+# 날씨톡톡 운영 백엔드 (미니 PC, 앱인토스 소프트 런칭). 외부 공개는 Caddy(80/443)만 한다.
+name: weathertalk-prod
+x-backend-env: &backend-env
+  SPRING_PROFILES_ACTIVE: prod
+  DB_URL: jdbc:mysql://mysql:3306/weathertalk
+  DB_USERNAME: weathertalk
+  REDIS_URL: redis://redis:6379
+  S3_ENDPOINT: http://seaweedfs:8333
+  TZ: Asia/Seoul
+  # 처음 보는 동네는 기상청 수집이 2초(기본값)를 넘겨 홈 섹션이 실패로 뜬다
+  HOME_SECTION_TIMEOUT: 10s
+services:
+  mysql:
+    image: mysql:8.4
+    # 비밀값은 .env에서 이름을 골라 넘긴다(.env 전체를 DB 컨테이너에 넣지 않는다)
+    environment:
+      MYSQL_DATABASE: weathertalk
+      MYSQL_USER: weathertalk
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required}
+      TZ: UTC
+    # 테스트(Testcontainers mysql:8.4 기본값)와 같은 문자 집합·정렬. 서버 시간대는 UTC(백엔드도 세션을 UTC로 맞춘다)
+    command: [--character-set-server=utf8mb4, --collation-server=utf8mb4_0900_ai_ci, --default-time-zone=+00:00]
+    volumes: [mysql-data:/var/lib/mysql]
+    healthcheck:
+      # 첫 기동의 초기화 서버는 TCP를 열지 않으므로 127.0.0.1로 물어야 초기화가 끝난 뒤에만 healthy가 된다
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_PASSWORD" mysqladmin ping -h 127.0.0.1 -u "$$MYSQL_USER" --silent']
+      interval: 5s
+      start_period: 60s
+      retries: 20
+    restart: unless-stopped
+  redis:
+    image: redis:7.4
+    restart: unless-stopped
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.47
+    env_file: .env
+    entrypoint: [/bin/sh, -c, 'AWS_ACCESS_KEY_ID="$$S3_ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$$S3_SECRET_KEY" exec /entrypoint.sh "$$@"', seaweedfs]
+    command: [server, -dir=/data, -s3, -master.volumeSizeLimitMB=1024, -volume.max=0]
+    volumes: [seaweedfs-data:/data]
+    restart: unless-stopped
+  backend:
+    image: eclipse-temurin:21-jre
+    command: [java, -jar, /app/app.jar]
+    volumes: [./app.jar:/app/app.jar:ro, backend-logs:/var/log/weathertalk, ./kma-2607.csv:/data/kma-2607.csv:ro, ./secrets:/secrets:ro]
+    env_file: .env
+    environment:
+      <<: *backend-env
+      LOGGING_FILE_NAME: /var/log/weathertalk/backend.log
+      LOGGING_THRESHOLD_CONSOLE: 'OFF'
+      LOGGING_LOGBACK_ROLLINGPOLICY_MAXHISTORY: '29'
+      LOGGING_LOGBACK_ROLLINGPOLICY_MAXFILESIZE: 10MB
+      LOGGING_LOGBACK_ROLLINGPOLICY_TOTALSIZECAP: 100MB
+      LOGGING_LOGBACK_ROLLINGPOLICY_CLEANHISTORYONSTART: 'true'
+    depends_on:
+      mysql: {condition: service_healthy}
+      redis: {condition: service_started}
+    restart: unless-stopped
+  caddy:
+    image: caddy:2.11.9-alpine
+    ports: ["80:80", "443:443"]
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy-data:/data, caddy-config:/config]
+    depends_on: [backend, seaweedfs]
+    restart: unless-stopped
+volumes:
+  mysql-data:
+  seaweedfs-data:
+  caddy-data:
+  caddy-config:
+  backend-logs:

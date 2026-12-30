@@ -97,8 +97,8 @@ class TossAnonLoginTests {
 		login("code-2").andExpect(status().isOk())
 			.andExpect(jsonPath("$.registered").value(true))
 			.andExpect(jsonPath("$.member.memberId").value(memberId));
-		assertThat(jdbc.sql("SELECT provider || ':' || provider_user_id FROM member_login_account WHERE member_id = :id")
-			.param("id", UUID.fromString(memberId))
+		assertThat(jdbc.sql("SELECT CONCAT(provider, ':', provider_user_id) FROM member_login_account WHERE member_id = :id")
+			.param("id", kr.weathertalk.shared.jdbc.UuidBytes.of(UUID.fromString(memberId)))
 			.query(String.class)
 			.single()).isEqualTo("TOSS_ANON:" + key);
 	}
@@ -184,7 +184,7 @@ class TossAnonLoginTests {
 
 	private List<Integer> agreementVersions(AuthTestClient.Session session) {
 		return jdbc.sql("SELECT version FROM member_terms_agreement WHERE member_id = :member ORDER BY version")
-			.param("member", session.memberId().value()).query(Integer.class).list();
+			.param("member", kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value())).query(Integer.class).list();
 	}
 
 	/** 만료·재사용·위조 코드(4011)는 HTTP 200이어도 인증 실패. */

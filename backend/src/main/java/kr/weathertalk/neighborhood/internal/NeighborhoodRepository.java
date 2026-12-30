@@ -51,9 +51,9 @@ public class NeighborhoodRepository {
 	List<Neighborhood> search(String query, int limit) {
 		String escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
 		return jdbc.sql("SELECT " + COLUMNS + " FROM nbr_neighborhood WHERE status = 'VALID' AND ("
-				+ "eupmyeondong_name ILIKE :like OR sigungu_name ILIKE :like OR sido_name ILIKE :like "
-				+ "OR (sido_name || ' ' || sigungu_name || ' ' || eupmyeondong_name) ILIKE :like) "
-				+ "ORDER BY CASE WHEN eupmyeondong_name = :q THEN 0 WHEN eupmyeondong_name ILIKE :like THEN 1 ELSE 2 END, "
+				+ "eupmyeondong_name LIKE :like OR sigungu_name LIKE :like OR sido_name LIKE :like "
+				+ "OR CONCAT(sido_name, ' ', sigungu_name, ' ', eupmyeondong_name) LIKE :like) "
+				+ "ORDER BY CASE WHEN eupmyeondong_name = :q THEN 0 WHEN eupmyeondong_name LIKE :like THEN 1 ELSE 2 END, "
 				+ "sido_name, sigungu_name, eupmyeondong_name LIMIT :limit")
 			.param("like", "%" + escaped + "%")
 			.param("q", query)

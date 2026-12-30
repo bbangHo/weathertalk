@@ -152,7 +152,7 @@ public class KmaHttpSource implements KmaSource {
 		params.put("dataType", "JSON");
 		params.put("areaNo", areaNo);
 		params.put("time", HOUR.format(base));
-		JsonNode item = first(items("기상청 자외선지수", "/LivingWthrIdxServiceV4/getUVIdxV4", params));
+		JsonNode item = first(items("기상청 자외선지수", "/LivingWthrIdxServiceV5/getUVIdxV5", params));
 		String date = text(item.path("date"));
 		Instant issued = date == null ? issuedAt
 				: LocalDateTime.parse(date, HOUR).atZone(TimeConfig.SEOUL).toInstant();

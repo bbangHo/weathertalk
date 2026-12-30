@@ -79,7 +79,7 @@ class AirStationMappingTests extends WeatherTestBase {
 		assertThat(mapper.stations(neighborhood(N6), false)).containsExactly("강남구", "서초구", "종로구");
 		// 좌표는 기술문서대로 WGS84(dmX=경도, dmY=위도) 그대로 저장된다
 		double[] stored = jdbc.sql("""
-				SELECT ST_X(location::geometry) AS lon, ST_Y(location::geometry) AS lat
+				SELECT longitude AS lon, latitude AS lat
 				FROM weather_air_station WHERE station_name = '종로구'
 				""").query((rs, n) -> new double[] { rs.getDouble("lon"), rs.getDouble("lat") }).single();
 		assertThat(stored[0]).isCloseTo(127.005028, within(1e-9));

@@ -24,7 +24,7 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.support.GenericApplicationContext;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.mysql.MySQLContainer;
 
 import kr.weathertalk.IntegrationTest;
 import kr.weathertalk.WeatherTalkApplication;
@@ -47,7 +47,7 @@ class MultiInstanceDispatchTests extends NotificationTestBase {
 	private static ConfigurableApplicationContext secondInstance;
 
 	@Autowired
-	PostgreSQLContainer postgres;
+	MySQLContainer mysql;
 
 	@Autowired
 	@Qualifier("redisContainer")
@@ -68,9 +68,9 @@ class MultiInstanceDispatchTests extends NotificationTestBase {
 			return;
 		}
 		Map<String, Object> properties = new HashMap<>();
-		properties.put("spring.datasource.url", postgres.getJdbcUrl());
-		properties.put("spring.datasource.username", postgres.getUsername());
-		properties.put("spring.datasource.password", postgres.getPassword());
+		properties.put("spring.datasource.url", mysql.getJdbcUrl());
+		properties.put("spring.datasource.username", mysql.getUsername());
+		properties.put("spring.datasource.password", mysql.getPassword());
 		properties.put("spring.data.redis.host", redisContainer.getHost());
 		properties.put("spring.data.redis.port", redisContainer.getMappedPort(6379));
 		properties.put("spring.docker.compose.enabled", false);

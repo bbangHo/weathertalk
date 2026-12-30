@@ -100,12 +100,12 @@ class FeelingMappingTests extends FeelingTestBase {
 			.containsExactly(org.assertj.core.groups.Tuple.tuple(13, 3, 30), org.assertj.core.groups.Tuple.tuple(18, 5, 30),
 					org.assertj.core.groups.Tuple.tuple(21, 6, 30));
 		assertThat(cellCount(result.version())).isEqualTo(9); // 세부·계절 없음·축약 각 3
-		String validation = jdbc.sql("SELECT validation::text FROM feeling_mapping_version WHERE version = :v")
+		String validation = jdbc.sql("SELECT validation FROM feeling_mapping_version WHERE version = :v")
 			.param("v", result.version())
 			.query(String.class)
 			.single();
 		assertThat((Integer) JsonPath.read(validation, "$.sampleCount")).isEqualTo(90);
-		String settings = jdbc.sql("SELECT settings::text FROM feeling_mapping_version WHERE version = :v")
+		String settings = jdbc.sql("SELECT settings FROM feeling_mapping_version WHERE version = :v")
 			.param("v", result.version())
 			.query(String.class)
 			.single();
@@ -184,19 +184,19 @@ class FeelingMappingTests extends FeelingTestBase {
 		jdbc.sql("UPDATE feeling_record SET feedback_shown_source = 'FEELING_MAPPING', feedback_shown_mapping_version = :v "
 				+ "WHERE id IN (:ids)")
 			.param("v", v1)
-			.param("ids", ids)
+			.param("ids", kr.weathertalk.shared.jdbc.UuidBytes.of(ids))
 			.update();
-		jdbc.sql("UPDATE feeling_record SET feedback_answer = 'COLDER' WHERE id = :id").param("id", ids.get(2)).update();
+		jdbc.sql("UPDATE feeling_record SET feedback_answer = 'COLDER' WHERE id = :id").param("id", kr.weathertalk.shared.jdbc.UuidBytes.of(ids.get(2))).update();
 		UUID reference = insertRecord(N1, TemperatureSensitivity.HEAT_SENSITIVE, later.minusSeconds(40), 5, null, null,
 				FeelingRecordSource.FEEDBACK, null, 20.0);
-		jdbc.sql("UPDATE feeling_record SET feedback_answer = 'HOTTER' WHERE id = :id").param("id", reference).update();
+		jdbc.sql("UPDATE feeling_record SET feedback_answer = 'HOTTER' WHERE id = :id").param("id", kr.weathertalk.shared.jdbc.UuidBytes.of(reference)).update();
 		// v1 이전(이미 집계한 구간) 피드백은 다시 세지 않는다
 		insertRecord(N1, TemperatureSensitivity.NORMAL, NOW.minusSeconds(60), 4, null, null, FeelingRecordSource.FEEDBACK,
 				null, 20.0);
 
 		clock.set(later);
 		int v2 = recalculation.recalculate().version();
-		String hitRate = jdbc.sql("SELECT hit_rate::text FROM feeling_mapping_version WHERE version = :v")
+		String hitRate = jdbc.sql("SELECT hit_rate FROM feeling_mapping_version WHERE version = :v")
 			.param("v", v2)
 			.query(String.class)
 			.single();

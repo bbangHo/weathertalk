@@ -15,6 +15,7 @@ import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 
 /**
  * 게시글 저장소 (community_post) + 좋아요·댓글 수 집계. 좋아요 수·댓글 수는 따로 들고 있지 않고 조회 때 센다 —
@@ -38,18 +39,18 @@ class PostRepository {
 
 	void insert(PostRow post) {
 		jdbc.sql("INSERT INTO community_post (" + COLUMNS + ") VALUES (:id, :author, :nbr, :body, :feeling, :created, NULL)")
-			.param("id", post.id())
-			.param("author", post.authorId())
+			.param("id", UuidBytes.of(post.id()))
+			.param("author", UuidBytes.of(post.authorId()))
 			.param("nbr", post.neighborhoodCode())
 			.param("body", post.body())
-			.param("feeling", post.feelingRecordId(), java.sql.Types.OTHER)
+			.param("feeling", UuidBytes.of(post.feelingRecordId()), java.sql.Types.BINARY)
 			.param("created", Timestamp.from(post.createdAt()))
 			.update();
 	}
 
 	Optional<PostRow> findById(UUID id) {
 		return jdbc.sql("SELECT " + COLUMNS + " FROM community_post WHERE id = :id")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.query(PostRepository::map)
 			.optional();
 	}
@@ -57,7 +58,7 @@ class PostRepository {
 	/** 수정·삭제·관리자 삭제가 같은 게시글에서 겹치지 않게 행을 잠근다. */
 	Optional<PostRow> lock(UUID id) {
 		return jdbc.sql("SELECT " + COLUMNS + " FROM community_post WHERE id = :id FOR UPDATE")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.query(PostRepository::map)
 			.optional();
 	}
@@ -65,7 +66,7 @@ class PostRepository {
 	void updateContent(UUID id, String body, boolean detachFeelingRecord, Instant updatedAt) {
 		jdbc.sql("UPDATE community_post SET body = :body, updated_at = :updated"
 				+ (detachFeelingRecord ? ", feeling_record_id = NULL" : "") + " WHERE id = :id")
-			.param("id", id)
+			.param("id", UuidBytes.of(id))
 			.param("body", body)
 			.param("updated", Timestamp.from(updatedAt))
 			.update();
@@ -73,7 +74,7 @@ class PostRepository {
 
 	/** 댓글·답글·좋아요는 외래 키로 함께 지워진다(BR-COM-09). 이미지는 호출 쪽이 먼저 정리 대상으로 돌린다. */
 	void delete(UUID id) {
-		jdbc.sql("DELETE FROM community_post WHERE id = :id").param("id", id).update();
+		jdbc.sql("DELETE FROM community_post WHERE id = :id").param("id", UuidBytes.of(id)).update();
 	}
 
 	/** 피드: 동네의 게시글을 (작성 시각, ID) 내림차순으로, 커서보다 엄격히 작은 것만(BR-COM-08). */
@@ -83,7 +84,7 @@ class PostRepository {
 
 	/** 내가 쓴 글: 작성자의 게시글을 피드와 같은 정렬·커서로(FR-COM-16). */
 	List<PostRow> findAuthorPage(UUID authorId, PageCursor cursor, int limit) {
-		return page("author_id = :key", authorId, cursor, limit);
+		return page("author_id = :key", UuidBytes.of(authorId), cursor, limit);
 	}
 
 	private List<PostRow> page(String condition, Object key, PageCursor cursor, int limit) {
@@ -92,7 +93,7 @@ class PostRepository {
 				+ " ORDER BY created_at DESC, id DESC LIMIT :limit";
 		var spec = jdbc.sql(sql).param("key", key).param("limit", limit);
 		if (cursor != null) {
-			spec = spec.param("cursorAt", Timestamp.from(cursor.createdAt())).param("cursorId", cursor.id());
+			spec = spec.param("cursorAt", Timestamp.from(cursor.createdAt())).param("cursorId", UuidBytes.of(cursor.id()));
 		}
 		return spec.query(PostRepository::map).list();
 	}
@@ -114,7 +115,7 @@ class PostRepository {
 
 	List<PostRow> findByAuthor(UUID authorId) {
 		return jdbc.sql("SELECT " + COLUMNS + " FROM community_post WHERE author_id = :a")
-			.param("a", authorId)
+			.param("a", UuidBytes.of(authorId))
 			.query(PostRepository::map)
 			.list();
 	}
@@ -122,12 +123,12 @@ class PostRepository {
 	/** 탈퇴 익명화: 작성자를 익명 작성자로 바꾸고, 붙은 이미지의 올린 사람도 바꾼다(이미지는 그대로 둔다). */
 	void anonymizeAuthor(UUID authorId, UUID anonymous) {
 		jdbc.sql("UPDATE community_post_image SET uploader_id = :anon WHERE uploader_id = :a AND status = 'ATTACHED'")
-			.param("a", authorId)
-			.param("anon", anonymous)
+			.param("a", UuidBytes.of(authorId))
+			.param("anon", UuidBytes.of(anonymous))
 			.update();
 		jdbc.sql("UPDATE community_post SET author_id = :anon WHERE author_id = :a")
-			.param("a", authorId)
-			.param("anon", anonymous)
+			.param("a", UuidBytes.of(authorId))
+			.param("anon", UuidBytes.of(anonymous))
 			.update();
 	}
 
@@ -147,9 +148,9 @@ class PostRepository {
 			return Set.of();
 		}
 		return new HashSet<>(jdbc.sql("SELECT post_id FROM community_like WHERE member_id = :m AND post_id IN (:ids)")
-			.param("m", memberId)
-			.param("ids", List.copyOf(postIds))
-			.query((rs, n) -> rs.getObject("post_id", UUID.class))
+			.param("m", UuidBytes.of(memberId))
+			.param("ids", UuidBytes.of(postIds))
+			.query((rs, n) -> UuidBytes.read(rs, "post_id"))
 			.list());
 	}
 
@@ -159,8 +160,8 @@ class PostRepository {
 			return result;
 		}
 		jdbc.sql(sql)
-			.param("ids", List.copyOf(postIds))
-			.query((rs, n) -> Map.entry(rs.getObject("post_id", UUID.class), rs.getInt("n")))
+			.param("ids", UuidBytes.of(postIds))
+			.query((rs, n) -> Map.entry(UuidBytes.read(rs, "post_id"), rs.getInt("n")))
 			.list()
 			.forEach(e -> result.put(e.getKey(), e.getValue()));
 		return result;
@@ -168,8 +169,8 @@ class PostRepository {
 
 	private static PostRow map(ResultSet rs, int rowNum) throws SQLException {
 		Timestamp updated = rs.getTimestamp("updated_at");
-		return new PostRow(rs.getObject("id", UUID.class), rs.getObject("author_id", UUID.class),
-				rs.getString("neighborhood_code"), rs.getString("body"), rs.getObject("feeling_record_id", UUID.class),
+		return new PostRow(UuidBytes.read(rs, "id"), UuidBytes.read(rs, "author_id"),
+				rs.getString("neighborhood_code"), rs.getString("body"), UuidBytes.read(rs, "feeling_record_id"),
 				rs.getTimestamp("created_at").toInstant(), updated == null ? null : updated.toInstant());
 	}
 

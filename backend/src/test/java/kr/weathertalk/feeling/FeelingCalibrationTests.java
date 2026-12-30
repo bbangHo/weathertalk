@@ -85,7 +85,7 @@ class FeelingCalibrationTests extends FeelingTestBase {
 
 	private String offerStatus(UUID offerId) {
 		return jdbc.sql("SELECT status FROM feeling_calibration_offer WHERE id = :id")
-			.param("id", offerId)
+			.param("id", kr.weathertalk.shared.jdbc.UuidBytes.of(offerId))
 			.query(String.class)
 			.single();
 	}
@@ -174,7 +174,7 @@ class FeelingCalibrationTests extends FeelingTestBase {
 		assertThat(first.judged()).isEqualTo(1);
 		assertThat(first.offered()).isZero();
 
-		jdbc.sql("DELETE FROM feeling_record WHERE member_id = :m").param("m", session.memberId().value()).update();
+		jdbc.sql("DELETE FROM feeling_record WHERE member_id = :m").param("m", kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value())).update();
 		Instant almost = NOW.plus(Duration.ofDays(30)).minusSeconds(1);
 		memberRecords(session, 20, 2, almost);
 		clock.set(almost);
@@ -248,7 +248,7 @@ class FeelingCalibrationTests extends FeelingTestBase {
 			.atMost(Duration.ofSeconds(10))
 			.until(() -> jdbc.sql("SELECT count(*) FROM feeling_calibration_member WHERE member_id = :m "
 					+ "AND last_sensitivity_changed_at IS NOT NULL")
-				.param("m", session.memberId().value())
+				.param("m", kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value()))
 				.query(Integer.class)
 				.single() == 1);
 		assertThat(offerStatus(offer.offerId())).isEqualTo("ACCEPTED");
@@ -327,7 +327,7 @@ class FeelingCalibrationTests extends FeelingTestBase {
 			.atMost(Duration.ofSeconds(10))
 			.until(() -> jdbc.sql("SELECT (SELECT count(*) FROM feeling_calibration_offer WHERE member_id = :m) "
 					+ "+ (SELECT count(*) FROM feeling_calibration_member WHERE member_id = :m)")
-				.param("m", session.memberId().value())
+				.param("m", kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value()))
 				.query(Integer.class)
 				.single() == 0);
 	}

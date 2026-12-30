@@ -43,6 +43,7 @@ import kr.weathertalk.AuthTestClient;
 import kr.weathertalk.IntegrationTest;
 import kr.weathertalk.community.internal.PostImageService;
 import kr.weathertalk.community.internal.image.ImageStorage;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 
 /**
  * 게시글 이미지 업로드·정리 (FR-COM-01·14, BR-COM-04, ADR 0009) — 실제 SeaweedFS(S3 API) 컨테이너로 사전 서명 업로드부터 확인한다.
@@ -126,7 +127,7 @@ class ImageUploadTests extends CommunityTestBase {
 
 	private String column(UUID imageId, String column) {
 		return jdbc.sql("SELECT " + column + " FROM community_post_image WHERE id = :id")
-			.param("id", imageId)
+			.param("id", UuidBytes.of(imageId))
 			.query(String.class)
 			.single();
 	}

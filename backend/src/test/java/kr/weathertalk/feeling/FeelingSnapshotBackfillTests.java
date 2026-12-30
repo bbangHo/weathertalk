@@ -43,7 +43,7 @@ class FeelingSnapshotBackfillTests extends FeelingTestBase {
 	private Map<String, Object> snapshot(UUID id) {
 		return jdbc.sql("SELECT snapshot_status, snapshot_temperature, snapshot_humidity, snapshot_wind_speed, "
 				+ "snapshot_observed_at FROM feeling_record WHERE id = :id")
-			.param("id", id)
+			.param("id", kr.weathertalk.shared.jdbc.UuidBytes.of(id))
 			.query()
 			.singleRow();
 	}

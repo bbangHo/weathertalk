@@ -1,6 +1,5 @@
 package kr.weathertalk.neighborhood.internal;
 
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 
@@ -13,16 +12,18 @@ import kr.weathertalk.member.MemberWithdrawn;
 @Component
 class MemberWithdrawnListener {
 
-	private final JdbcClient jdbc;
+	private final CurrentNeighborhoodRepository current;
+	private final InterestNeighborhoodRepository interests;
 
-	MemberWithdrawnListener(JdbcClient jdbc) {
-		this.jdbc = jdbc;
+	MemberWithdrawnListener(CurrentNeighborhoodRepository current, InterestNeighborhoodRepository interests) {
+		this.current = current;
+		this.interests = interests;
 	}
 
 	@ApplicationModuleListener
 	void on(MemberWithdrawn event) {
-		jdbc.sql("DELETE FROM nbr_current_neighborhood WHERE member_id = :m").param("m", event.memberId().value()).update();
-		jdbc.sql("DELETE FROM nbr_interest_neighborhood WHERE member_id = :m").param("m", event.memberId().value()).update();
+		current.deleteByMember(event.memberId().value());
+		interests.deleteByMember(event.memberId().value());
 	}
 
 }

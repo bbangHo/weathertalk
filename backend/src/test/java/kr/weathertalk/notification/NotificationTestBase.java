@@ -141,7 +141,10 @@ public abstract class NotificationTestBase extends FeelingTestBase {
 				+ "WHERE kind = :k ORDER BY created_at")
 			.param("k", kind)
 			.query()
-			.listOfRows();
+			.listOfRows()
+			.stream()
+			.peek(r -> r.computeIfPresent("device_id", (k, v) -> kr.weathertalk.shared.jdbc.UuidBytes.from((byte[]) v)))
+			.toList();
 	}
 
 	protected Map<String, Object> delivery(String kind, UUID deviceId) {

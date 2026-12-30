@@ -1,6 +1,5 @@
 package kr.weathertalk.neighborhood.internal;
 
-import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -14,7 +13,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,15 +35,15 @@ import kr.weathertalk.shared.error.ErrorCode;
 public class InterestNeighborhoodService {
 
 	private final NeighborhoodRepository neighborhoods;
-	private final JdbcClient jdbc;
+	private final InterestNeighborhoodRepository interests;
 	private final ApplicationEventPublisher events;
 	private final NeighborhoodProperties properties;
 	private final Clock clock;
 
-	InterestNeighborhoodService(NeighborhoodRepository neighborhoods, JdbcClient jdbc, ApplicationEventPublisher events,
-			NeighborhoodProperties properties, Clock clock) {
+	InterestNeighborhoodService(NeighborhoodRepository neighborhoods, InterestNeighborhoodRepository interests,
+			ApplicationEventPublisher events, NeighborhoodProperties properties, Clock clock) {
 		this.neighborhoods = neighborhoods;
-		this.jdbc = jdbc;
+		this.interests = interests;
 		this.events = events;
 		this.properties = properties;
 		this.clock = clock;
@@ -82,10 +80,7 @@ public class InterestNeighborhoodService {
 	@Transactional
 	public List<Neighborhood> remove(MemberId memberId, NeighborhoodId neighborhoodId) {
 		lock(memberId);
-		int deleted = jdbc.sql("DELETE FROM nbr_interest_neighborhood WHERE member_id = :m AND neighborhood_code = :c")
-			.param("m", memberId.value())
-			.param("c", neighborhoodId.value())
-			.update();
+		int deleted = interests.delete(memberId.value(), neighborhoodId.value());
 		if (deleted > 0) {
 			renumber(memberId, codes(memberId));
 			publish(memberId, List.of(), List.of(neighborhoodId));
@@ -109,13 +104,7 @@ public class InterestNeighborhoodService {
 	/** 회원의 관심 동네 별칭(동네 코드 → 별칭). 별칭이 없는 동네는 빠진다. */
 	@Transactional(readOnly = true)
 	public Map<String, String> aliases(MemberId memberId) {
-		return jdbc
-			.sql("SELECT neighborhood_code, alias FROM nbr_interest_neighborhood WHERE member_id = :m AND alias IS NOT NULL")
-			.param("m", memberId.value())
-			.query((rs, n) -> Map.entry(rs.getString(1), rs.getString(2)))
-			.list()
-			.stream()
-			.collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+		return interests.aliases(memberId.value());
 	}
 
 	/**
@@ -131,12 +120,7 @@ public class InterestNeighborhoodService {
 					"별칭은 " + properties.aliasMaxLength() + "자 이하여야 합니다.", Map.of("alias", "ALIAS_TOO_LONG"));
 		}
 		lock(memberId);
-		int updated = jdbc
-			.sql("UPDATE nbr_interest_neighborhood SET alias = :a WHERE member_id = :m AND neighborhood_code = :c")
-			.param("a", normalized)
-			.param("m", memberId.value())
-			.param("c", neighborhoodId.value())
-			.update();
+		int updated = interests.updateAlias(memberId.value(), neighborhoodId.value(), normalized);
 		if (updated == 0) {
 			throw new DomainException(ErrorCode.NOT_FOUND, "관심 동네로 등록한 동네가 아닙니다.");
 		}
@@ -183,11 +167,7 @@ public class InterestNeighborhoodService {
 				added.add(neighborhood.id());
 				String alias = normalizeAlias(deviceAliases.get(code));
 				if (alias != null && length(alias) <= properties.aliasMaxLength()) {
-					jdbc.sql("UPDATE nbr_interest_neighborhood SET alias = :a WHERE member_id = :m AND neighborhood_code = :c")
-						.param("a", alias)
-						.param("m", memberId.value())
-						.param("c", code)
-						.update();
+					interests.updateAlias(memberId.value(), code, alias);
 				}
 			}
 		}
@@ -215,39 +195,19 @@ public class InterestNeighborhoodService {
 	}
 
 	private List<String> codes(MemberId memberId) {
-		return jdbc
-			.sql("SELECT neighborhood_code FROM nbr_interest_neighborhood WHERE member_id = :m ORDER BY position, registered_at")
-			.param("m", memberId.value())
-			.query(String.class)
-			.list();
+		return interests.codes(memberId.value());
 	}
 
 	private void insert(MemberId memberId, String code, int position, Instant now) {
-		jdbc.sql("INSERT INTO nbr_interest_neighborhood (member_id, neighborhood_code, position, registered_at) "
-				+ "VALUES (:m, :c, :p, :at)")
-			.param("m", memberId.value())
-			.param("c", code)
-			.param("p", position)
-			.param("at", Timestamp.from(now))
-			.update();
+		interests.insert(memberId.value(), code, position, now);
 	}
 
 	private void renumber(MemberId memberId, List<String> ordered) {
-		for (int i = 0; i < ordered.size(); i++) {
-			jdbc.sql("UPDATE nbr_interest_neighborhood SET position = :p WHERE member_id = :m AND neighborhood_code = :c")
-				.param("p", i + 1)
-				.param("m", memberId.value())
-				.param("c", ordered.get(i))
-				.update();
-		}
+		interests.renumber(memberId.value(), ordered);
 	}
 
-	/** 회원 단위 트랜잭션 잠금(커밋·롤백 시 자동 해제). */
 	private void lock(MemberId memberId) {
-		jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
-			.param("key", "nbr-interest:" + memberId.value())
-			.query((rs, n) -> 1)
-			.single();
+		interests.lock(memberId.value());
 	}
 
 	private void publish(MemberId memberId, List<NeighborhoodId> added, List<NeighborhoodId> removed) {

@@ -55,16 +55,16 @@ class FeelingWithdrawalScenarioTests extends FeelingTestBase {
 			});
 
 		assertThat(jdbc.sql("SELECT count(*) FROM feeling_record WHERE id = :id AND member_id IS NULL")
-			.param("id", id.value())
+			.param("id", kr.weathertalk.shared.jdbc.UuidBytes.of(id.value()))
 			.query(Integer.class)
 			.single()).isEqualTo(1);
 		// 같은 이벤트가 다시 와도 결과가 같다(멱등)
 		assertThat(jdbc.sql("UPDATE feeling_record SET member_id = NULL WHERE member_id = :m")
-			.param("m", session.memberId().value())
+			.param("m", kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value()))
 			.update()).isZero();
 		org.awaitility.Awaitility.await()
 			.atMost(Duration.ofSeconds(10))
-			.untilAsserted(() -> assertThat(jdbc.sql("SELECT count(*) FROM event_publication WHERE event_type = :t "
+			.untilAsserted(() -> assertThat(jdbc.sql("SELECT count(*) FROM EVENT_PUBLICATION WHERE event_type = :t "
 					+ "AND serialized_event LIKE :m AND completion_date IS NULL")
 				.param("t", MemberWithdrawn.class.getName())
 				.param("m", "%" + session.memberId().value() + "%")
@@ -74,7 +74,7 @@ class FeelingWithdrawalScenarioTests extends FeelingTestBase {
 
 	private int memberRecordCount(AuthTestClient.Session session) {
 		return jdbc.sql("SELECT count(*) FROM feeling_record WHERE member_id = :m")
-			.param("m", session.memberId().value())
+			.param("m", kr.weathertalk.shared.jdbc.UuidBytes.of(session.memberId().value()))
 			.query(Integer.class)
 			.single();
 	}

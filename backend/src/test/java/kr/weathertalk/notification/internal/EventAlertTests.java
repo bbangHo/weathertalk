@@ -26,6 +26,7 @@ import kr.weathertalk.shared.Ids.PostId;
 import kr.weathertalk.weather.FieldReportPrecipitationReached;
 import kr.weathertalk.weather.PrecipitationStartForecasted;
 import kr.weathertalk.weather.PrecipitationType;
+import kr.weathertalk.shared.jdbc.UuidBytes;
 
 /**
  * 이벤트 알림 3종 (FR-NOTI-10·11·19)과 공통 발송 정책: 수신자 규칙, 행위자 본인 제외, 쿨다운(원자 선점·성공 시 확정·실패 시 해제),
@@ -282,8 +283,8 @@ class EventAlertTests extends NotificationTestBase {
 		assertThat(pushes.sentTo(ok.token())).hasSize(1);
 		assertThat(delivery("FIELD_REPORT_PRECIPITATION", invalid.id())).containsEntry("status", "FAILED")
 			.containsEntry("skip_reason", "INVALID_DEVICE");
-		assertThat(jdbc.sql("SELECT status || ':' || suspended_reason FROM noti_device WHERE id = :id")
-			.param("id", invalid.id())
+		assertThat(jdbc.sql("SELECT CONCAT(status, ':', suspended_reason) FROM noti_device WHERE id = :id")
+			.param("id", UuidBytes.of(invalid.id()))
 			.query(String.class)
 			.single()).isEqualTo("SUSPENDED:INVALID_TOKEN");
 		assertThat(delivery("FIELD_REPORT_PRECIPITATION", flaky.id())).containsEntry("status", "RETRY_WAIT");
