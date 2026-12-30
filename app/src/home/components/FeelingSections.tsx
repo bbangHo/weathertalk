@@ -27,12 +27,6 @@ import { Card, Reload } from './WeatherSections';
 
 type Retry = () => void | Promise<unknown>;
 
-const GROUP_COLOR: Record<TemperatureSensitivity, string> = {
-  HEAT_SENSITIVE: colors.heatSensitive,
-  NORMAL: colors.normal,
-  COLD_SENSITIVE: colors.coldSensitive,
-};
-
 // 추움 → 맞음 → 더움 순서. 처음엔 아무것도 고르지 않은 상태다.
 // 세 답은 같은 회색 바탕·검정 글자: 색으로 어느 답을 권하지 않는다(정직한 응답을 받기 위한 중립 기본값).
 const ANSWERS: { answer: FeedbackAnswer; label: string }[] = [
@@ -167,18 +161,7 @@ export function SensitivityFeelingsSection({
           </Pressable>
         </View>
         {showGroups ? (
-          <View style={styles.groups}>
-            {SENSITIVITY_ORDER.map((group) => (
-              <GroupCard
-                key={group}
-                group={group}
-                feeling={groups.find((item) => item.temperatureSensitivity === group) ?? null}
-                highlighted={group === mine}
-                shift={personalShift(home, groups.find((item) => item.temperatureSensitivity === group) ?? null)}
-                label={label}
-              />
-            ))}
-          </View>
+          <GroupRows home={home} groups={groups} mine={mine} label={label} />
         ) : null}
         {mine === null && !isMember ? <SensitivityChips /> : null}
         {myFeeling ? (
@@ -189,34 +172,92 @@ export function SensitivityFeelingsSection({
   );
 }
 
-function GroupCard({
-  group,
-  feeling,
-  highlighted,
-  shift,
+type RowDetail = { source: string; humidity: string; wind: string };
+
+/** 한 줄의 작은 설명 재료. 내 기록이 반영된 줄은 출처 대신 반영 문구를 쓴다(이전 카드와 같음). */
+function rowDetail(home: HomeView, feeling: SensitivityFeeling, label: TagLabeler): RowDetail {
+  const shift = personalShift(home, feeling);
+  return {
+    source: shift !== 0 ? personalShiftText(shift) : SOURCE_TEXT[feeling.source],
+    humidity: label(feeling.humidityTag) ?? '',
+    wind: label(feeling.windTag) ?? '',
+  };
+}
+
+/**
+ * 체질별 결과: 세로 3줄(왼쪽 체질, 오른쪽 체감). 세 줄에 같은 출처·습도·바람은 아래에 한 번만, 다르면 그 줄에 작게.
+ * 내 기록이 반영된 줄의 반영 문구는 늘 그 줄에 둔다. 출처가 같은지는 나머지 줄끼리만 본다.
+ */
+function GroupRows({
+  home,
+  groups,
+  mine,
   label,
 }: {
-  group: TemperatureSensitivity;
-  feeling: SensitivityFeeling | null;
-  highlighted: boolean;
-  shift: number;
+  home: HomeView;
+  groups: SensitivityFeeling[];
+  mine: TemperatureSensitivity | null;
   label: TagLabeler;
 }) {
-  const extra = feeling ? [label(feeling.humidityTag), label(feeling.windTag)].filter(Boolean).join(' · ') : '';
+  const rows = SENSITIVITY_ORDER.map((group) => {
+    const feeling = groups.find((item) => item.temperatureSensitivity === group) ?? null;
+    return { group, feeling, detail: feeling ? rowDetail(home, feeling, label) : null };
+  });
+  const present = rows.flatMap((row) => (row.feeling && row.detail ? [{ ...row, detail: row.detail }] : []));
+  const same = (key: keyof RowDetail, pool: typeof present) =>
+    pool.length > 0 && pool.every((row) => row.detail[key] === pool[0].detail[key]) ? pool[0].detail[key] : null;
+  const unshifted = present.filter((row) => personalShift(home, row.feeling) === 0);
+  const common = {
+    source: same('source', unshifted),
+    humidity: same('humidity', present),
+    wind: same('wind', present),
+  };
+  const commonText = [common.source, common.humidity, common.wind].filter(Boolean).join(' · ');
+
   return (
-    <View
-      style={[styles.group, highlighted && { borderColor: GROUP_COLOR[group], borderWidth: 2 }]}
-      testID={`group-${group}`}
-      accessibilityState={{ selected: highlighted }}
-    >
-      <AppText variant="caption" tone="secondary">
-        {highlighted ? `나 · ${SENSITIVITY_LABEL[group]}` : SENSITIVITY_LABEL[group]}
-      </AppText>
-      <AppText variant="heading">{feeling ? label(feeling.temperatureTag) : '정보 없음'}</AppText>
-      {extra ? <AppText variant="caption">{extra}</AppText> : null}
-      {feeling ? (
-        <AppText variant="caption" tone="secondary">
-          {shift !== 0 ? personalShiftText(shift) : SOURCE_TEXT[feeling.source]}
+    <View style={styles.groups}>
+      {rows.map(({ group, feeling, detail }) => {
+        const highlighted = group === mine;
+        const name = highlighted ? `나 · ${SENSITIVITY_LABEL[group]}` : SENSITIVITY_LABEL[group];
+        const tag = feeling ? (label(feeling.temperatureTag) ?? feeling.temperatureTag) : '정보 없음';
+        const shifted = feeling ? personalShift(home, feeling) !== 0 : false;
+        const own = detail
+          ? [
+              shifted || common.source === null ? detail.source : '',
+              common.humidity === null ? detail.humidity : '',
+              common.wind === null ? detail.wind : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : '';
+        return (
+          <View
+            key={group}
+            accessible
+            accessibilityLabel={[name, tag, own, feeling ? commonText : ''].filter(Boolean).join(', ')}
+            accessibilityState={{ selected: highlighted }}
+            style={[styles.group, highlighted && styles.groupMine]}
+            testID={`group-${group}`}
+          >
+            <View style={styles.groupMain}>
+              <AppText tone="secondary" style={[styles.groupName, highlighted && styles.groupNameMine]}>
+                {name}
+              </AppText>
+              <AppText variant="title" style={styles.groupTag}>
+                {tag}
+              </AppText>
+            </View>
+            {own ? (
+              <AppText variant="caption" tone="secondary" testID={`group-${group}-detail`}>
+                {own}
+              </AppText>
+            ) : null}
+          </View>
+        );
+      })}
+      {commonText ? (
+        <AppText variant="caption" tone="secondary" style={styles.groupsCommon} testID="groups-common">
+          {commonText}
         </AppText>
       ) : null}
     </View>
@@ -577,19 +618,32 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   yesterdayText: { fontWeight: '700', color: colors.primaryText },
-  groups: { flexDirection: 'row', gap: spacing.sm },
+  groups: { gap: spacing.sm },
   // 44×44 터치 영역
   groupsToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.xs, minHeight: 44, minWidth: 44 },
   groupsToggleText: { fontWeight: '700' },
   group: {
-    flex: 1,
     gap: spacing.xs,
-    padding: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     borderRadius: radii.md,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
+  groupMine: { borderColor: colors.primary },
+  // 좁은 폰·큰 글씨에서는 체감이 다음 줄로 내려간다
+  groupMain: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: spacing.sm,
+  },
+  groupName: { flexShrink: 1 },
+  groupNameMine: { color: colors.primary, fontWeight: '700' },
+  groupTag: { flexShrink: 1, marginLeft: 'auto', textAlign: 'right' },
+  groupsCommon: { textAlign: 'center' },
   chipsBox: { gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {

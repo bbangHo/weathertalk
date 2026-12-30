@@ -5,7 +5,7 @@ import type { HomeView } from '@/home/types';
 
 import { createDemoServer, DEMO_CURRENT_ID } from '../demoServer';
 
-function demoApi() {
+function demoApi(now?: number) {
   let tokens = {
     accessToken: 'demo-access',
     accessTokenExpiresAt: '',
@@ -17,7 +17,7 @@ function demoApi() {
     session: { getTokens: () => tokens, saveTokens: async (next) => void (tokens = next), expire: async () => {} },
     getDeviceCredential: async () => null,
     events: createApiEvents(),
-    fetchFn: createDemoServer().fetch,
+    fetchFn: createDemoServer(now).fetch,
   });
 }
 
@@ -44,6 +44,13 @@ describe('데모 가짜 서버', () => {
       expect(group.source).toBe(group.temperatureSensitivity === mine ? 'FEELING_MAPPING' : 'NEIGHBORHOOD_FEELING');
     }
     expect(home.divergence.data!.axes.some((axis) => axis.badge)).toBe(true);
+  });
+
+  it('스토어 캡처 시각(12/30 14:10)의 체질별 값은 위에서 아래로 덜 추움 → 더 추움이고 옷차림도 내 줄을 따른다', async () => {
+    const home = await demoApi(Date.parse('2026-12-30T14:10:00+09:00')).get<HomeView>('/api/v1/home');
+    expect(home.sensitivityFeelings.data!.groups.map((g) => g.temperatureTag)).toEqual(['JUST_RIGHT', 'COLD', 'VERY_COLD']);
+    expect(home.personal.highlightedGroup).toBe('NORMAL');
+    expect(home.outfit.data!.temperatureLevel).toBe(2);
   });
 
   it('피드는 페이지로 나뉘고, 쓰기는 메모리에만 반영된다', async () => {
