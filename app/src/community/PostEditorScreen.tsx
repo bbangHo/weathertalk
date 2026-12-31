@@ -63,13 +63,14 @@ function errorText(error: unknown, fallback: string): string {
   return isApiError(error) && error.detail ? error.detail : fallback;
 }
 
-export type PostEditorProps = { postId?: string; feelingRecordId?: string };
+/** text: 새 글에 미리 채울 첫 문장. 남겨 둔 초안이 있으면 초안이 우선한다 */
+export type PostEditorProps = { postId?: string; feelingRecordId?: string; text?: string };
 
-export function PostEditorScreen({ postId, feelingRecordId: paramRecordId }: PostEditorProps) {
+export function PostEditorScreen({ postId, feelingRecordId: paramRecordId, text }: PostEditorProps) {
   if (postId) {
     return <EditLoader postId={postId} />;
   }
-  return <Editor mode={{ kind: 'new', paramRecordId: paramRecordId ?? null }} />;
+  return <Editor mode={{ kind: 'new', paramRecordId: paramRecordId ?? null }} initialText={text} />;
 }
 
 function EditLoader({ postId }: { postId: string }) {
@@ -97,7 +98,7 @@ function EditLoader({ postId }: { postId: string }) {
 
 type Mode = { kind: 'new'; paramRecordId: string | null } | { kind: 'edit'; post: PostSummary };
 
-function Editor({ mode }: { mode: Mode }) {
+function Editor({ mode, initialText }: { mode: Mode; initialText?: string }) {
   const queryClient = useQueryClient();
   const navigation = useNavigation();
   const viewing = useViewingState();
@@ -107,7 +108,7 @@ function Editor({ mode }: { mode: Mode }) {
   const isEdit = mode.kind === 'edit';
   const editPost = mode.kind === 'edit' ? mode.post : null;
 
-  const [body, setBody] = useState(editPost?.body ?? '');
+  const [body, setBody] = useState(editPost?.body ?? initialText ?? '');
   const [images, setImages] = useState<EditorImage[]>(
     editPost
       ? editPost.images.map((image) => ({
@@ -505,7 +506,7 @@ function Editor({ mode }: { mode: Mode }) {
             <View style={styles.attached}>
               <Ionicons name="thermometer-outline" size={20} color={colors.primaryText} />
               <View style={styles.attachedBody}>
-                <AppText variant="caption" style={styles.attachedText}>
+                <AppText variant="captionStrong" style={styles.attachedText}>
                   {detach ? '체감 기록을 떼고 저장해요' : '체감 기록을 함께 올려요'}
                 </AppText>
                 {detach ? null : <AttachedFeelingView record={attached} />}
@@ -527,7 +528,7 @@ function Editor({ mode }: { mode: Mode }) {
           <View style={styles.attached}>
             <Ionicons name="thermometer-outline" size={20} color={colors.primaryText} />
             <AppText
-              variant="caption"
+              variant="captionStrong"
               style={[styles.attachedBody, styles.attachedText]}
               testID="editor-feeling-attached"
             >
@@ -592,5 +593,5 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   attachedBody: { flex: 1, gap: spacing.xs },
-  attachedText: { color: colors.primaryText, fontWeight: '700' },
+  attachedText: { color: colors.primaryText },
 });

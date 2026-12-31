@@ -9,7 +9,7 @@ import { AppText, Button, SkyBackground } from '@/components/ui';
 import { LOCATION_VIEW_HINT, LOCATION_VIEW_TITLE, viewCurrentLocation } from '@/location/viewLocation';
 import { viewingStore } from '@/neighborhood/viewingStore';
 import { routes } from '@/navigation/routes';
-import { BUBBLE_TAIL_RADIUS, colors, radii, shadows, spacing } from '@/theme';
+import { BUBBLE_TAIL_RADIUS, colors, radii, shadows, sizes, spacing } from '@/theme';
 
 export function WelcomeScreen() {
   const [message, setMessage] = useState<string | null>(null);
@@ -41,7 +41,7 @@ export function WelcomeScreen() {
             <Ionicons name="sunny" size={56} color={colors.weatherSun} />
             <View style={styles.artBubble}>
               <Ionicons name="people-outline" size={16} color={colors.primaryText} />
-              <AppText variant="caption" style={styles.artText}>
+              <AppText variant="captionStrong" style={styles.artText}>
                 나 같은 사람은 조금 추워요
               </AppText>
             </View>
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     ...shadows.card,
   },
   // 하늘 그라데이션 위 파랑 글자는 primaryText(4.5:1)
-  artText: { color: colors.primaryText, fontWeight: '700' },
+  artText: { color: colors.primaryText },
   features: {
     backgroundColor: colors.glass,
     borderWidth: 1,
@@ -145,8 +145,8 @@ const styles = StyleSheet.create({
   feature: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
   featureDivider: { borderTopWidth: 1, borderTopColor: colors.border },
   featureIcon: {
-    width: 36,
-    height: 36,
+    width: sizes.avatar,
+    height: sizes.avatar,
     borderRadius: radii.md,
     alignItems: 'center',
     justifyContent: 'center',

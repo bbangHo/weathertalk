@@ -23,7 +23,7 @@ import { getAppParams } from '@/config/appParams';
 import { LOCATION_VIEW_HINT, LOCATION_VIEW_TITLE, viewCurrentLocation } from '@/location/viewLocation';
 import { routes } from '@/navigation/routes';
 import { useCloseOnBack } from '@/platform/useCloseOnBack';
-import { colors, radii, shadows, spacing } from '@/theme';
+import { colors, radii, shadows, sizes, spacing } from '@/theme';
 
 import { useInterestNeighborhoods, useNeighborhoodDetail } from './hooks';
 import { type NeighborhoodSummary, normalizeAlias } from './types';
@@ -90,7 +90,7 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
         </View>
       ) : null}
 
-      <AppText variant="caption" tone="secondary" style={styles.sectionTitle}>
+      <AppText variant="captionStrong" tone="secondary" style={styles.sectionTitle}>
         내 동네
       </AppText>
       <MyNeighborhoodRow
@@ -104,14 +104,14 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
       {mode === 'switch' ? (
         <>
           <Button title={LOCATION_VIEW_TITLE} variant="secondary" onPress={locate} testID="switch-locate" />
-          <AppText variant="caption" tone="secondary" style={styles.sectionTitle}>
+          <AppText variant="captionStrong" tone="secondary" style={styles.sectionTitle}>
             {LOCATION_VIEW_HINT}
           </AppText>
         </>
       ) : null}
 
       <View style={styles.sectionHeader}>
-        <AppText variant="caption" tone="secondary" style={styles.sectionTitle}>
+        <AppText variant="captionStrong" tone="secondary" style={styles.sectionTitle}>
           {mode === 'manage' ? `관심 동네 ${list.length} / ${interests.max}` : `관심 동네 ${list.length}`}
         </AppText>
         {mode === 'manage' && list.length > 0 ? (
@@ -161,7 +161,7 @@ export function NeighborhoodSwitchScreen({ mode = 'switch' }: { mode?: Neighborh
         </View>
       )}
       {editing && list.length > 0 ? (
-        <AppText variant="caption" tone="secondary" style={styles.sectionTitle}>
+        <AppText variant="captionStrong" tone="secondary" style={styles.sectionTitle}>
           끌어서 순서를 바꿔요. 왼쪽으로 밀면 지울 수 있어요.
         </AppText>
       ) : null}
@@ -543,7 +543,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.md },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.sm },
-  sectionTitle: { fontWeight: '700', paddingHorizontal: spacing.sm },
+  sectionTitle: { paddingHorizontal: spacing.sm },
   // A′: 흰 판 줄, 왼쪽 아이콘 칸, 보는 동네는 오른쪽 체크
   row: {
     backgroundColor: colors.surface,
@@ -553,7 +553,7 @@ const styles = StyleSheet.create({
   },
   rowViewing: {},
   flex: { flex: 1 },
-  grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: radii.pill, backgroundColor: colors.textDisabled },
+  grabber: { alignSelf: 'center', width: sizes.handle, height: 4, borderRadius: radii.pill, backgroundColor: colors.textDisabled },
   titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
   editText: { color: colors.primaryText },
   // 관심 동네 묶음: 흰 판 하나에 줄을 잇고, 구분선은 아이콘 오른쪽부터
@@ -562,7 +562,7 @@ const styles = StyleSheet.create({
   interestDivider: { borderTopWidth: 1, borderTopColor: colors.border },
   interestBody: { backgroundColor: colors.surface, padding: spacing.lg },
   lifted: { zIndex: 1, ...shadows.tabBar },
-  handle: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  handle: { width: sizes.touch, height: sizes.touch, alignItems: 'center', justifyContent: 'center' },
   delete: {
     position: 'absolute',
     top: 0,
@@ -577,7 +577,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
-    minHeight: 54,
+    minHeight: sizes.button,
     borderRadius: radii.button,
     backgroundColor: colors.primarySoft,
   },
@@ -621,8 +621,8 @@ const styles = StyleSheet.create({
   aliasInput: { flex: 1, paddingVertical: spacing.md, fontSize: 16, color: colors.textPrimary },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   iconTile: {
-    width: 36,
-    height: 36,
+    width: sizes.avatar,
+    height: sizes.avatar,
     borderRadius: radii.md,
     alignItems: 'center',
     justifyContent: 'center',

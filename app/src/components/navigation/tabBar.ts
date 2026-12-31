@@ -5,11 +5,11 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { useWideLayout } from '@/platform/wideLayout';
 
-import { colors, shadows, typography } from '@/theme';
+import { colors, radii, shadows, sizes, spacing, typography } from '@/theme';
 
 export const TAB_ICON_SIZE = 24;
 
-const TAB_BAR_HEIGHT = 64;
+const TAB_BAR_HEIGHT = sizes.tabBar;
 /** 탭바 아래 여백(안전 영역 위) */
 export const TAB_BAR_GAP = 12;
 
@@ -28,12 +28,12 @@ export const TAB_LABEL_MAX_SCALE = 1.3;
 export const floatingTabBarStyle: ViewStyle = {
   // 화면 위에 띄워 내용이 뒤로 지나가게 한다. 화면은 useTabBarSpace만큼 아래를 비운다
   position: 'absolute',
-  marginHorizontal: 20,
+  marginHorizontal: spacing.card,
   height: TAB_BAR_HEIGHT,
-  paddingTop: 4,
-  paddingBottom: 4,
-  paddingHorizontal: 8,
-  borderRadius: 999,
+  paddingTop: spacing.xs,
+  paddingBottom: spacing.xs,
+  paddingHorizontal: spacing.sm,
+  borderRadius: radii.pill,
   borderTopWidth: 1,
   borderWidth: 1,
   borderColor: colors.glassEdge,
@@ -42,4 +42,4 @@ export const floatingTabBarStyle: ViewStyle = {
 };
 
 /** 탭 한 칸: 고른 탭은 연한 파랑 알약 바탕(tabBarActiveBackgroundColor)이 보이게 둥글게 */
-export const tabItemStyle: ViewStyle = { borderRadius: 999, marginHorizontal: 4, overflow: 'hidden' };
+export const tabItemStyle: ViewStyle = { borderRadius: radii.pill, marginHorizontal: spacing.xs, overflow: 'hidden' };

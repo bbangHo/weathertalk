@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
 import { createTagLabeler, useFeelingTags } from '@/feeling/labels';
-import { BUBBLE_TAIL_RADIUS, colors, radii, shadows, spacing } from '@/theme';
+import { BUBBLE_TAIL_RADIUS, colors, radii, shadows, sizes, spacing } from '@/theme';
 
 import { kstDateTimeText, relativeTimeText, sensitivityText } from '../format';
 import type { AttachedFeelingRecord, PostImage, PostSummary } from '../types';
@@ -61,7 +61,7 @@ export function AttachedFeelingView({ record }: { record: AttachedFeelingRecord 
         <AppText variant="caption" tone="secondary">
           {`체감 기록 · ${sensitivityText(record.temperatureSensitivity)} · ${kstDateTimeText(record.recordedAt)}`}
         </AppText>
-        <AppText style={styles.feelingParts}>{parts.join(' · ')}</AppText>
+        <AppText variant="bodyStrong" style={styles.feelingParts}>{parts.join(' · ')}</AppText>
       </View>
     </View>
   );
@@ -83,7 +83,7 @@ export function LikeButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={liked ? '좋아요 취소' : '좋아요'}
+      accessibilityLabel={liked ? '도움 됐어요 취소' : '도움 됐어요'}
       accessibilityState={{ selected: liked, disabled: pending || post.mine === true }}
       disabled={pending}
       onPress={onPress}
@@ -101,6 +101,9 @@ export function LikeButton({
       ) : (
         <AppText tone={liked ? 'danger' : 'secondary'}>{liked ? '♥' : '♡'}</AppText>
       )}
+      <AppText variant="caption" tone="secondary">
+        도움 됐어요
+      </AppText>
       <AppText variant="caption" tone="secondary" testID={`like-count-${post.postId}`}>
         {String(post.likeCount)}
       </AppText>
@@ -234,8 +237,8 @@ const styles = StyleSheet.create({
   noImage: { alignItems: 'center', justifyContent: 'center', padding: spacing.xs },
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   avatar: {
-    width: 36,
-    height: 36,
+    width: sizes.avatar,
+    height: sizes.avatar,
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -253,7 +256,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   feelingText: { flex: 1 },
-  feelingParts: { color: colors.primaryText, fontWeight: '700' },
+  feelingParts: { color: colors.primaryText },
   counts: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   like: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
 });

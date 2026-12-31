@@ -77,6 +77,9 @@ function openGroups() {
   fireEvent.press(screen.getByTestId('feelings-groups-toggle'));
 }
 
+/** 진행 막대의 기록 수 조회(GET)는 빼고 본다 */
+const writes = <T extends { method: string }>(calls: T[]) => calls.filter((call) => call.method !== 'GET');
+
 describe('내 기록 반영 표시 (04 FR-FEL-14)', () => {
   const adjusted = (personalOffset: number | undefined) =>
     withFeelings({ personal: { highlightedGroup: 'NORMAL', basisGroup: 'NORMAL', selectionSuggested: false, personalOffset } });
@@ -84,7 +87,7 @@ describe('내 기록 반영 표시 (04 FR-FEL-14)', () => {
   it('personalOffset이 없거나 0이면(옛 서버) 지금 문구 그대로다', () => {
     for (const offset of [undefined, 0]) {
       renderHome(adjusted(offset));
-      expect(screen.getByText('나 같은 사람은')).toBeTruthy();
+      expect(screen.getByText(/^나 같은 사람은 /)).toBeTruthy();
       expect(screen.getByTestId('neighbors-summary-source').props.children).toBe('비슷한 날씨의 기록 · 이 동네 기록이 아직 적어요');
       expect(screen.getByText('보통 기준')).toBeTruthy();
       openGroups();
@@ -95,8 +98,8 @@ describe('내 기록 반영 표시 (04 FR-FEL-14)', () => {
 
   it('−1이면 내 그룹 말풍선·카드·옷차림 기준에 "한 단계 춥게"를 보여준다. 다른 그룹은 그대로다', () => {
     renderHome(adjusted(-1));
-    expect(screen.getByText('내 기록에 맞추면')).toBeTruthy();
-    expect(screen.queryByText('나 같은 사람은')).toBeNull();
+    expect(screen.getByText(/^내 기록에 맞추면 /)).toBeTruthy();
+    expect(screen.queryByText(/^나 같은 사람은 /)).toBeNull();
     expect(screen.getByTestId('neighbors-summary-source').props.children).toBe('내 기록 반영 · 한 단계 춥게');
     expect(screen.queryByText(/이 동네 기록이 아직 적어요/)).toBeNull();
     expect(screen.getByText('보통 기준 · 내 기록 반영 · 한 단계 춥게')).toBeTruthy();
@@ -117,7 +120,7 @@ describe('내 기록 반영 표시 (04 FR-FEL-14)', () => {
         personal: { highlightedGroup: 'HEAT_SENSITIVE', basisGroup: 'HEAT_SENSITIVE', selectionSuggested: false, personalOffset: -1 },
       }),
     );
-    expect(screen.getByText('나 같은 사람은')).toBeTruthy();
+    expect(screen.getByText(/^나 같은 사람은 /)).toBeTruthy();
     expect(screen.queryByText(/내 기록 반영/)).toBeNull();
   });
 });
@@ -407,7 +410,7 @@ describe('민감도 보정 제안 카드 (회원)', () => {
     fireEvent.press(screen.getByTestId('calibration-accept'));
 
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.me.profile() }));
-    expect(calls.map(pathOf)).toEqual(['/api/v1/members/me/calibration-offers/o1/accept']);
+    expect(writes(calls).map(pathOf)).toEqual(['/api/v1/members/me/calibration-offers/o1/accept']);
   });
 
   it('직접 고르기는 온도 민감도 변경(DIRECT)', async () => {
@@ -418,10 +421,10 @@ describe('민감도 보정 제안 카드 (회원)', () => {
     fireEvent.press(screen.getByText('직접 고르기'));
     fireEvent.press(screen.getByTestId('sensitivity-change-HEAT_SENSITIVE'));
 
-    await waitFor(() => expect(calls).toHaveLength(1));
-    expect(pathOf(calls[0])).toBe('/api/v1/members/me/temperature-sensitivity');
-    expect(calls[0].method).toBe('PUT');
-    expect(calls[0].body).toEqual({ temperatureSensitivity: 'HEAT_SENSITIVE', source: 'DIRECT' });
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(pathOf(writes(calls)[0])).toBe('/api/v1/members/me/temperature-sensitivity');
+    expect(writes(calls)[0].method).toBe('PUT');
+    expect(writes(calls)[0].body).toEqual({ temperatureSensitivity: 'HEAT_SENSITIVE', source: 'DIRECT' });
   });
 
   it('비회원·제안 없음이면 카드가 없다', () => {

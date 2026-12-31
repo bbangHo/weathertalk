@@ -10,7 +10,7 @@ import { useNeighborhoodDetail } from '@/neighborhood/hooks';
 import { useViewingState } from '@/neighborhood/viewingStore';
 import { useCloseOnBack } from '@/platform/useCloseOnBack';
 import { routes } from '@/navigation/routes';
-import { colors, radii, spacing } from '@/theme';
+import { colors, radii, sizes, spacing, typography } from '@/theme';
 
 import { TAB_ICON_SIZE, TAB_LABEL_MAX_SCALE, tabLabelStyle } from './tabBar';
 
@@ -138,11 +138,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
-    height: 44,
+    height: sizes.touch,
     borderRadius: radii.md,
     backgroundColor: colors.primary,
   },
-  wideLabel: { color: colors.onPrimary, fontSize: 15, fontWeight: '700' },
+  wideLabel: { ...typography.button, color: colors.onPrimary },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   modalRootWide: { justifyContent: 'center', alignItems: 'center' },
   backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.scrim },
@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
   sheetWide: { width: 440, borderRadius: radii.lg, paddingTop: spacing.lg, paddingBottom: spacing.lg },
   handle: {
     alignSelf: 'center',
-    width: 36,
+    width: sizes.handle,
     height: 4,
     borderRadius: radii.pill,
     backgroundColor: colors.textDisabled,

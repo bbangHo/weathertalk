@@ -45,7 +45,7 @@ export function needsCurrentNeighborhood(kind: PendingKind): boolean {
 }
 
 export const NOT_CURRENT_NOTICE = '내 동네에서만 남길 수 있어요';
-export const LIKE_FAILED_NOTICE = '좋아요를 반영하지 못했어요. 다시 눌러 주세요.';
+export const LIKE_FAILED_NOTICE = '도움 됐어요를 반영하지 못했어요. 다시 눌러 주세요.';
 
 export const pendingActionStore = {
   async save(action: PendingAction, now: Date = new Date()): Promise<void> {

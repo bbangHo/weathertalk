@@ -25,7 +25,7 @@ import { useCloseOnBack } from '@/platform/useCloseOnBack';
 import { useWideLayout } from '@/platform/wideLayout';
 import { queryKeys } from '@/query/queryKeys';
 import { useSession } from '@/session/useSession';
-import { colors, radii, spacing } from '@/theme';
+import { colors, radii, sizes, spacing } from '@/theme';
 
 import { createComment, createReply, deleteAsAdmin, deleteComment, deletePost, fetchComments, fetchPost } from './api';
 import { AttachedFeelingView, AuthorLine, LikeButton, PostImageView } from './components/PostParts';
@@ -185,7 +185,7 @@ export function PostDetailScreen({
     ]);
 
   const confirmDeletePost = () =>
-    Alert.alert('글을 지울까요?', '댓글과 좋아요도 함께 지워져요.', [
+    Alert.alert('글을 지울까요?', '댓글과 도움 표시도 함께 지워져요.', [
       { text: '취소', style: 'cancel' },
       {
         text: '삭제',
@@ -310,7 +310,7 @@ export function PostDetailScreen({
           testID="comments-section"
         >
           <AppText
-            variant="caption"
+            variant="captionStrong"
             tone="secondary"
             style={styles.commentsTitle}
           >{`댓글 ${post.commentCount}`}</AppText>
@@ -586,7 +586,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   comments: { gap: spacing.sm, marginTop: spacing.sm },
-  commentsTitle: { fontWeight: '700', paddingHorizontal: spacing.sm },
+  commentsTitle: { paddingHorizontal: spacing.sm },
   commentsCard: {
     backgroundColor: colors.surface,
     borderRadius: radii.lg,
@@ -610,7 +610,7 @@ const styles = StyleSheet.create({
   composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
   input: {
     flex: 1,
-    minHeight: 44,
+    minHeight: sizes.touch,
     maxHeight: 120,
     // A′: 테두리 없는 회색 알약 입력칸
     backgroundColor: colors.surfaceMuted,
@@ -620,8 +620,8 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   send: {
-    width: 44,
-    height: 44,
+    width: sizes.touch,
+    height: sizes.touch,
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',

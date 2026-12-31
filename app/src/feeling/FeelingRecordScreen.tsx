@@ -22,6 +22,7 @@ import {
   Toggle,
   withDirection,
 } from '@/components/ui';
+import { useSession } from '@/session/useSession';
 import type { HomeView } from '@/home/types';
 import { useNeighborhoodDetail } from '@/neighborhood/hooks';
 import { PickMine } from '@/neighborhood/PickMine';
@@ -30,10 +31,11 @@ import { routes } from '@/navigation/routes';
 import { type PendingPayloads, useRestoredAction } from '@/pending/pendingAction';
 import { writeGate } from '@/pending/writeGate';
 import { queryKeys } from '@/query/queryKeys';
-import { colors, radii, spacing } from '@/theme';
+import { colors, radii, sizes, spacing, temperatureTints } from '@/theme';
 
 import { postFeelingRecord } from './api';
 import { useFeelingTags } from './labels';
+import { RECORDS_NEEDED, useRecordProgress } from './RecordProgress';
 import type { FeelingRecordResult, HumidityTagName, TagDefinition, TemperatureTagName, WindTagName } from './types';
 
 type Selection = PendingPayloads['feelingRecord'];
@@ -71,6 +73,10 @@ export function FeelingRecordScreen() {
   const currentId = viewing.current?.neighborhoodId ?? null;
   const currentName = useNeighborhoodDetail(currentId);
   const hasRecent = useHasRecentRecord(currentId);
+  const progress = useRecordProgress(useSession().status === 'member');
+  // 습도·바람은 접어 둔다. 복원한 선택이 있으면 펼친다.
+  const [showMore, setShowMore] = useState(false);
+  const more = showMore || selection.humidity !== null || selection.wind !== null;
 
   useRestoredAction('feelingRecord', ({ action, notice: restoredNotice }) => {
     setSelection(action.payload);
@@ -191,22 +197,38 @@ export function FeelingRecordScreen() {
               tiles
               testPrefix="temperature"
             />
-            <TagGroup
-              title="습도"
-              tags={tags.data.humidity}
-              selected={selection.humidity}
-              onSelect={(tagName) => select({ humidity: tagName as HumidityTagName | null })}
-              optional
-              testPrefix="humidity"
-            />
-            <TagGroup
-              title="바람"
-              tags={tags.data.wind}
-              selected={selection.wind}
-              onSelect={(tagName) => select({ wind: tagName as WindTagName | null })}
-              optional
-              testPrefix="wind"
-            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: more }}
+              onPress={() => setShowMore((value) => !value)}
+              style={styles.more}
+              testID="record-more"
+            >
+              <AppText variant="bodyStrong" tone="secondary" style={styles.moreText}>
+                습도 · 바람 더하기 (안 골라도 돼요)
+              </AppText>
+              <Ionicons name={more ? 'remove' : 'add'} size={20} color={colors.textSecondary} />
+            </Pressable>
+            {more ? (
+              <>
+              <TagGroup
+                title="습도"
+                tags={tags.data.humidity}
+                selected={selection.humidity}
+                onSelect={(tagName) => select({ humidity: tagName as HumidityTagName | null })}
+                optional
+                testPrefix="humidity"
+              />
+              <TagGroup
+                title="바람"
+                tags={tags.data.wind}
+                selected={selection.wind}
+                onSelect={(tagName) => select({ wind: tagName as WindTagName | null })}
+                optional
+                testPrefix="wind"
+              />
+              </>
+            ) : null}
             <View style={[styles.card, styles.toggleCard]}>
               <View style={styles.flex}>
                 <AppText>글로도 남기기</AppText>
@@ -231,9 +253,14 @@ export function FeelingRecordScreen() {
         ) : null}
         {needsMine ? <PickMine /> : null}
       </ScrollView>
-      <BottomBar>
+      <BottomBar surface>
+        {progress !== null && !hasRecent ? (
+          <AppText variant="captionStrong" style={styles.progress} testID="record-progress-line">
+            {`이번이 ${RECORDS_NEEDED}번 중 ${progress + 1}번째 기록이에요`}
+          </AppText>
+        ) : null}
         <Button
-          title={error ? '다시 시도' : picked ? `${withDirection(picked)} 기록하기` : '기록하기'}
+          title={error ? '다시 시도' : picked ? `${withDirection(picked)} 기록하기` : '온도를 골라 주세요'}
           disabled={!selection.temperature}
           onPress={save}
           testID="record-save"
@@ -262,66 +289,101 @@ function TagGroup({
   testPrefix: string;
 }) {
   const ordered = [...tags].sort((a, b) => a.level - b.level);
+  const option = (tag: TagDefinition, tint?: string) => {
+    const active = tag.name === selected;
+    return (
+      <Pressable
+        key={tag.name}
+        accessibilityRole="radio"
+        accessibilityState={{ selected: active }}
+        // 선택 항목은 다시 누르면 고르지 않은 상태로 돌린다.
+        onPress={() => onSelect(active && optional ? null : tag.name)}
+        style={[tiles ? styles.tile : styles.tag, tint ? { backgroundColor: tint } : null, active && styles.tagActive]}
+        testID={`${testPrefix}-${tag.name}`}
+      >
+        <AppText
+          variant={tiles ? (active ? 'captionStrong' : 'caption') : active ? 'bodyStrong' : 'body'}
+          tone={active ? 'onPrimary' : undefined}
+          style={tiles && styles.tileText}
+        >
+          {tag.label}
+        </AppText>
+      </Pressable>
+    );
+  };
   return (
     <View style={styles.card}>
       <View style={styles.cardHead}>
         <AppText variant="heading">{title}</AppText>
-        <AppText variant="caption" style={optional ? styles.optional : styles.required}>
+        <AppText variant={optional ? 'caption' : 'captionStrong'} style={optional ? styles.optional : styles.required}>
           {optional ? '선택' : '필수'}
         </AppText>
       </View>
-      <View style={styles.tags}>
-        {ordered.map((tag) => {
-          const active = tag.name === selected;
-          return (
-            <Pressable
-              key={tag.name}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: active }}
-              // 선택 항목은 다시 누르면 고르지 않은 상태로 돌린다.
-              onPress={() => onSelect(active && optional ? null : tag.name)}
-              style={[tiles ? styles.tile : styles.tag, active && styles.tagActive]}
-              testID={`${testPrefix}-${tag.name}`}
-            >
-              <AppText
-                variant={tiles ? 'caption' : 'body'}
-                tone={active ? 'onPrimary' : 'primary'}
-                style={[tiles && styles.tileText, active && styles.tagTextActive]}
-              >
-                {tag.label}
+      {tiles ? (
+        TEMPERATURE_GROUPS.map((group) => (
+          <View key={group.key} style={styles.group}>
+            {group.label ? (
+              <AppText variant="captionStrong" style={[{ color: group.color }]}>
+                {group.label}
               </AppText>
-            </Pressable>
-          );
-        })}
-      </View>
+            ) : null}
+            <View style={styles.tags}>
+              {ordered.filter((tag) => group.has(tag.level)).map((tag) => option(tag, temperatureTints[tag.level]))}
+            </View>
+          </View>
+        ))
+      ) : (
+        <View style={styles.tags}>{ordered.map((tag) => option(tag))}</View>
+      )}
     </View>
   );
 }
 
+// 온도 7단계를 추워요(1~3)·딱 좋음(4)·더워요(5~7)로 묶는다. 옅은 색은 방향만 알리고 어느 답도 미리 고르지 않는다.
+const TEMPERATURE_GROUPS = [
+  {
+    key: 'cold',
+    label: '추워요',
+    color: colors.primaryText,
+    has: (level: number) => level < 4,
+  },
+  { key: 'right', label: null, color: colors.textSecondary, has: (level: number) => level === 4 },
+  {
+    key: 'hot',
+    label: '더워요',
+    color: colors.warningText,
+    has: (level: number) => level > 4,
+  },
+];
+
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
+  root: { flex: 1, backgroundColor: colors.surface },
   content: { padding: spacing.lg, paddingBottom: BOTTOM_BAR_SPACE, gap: spacing.md },
   flex: { flex: 1 },
   block: { gap: spacing.sm },
   where: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   whereText: { flex: 1, color: colors.primaryText },
   // A′: 축마다 흰 카드, 안에는 테두리 없는 회색 칩(고르면 파랑)
-  card: { backgroundColor: colors.surface, borderRadius: radii.lg, padding: spacing.card, gap: spacing.md },
+  card: { backgroundColor: colors.surfaceSoft, borderRadius: radii.lg, padding: spacing.card, gap: spacing.md },
+  group: { gap: spacing.sm },
+  more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: sizes.touch, paddingHorizontal: spacing.card },
+  moreText: { flex: 1 },
+  progress: { color: colors.primaryText, textAlign: 'center' },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  required: { color: colors.primaryText, fontWeight: '700' },
+  required: { color: colors.primaryText },
   optional: { color: colors.textSecondary },
   toggleCard: { flexDirection: 'row', alignItems: 'center' },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tag: {
-    minHeight: 44,
+    minHeight: sizes.touch,
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
     borderRadius: radii.pill,
     backgroundColor: colors.surfaceMuted,
   },
-  // 온도 칸: 한 줄에 4칸씩 고르게
+  // 온도 칸: 묶음마다 한 줄에 고르게
   tile: {
-    flexBasis: '22%',
+    flexBasis: '30%',
     flexGrow: 1,
     minHeight: 56,
     alignItems: 'center',
@@ -332,5 +394,4 @@ const styles = StyleSheet.create({
   },
   tileText: { textAlign: 'center' },
   tagActive: { backgroundColor: colors.primary },
-  tagTextActive: { fontWeight: '700' },
 });

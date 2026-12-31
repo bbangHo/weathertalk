@@ -89,6 +89,7 @@ it('서버 태그 정의를 단계 순서로 보여주고, 아무것도 미리 �
   expect(screen.getAllByRole('radio').every((node) => node.props.accessibilityState.selected === false)).toBe(true);
   expect(screen.getByTestId('record-save').props.accessibilityState.disabled).toBe(true);
 
+  fireEvent.press(screen.getByTestId('record-more'));
   fireEvent.press(screen.getByTestId('humidity-DRY'));
   expect(screen.getByTestId('record-save').props.accessibilityState.disabled).toBe(true);
 
@@ -100,6 +101,7 @@ it('비회원은 저장 때 가입 유도 — 고른 태그를 보류 행동으�
   const { calls } = installFetch(() => problem(500, 'X'));
   renderScreen();
   fireEvent.press(screen.getByTestId('temperature-COLD'));
+  fireEvent.press(screen.getByTestId('record-more'));
   fireEvent.press(screen.getByTestId('wind-LIGHT'));
   fireEvent.press(screen.getByTestId('record-save'));
 

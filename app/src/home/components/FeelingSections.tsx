@@ -8,17 +8,18 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { api } from '@/api';
 import { isApiError } from '@/api/errors';
 import { changeTemperatureSensitivity, SENSITIVITY_LABEL, SENSITIVITY_ORDER } from '@/auth/api';
-import { AppText, Button, SectionState } from '@/components/ui';
+import { AppText, Button, SectionState, withObject } from '@/components/ui';
 import { acceptCalibrationOffer, declineCalibrationOffer } from '@/feeling/api';
 import { createTagLabeler, SOURCE_TEXT, type TagLabeler, useFeelingTags } from '@/feeling/labels';
+import { RecordProgressCard, useRecordProgress } from '@/feeling/RecordProgress';
 import type { CalibrationOffer, FeedbackAnswer, SensitivityFeeling } from '@/feeling/types';
 import type { ViewingKind } from '@/neighborhood/viewingStore';
 import { useRestoredAction } from '@/pending/pendingAction';
 import { queryKeys } from '@/query/queryKeys';
 import { generalStore, type TemperatureSensitivity } from '@/storage';
-import { BUBBLE_TAIL_RADIUS, colors, radii, sensitivityColors, spacing, typography } from '@/theme';
+import { colors, radii, sizes, spacing } from '@/theme';
 
-import { kstTimeText } from '../format';
+import { kstTimeText, temperatureText } from '../format';
 import { uiStatus } from '../hourly';
 import type { HomeSection, HomeView, Outfit } from '../types';
 import { NOT_CURRENT_FEEDBACK, useFeelingFeedback } from '../useFeelingFeedback';
@@ -31,7 +32,7 @@ type Retry = () => void | Promise<unknown>;
 // 세 답은 같은 회색 바탕·검정 글자: 색으로 어느 답을 권하지 않는다(정직한 응답을 받기 위한 중립 기본값).
 const ANSWERS: { answer: FeedbackAnswer; label: string }[] = [
   { answer: 'COLDER', label: '더 추워요' },
-  { answer: 'RIGHT', label: '맞아요' },
+  { answer: 'RIGHT', label: '딱 맞아요' },
   { answer: 'HOTTER', label: '더 더워요' },
 ];
 
@@ -103,16 +104,10 @@ export function NeighborsSummaryRow({ home }: { home: HomeView }) {
   const source = shift !== 0 ? personalShiftText(shift) : sourceDetail(feeling);
   return (
     <View accessible accessibilityLabel={`${who} ${tag}, ${source}`} style={styles.summary} testID="neighbors-summary">
-      <View style={[styles.avatar, { backgroundColor: sensitivityColors[group] }]} />
-      <View style={styles.bubble}>
-        <AppText variant="caption" tone="secondary">
-          {who}
-        </AppText>
-        <AppText style={styles.summaryTag}>{tag}</AppText>
-        <AppText variant="caption" tone={shift !== 0 ? 'primary' : 'secondary'} testID="neighbors-summary-source">
-          {source}
-        </AppText>
-      </View>
+      <AppText variant="bodyStrong" style={styles.summaryTag}>{`${who} ${tag}`}</AppText>
+      <AppText variant="caption" tone={shift !== 0 ? 'primary' : 'secondary'} testID="neighbors-summary-source">
+        {source}
+      </AppText>
     </View>
   );
 }
@@ -140,9 +135,25 @@ export function SensitivityFeelingsSection({
 
   const [showGroups, setShowGroups] = useState(false);
 
-  // C+: 나 같은 사람 말풍선 → 나는 어때요? 답 버튼. 체질별 결과는 한 단계 안쪽.
+  // 넛지 시안 v4: 큰 질문 → 이웃 체감 → 답 버튼 → 진행 막대. 체질별 결과는 한 단계 안쪽.
+  const temperature = home.currentWeather.data?.temperature ?? null;
+  const tag = myFeeling ? (TEMPERATURE_PHRASE[myFeeling.temperatureTag] ?? label(myFeeling.temperatureTag) ?? '') : '';
+  const asked = !myFeeling
+    ? ''
+    : personalShift(home, myFeeling) !== 0
+      ? `내 기록에 맞추면 '${tag}'. `
+      : `나 같은 사람은 '${tag}'래요. `;
+  const now = temperature === null ? '지금 날씨' : `지금 ${temperatureText(temperature, 0)}`;
   return (
-    <Card testID="section-sensitivity-feelings">
+    <View style={styles.ask} testID="section-sensitivity-feelings">
+      <AppText
+        variant="display"
+        testID="feedback-question"
+        accessibilityRole="header"
+        accessibilityLabel={`${now}. ${asked}나는 어떻게 느껴요?`}
+      >
+        {`${now},\n나는 어떻게 느껴요?`}
+      </AppText>
       <SectionState status={status} onRetry={onRetry}>
         <View style={styles.meRow}>
           <NeighborsSummaryRow home={home} />
@@ -154,7 +165,7 @@ export function SensitivityFeelingsSection({
             style={styles.groupsToggle}
             testID="feelings-groups-toggle"
           >
-            <AppText variant="caption" tone="secondary" style={styles.groupsToggleText}>
+            <AppText variant="captionStrong" tone="secondary">
               체질별
             </AppText>
             <Ionicons name={showGroups ? 'chevron-up' : 'chevron-forward'} size={16} color={colors.textSecondary} />
@@ -165,10 +176,10 @@ export function SensitivityFeelingsSection({
         ) : null}
         {mine === null && !isMember ? <SensitivityChips /> : null}
         {myFeeling ? (
-          <FeedbackArea home={home} shown={myFeeling} viewingKind={viewingKind} isMember={isMember} label={label} />
+          <FeedbackArea home={home} shown={myFeeling} viewingKind={viewingKind} isMember={isMember} />
         ) : null}
       </SectionState>
-    </Card>
+    </View>
   );
 }
 
@@ -240,7 +251,7 @@ function GroupRows({
             testID={`group-${group}`}
           >
             <View style={styles.groupMain}>
-              <AppText tone="secondary" style={[styles.groupName, highlighted && styles.groupNameMine]}>
+              <AppText variant={highlighted ? 'bodyStrong' : 'body'} tone="secondary" style={[styles.groupName, highlighted && styles.groupNameMine]}>
                 {name}
               </AppText>
               <AppText variant="title" style={styles.groupTag}>
@@ -291,13 +302,11 @@ function FeedbackArea({
   shown,
   viewingKind,
   isMember,
-  label,
 }: {
   home: HomeView;
   shown: SensitivityFeeling;
   viewingKind: ViewingKind;
   isMember: boolean;
-  label: TagLabeler;
 }) {
   const { state, submit } = useFeelingFeedback(shown, home.neighborhood.id);
   const [restoredNotice, setRestoredNotice] = useState<string | null>(null);
@@ -313,20 +322,10 @@ function FeedbackArea({
   const status = home.feedbackStatus;
   const available = viewingKind === 'current' && (!isMember || status?.data?.available !== false);
   const recent = isMember ? (status?.data?.recentRecord ?? null) : null;
+  const progress = useRecordProgress(isMember);
 
   return (
     <View style={styles.feedback} testID="feedback-area">
-      <AppText
-        style={styles.question}
-        testID="feedback-question"
-        accessibilityLabel={
-          personalShift(home, shown) !== 0
-            ? `내 기록에 맞추면 '${TEMPERATURE_PHRASE[shown.temperatureTag] ?? label(shown.temperatureTag) ?? ''}'. 나는 어때요?`
-            : `나 같은 사람은 '${TEMPERATURE_PHRASE[shown.temperatureTag] ?? label(shown.temperatureTag) ?? ''}'래요. 나는 어때요?`
-        }
-      >
-        나는 어때요?
-      </AppText>
       {restoredNotice ? (
         <AppText tone="primary" testID="feedback-restored">
           {restoredNotice}
@@ -368,6 +367,7 @@ function FeedbackArea({
           {state.message}
         </AppText>
       ) : null}
+      {progress !== null ? <RecordProgressCard count={progress} /> : null}
     </View>
   );
 }
@@ -404,12 +404,13 @@ export function OutfitSection({
   const label = useHomeTagLabeler();
   const { outfit, departureOutfit, personal } = home;
   const recommendation = outfit.data;
+  const accessory = recommendation?.outfit.accessories[0];
   const outfitShift = personalShift(
     home,
     home.sensitivityFeelings.data?.groups.find((g) => g.temperatureSensitivity === personal.basisGroup) ?? null,
   );
   return (
-    <Card title="오늘 옷차림" testID="section-outfit">
+    <Card title={accessory ? `오늘은 ${withObject(accessory)} 챙기세요` : '오늘 옷차림'} testID="section-outfit">
       <AppText variant="caption" tone="secondary">
         {personal.selectionSuggested
           ? '보통 기준'
@@ -478,8 +479,10 @@ function OutfitChips({ outfit }: { outfit: Outfit }) {
   return (
     <View style={styles.chips} accessibilityLabel={outfitText(outfit)} testID="outfit-chips">
       {items.map((item) => (
-        <View key={item} style={styles.outfitChip}>
-          <AppText style={styles.outfitChipText}>{item}</AppText>
+        <View key={item} style={[styles.outfitChip, outfit.accessories.includes(item) && styles.outfitChipPick]}>
+          <AppText variant="bodyStrong" style={[outfit.accessories.includes(item) && styles.outfitChipPickText]}>
+            {item}
+          </AppText>
         </View>
       ))}
     </View>
@@ -496,7 +499,7 @@ export function YesterdaySection({ home, onRetry }: { home: HomeView; onRetry: R
   return (
     // C+: 옷차림 카드 아래 한 줄로 붙는다(카드 따로 없음)
     <View style={styles.yesterday} testID="section-yesterday">
-      <AppText variant="caption" tone="secondary" style={styles.groupsToggleText}>
+      <AppText variant="captionStrong" tone="secondary">
         어제와 비교
       </AppText>
       <SectionState
@@ -506,7 +509,7 @@ export function YesterdaySection({ home, onRetry }: { home: HomeView; onRetry: R
         failedMessage={failedText(section)}
         onRetry={onRetry}
       >
-        {comparable ? <AppText style={styles.yesterdayText}>{data!.phrase}</AppText> : null}
+        {comparable ? <AppText variant="bodyStrong" style={styles.yesterdayText}>{data!.phrase}</AppText> : null}
       </SectionState>
     </View>
   );
@@ -590,38 +593,28 @@ export function CalibrationOfferCard({ section }: { section: HomeSection<Calibra
 }
 
 const styles = StyleSheet.create({
-  meRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
-  summary: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
-  avatar: { width: 32, height: 32, borderRadius: radii.pill },
-  // 시안: 연파랑 말풍선, 꼬리(왼쪽 아래)만 좁은 모서리
-  bubble: {
-    flexShrink: 1,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.bubble,
-    borderBottomLeftRadius: BUBBLE_TAIL_RADIUS,
-    backgroundColor: colors.primarySoft,
-  },
-  summaryTag: { ...typography.lead, color: colors.textPrimary },
-  question: { fontWeight: '700' },
+  ask: { gap: spacing.md, paddingHorizontal: spacing.xs, paddingBottom: spacing.sm },
+  meRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  summary: { flex: 1 },
+  summaryTag: { color: colors.primaryText },
   outfitChip: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.surface,
   },
-  outfitChipText: { fontWeight: '700' },
+  outfitChipPick: { backgroundColor: colors.primarySoft },
+  outfitChipPickText: { color: colors.primaryText },
   yesterday: {
     gap: spacing.xs,
     paddingTop: spacing.md,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  yesterdayText: { fontWeight: '700', color: colors.primaryText },
+  yesterdayText: { color: colors.primaryText },
   groups: { gap: spacing.sm },
   // 44×44 터치 영역
-  groupsToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.xs, minHeight: 44, minWidth: 44 },
-  groupsToggleText: { fontWeight: '700' },
+  groupsToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.xs, minHeight: sizes.touch, minWidth: sizes.touch },
   group: {
     gap: spacing.xs,
     paddingHorizontal: spacing.lg,
@@ -641,13 +634,13 @@ const styles = StyleSheet.create({
     columnGap: spacing.sm,
   },
   groupName: { flexShrink: 1 },
-  groupNameMine: { color: colors.primary, fontWeight: '700' },
+  groupNameMine: { color: colors.primary },
   groupTag: { flexShrink: 1, marginLeft: 'auto', textAlign: 'right' },
   groupsCommon: { textAlign: 'center' },
   chipsBox: { gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
-    minHeight: 44,
+    minHeight: sizes.touch,
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
     borderRadius: radii.pill,

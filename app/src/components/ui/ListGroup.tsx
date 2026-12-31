@@ -25,7 +25,7 @@ export function ListGroup({
   return (
     <View style={styles.section} testID={testID}>
       {title ? (
-        <AppText variant="caption" tone="secondary" style={styles.title}>
+        <AppText variant="captionStrong" tone="secondary" style={styles.title}>
           {title}
         </AppText>
       ) : null}
@@ -108,7 +108,7 @@ const ICON_TILE = 36;
 
 const styles = StyleSheet.create({
   section: { gap: spacing.sm },
-  title: { fontWeight: '700', paddingHorizontal: spacing.sm },
+  title: { paddingHorizontal: spacing.sm },
   group: { backgroundColor: colors.surface, borderRadius: radii.lg, overflow: 'hidden' },
   separator: { height: 1, backgroundColor: colors.border, marginLeft: spacing.lg },
   separatorIcon: { marginLeft: spacing.lg + ICON_TILE + spacing.md },

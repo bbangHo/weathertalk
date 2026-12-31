@@ -8,6 +8,6 @@ export const stackScreenOptions = {
   headerShadowVisible: false,
   // A′ 안쪽 화면: 가운데 제목
   headerTitleAlign: 'center',
-  headerTitleStyle: { fontSize: typography.heading.fontSize, fontWeight: '700' },
+  headerTitleStyle: { fontSize: typography.heading.fontSize, fontWeight: typography.heading.fontWeight },
   contentStyle: { backgroundColor: colors.background },
 } as const;

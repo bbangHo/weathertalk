@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, SectionState } from '@/components/ui';
-import { colors, radii, shadows, spacing } from '@/theme';
+import { colors, radii, sizes, spacing } from '@/theme';
 
 import {
   airGradeText,
@@ -94,7 +94,7 @@ function precipitationText(observation: CurrentObservation): string {
 }
 
 /** 날씨 카드 맨 위 하늘 상태(해요체)와 그 색. 강수가 있으면 강수가 먼저다. 색만으로 뜻을 전하지 않게 글자로도 쓴다.
- * 글자색이라 반투명 카드 위 4.5:1 이상인 값만 쓴다(아이콘 색 weatherRain·weatherSnow·weatherMoon은 대비가 모자라다). */
+ * 글자색이라 옅은 회색 카드 위 4.5:1 이상인 값만 쓴다(아이콘 색 weatherRain·weatherSnow·weatherMoon은 대비가 모자라다). */
 export function skyPhrase(observation: Pick<CurrentObservation, 'sky' | 'dayNight' | 'precipitationType'>): {
   text: string;
   color: string;
@@ -150,7 +150,7 @@ function kstToday(now: number = Date.now()): string {
 }
 
 /**
- * A′ 날씨 카드: 하늘 그라데이션 위 흰 반투명 카드. 하늘 상태 → 큰 기온 → 최고·최저 → 요약 줄,
+ * 날씨 카드. 하늘 상태 → 큰 기온 → 최고·최저 → 요약 줄,
  * 그 아래 구분선으로 나눠 '나 같은 사람'(children)과 다음 몇 시간 예보를 둔다.
  * 최고·최저는 중기 예보의 오늘 칸 값 그대로이고, 오늘 칸이 없으면 줄을 그리지 않는다.
  */
@@ -203,29 +203,24 @@ function CurrentWeatherBody({
   return (
     <View style={styles.glassBody}>
       <View style={styles.hero}>
-        <View style={styles.heroText}>
-          <AppText style={[styles.skyText, { color: sky.color }]} testID="current-sky-phrase">
-            {sky.text}
-          </AppText>
-          <AppText variant="hero" accessibilityLabel={`기온 ${temperatureText(observation.temperature)}`}>
-            {temperatureText(observation.temperature, 0)}
-          </AppText>
-          {today ? (
-            <View style={styles.hiLo} testID="today-hi-lo">
-              <AppText style={styles.hiLoText}>{`최고 ${temperatureText(widen(Math.max, today.maxTemperature), 0)}`}</AppText>
-              <AppText tone="secondary" style={styles.hiLoText}>
-                {`최저 ${temperatureText(widen(Math.min, today.minTemperature), 0)}`}
-              </AppText>
-            </View>
-          ) : null}
-        </View>
         <WeatherIcon
           sky={observation.sky}
           dayNight={observation.dayNight}
           precipitationType={observation.precipitationType}
-          size={56}
+          size={24}
           testID="current-weather-icon"
         />
+        <AppText variant="bodyStrong" style={[{ color: sky.color }]} testID="current-sky-phrase">
+          {sky.text}
+        </AppText>
+        {today ? (
+          <View style={styles.hiLo} testID="today-hi-lo">
+            <AppText variant="bodyStrong">{`최고 ${temperatureText(widen(Math.max, today.maxTemperature), 0)}`}</AppText>
+            <AppText variant="bodyStrong" tone="secondary">
+              {`최저 ${temperatureText(widen(Math.min, today.minTemperature), 0)}`}
+            </AppText>
+          </View>
+        ) : null}
       </View>
       <AppText variant="caption" tone="secondary">
         {summaryLine(observation)}
@@ -244,7 +239,7 @@ function CurrentWeatherBody({
               const isNow = index === 0 && slot.date === todayDate && slot.hour === hourNow;
               return (
                 <View key={`strip-${index}`} style={styles.stripSlot}>
-                  <AppText variant="caption" tone={isNow ? 'primary' : 'secondary'} style={isNow && styles.stripNow}>
+                  <AppText variant={isNow ? 'captionStrong' : 'caption'} tone={isNow ? 'primary' : 'secondary'}>
                     {isNow ? '지금' : `${slot.hour}시`}
                   </AppText>
                   <WeatherIcon
@@ -254,7 +249,7 @@ function CurrentWeatherBody({
                     size={24}
                   />
                   {/* "지금" 칸은 예보값이 아니라 큰 기온(실황)과 같게 — 한 화면에 "지금"이 두 값이면 틀려 보인다 */}
-                  <AppText style={styles.stripTemp}>
+                  <AppText variant="bodyStrong">
                     {temperatureText((isNow ? observation.temperature : null) ?? slot.temperature, 0)}
                   </AppText>
                 </View>
@@ -276,7 +271,7 @@ function CurrentWeatherBody({
           onPress={() => setExpanded((value) => !value)}
           style={({ pressed }) => [styles.toggle, pressed && styles.togglePressed]}
         >
-          <AppText variant="caption" tone="secondary" style={styles.toggleText}>
+          <AppText variant="captionStrong" tone="secondary">
             {expanded ? '접기' : '자세히'}
           </AppText>
           <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
@@ -424,7 +419,7 @@ function DailyRow({ day, range }: { day: DailyForecastDay; range: { low: number;
   return (
     <View style={styles.dailyRow} testID="daily-day">
       <View style={styles.dailyDate} accessible accessibilityLabel={dateLabel(day.date)}>
-        <AppText style={styles.dailyWeekday}>{day.date === kstToday() ? '오늘' : short.weekday}</AppText>
+        <AppText variant="bodyStrong">{day.date === kstToday() ? '오늘' : short.weekday}</AppText>
         <AppText variant="caption" tone="secondary">
           {short.monthDay}
         </AppText>
@@ -468,42 +463,31 @@ export function WeatherAttribution() {
 }
 
 const styles = StyleSheet.create({
-  // A′: 하늘 바탕 위 흰 반투명 카드(시안 radius 24 · padding 20 · 그림자 0/4/16)
+  // 흰 바탕 위 옅은 회색 카드
   card: {
-    backgroundColor: colors.glass,
+    backgroundColor: colors.surfaceSoft,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.glassEdge,
     padding: spacing.card,
     gap: spacing.md,
-    ...shadows.card,
   },
   cardEmphasized: { borderColor: colors.primary, borderWidth: 2 },
   body: { gap: spacing.sm },
-  // 지금 날씨 카드: 다른 카드보다 모서리·그림자가 조금 크다(시안 radius 28 · 그림자 0/8/24)
+  // 지금 날씨 카드: 다른 카드보다 모서리가 조금 크다
   glassCard: {
-    backgroundColor: colors.glass,
-    borderRadius: radii.xl,
-    borderWidth: 1,
-    borderColor: colors.glassEdge,
+    backgroundColor: colors.surfaceSoft,
+    borderRadius: radii.lg,
     padding: spacing.card,
-    ...shadows.hero,
   },
   glassBody: { gap: spacing.lg },
-  skyText: { fontWeight: '700' },
-  hero: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  heroText: { flex: 1 },
+  hero: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   hiLo: { flexDirection: 'row', gap: spacing.md },
-  hiLoText: { fontWeight: '700' },
   hairline: { height: 1, backgroundColor: colors.border },
   strip: { flexDirection: 'row', justifyContent: 'space-between' },
   stripSlot: { alignItems: 'center', gap: spacing.xs, minWidth: 40 },
-  stripTemp: { fontWeight: '700' },
-  stripNow: { fontWeight: '700' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   metaTime: { flex: 1 },
   toggle: {
-    minHeight: 44,
+    minHeight: sizes.touch,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
@@ -511,7 +495,6 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
   },
   togglePressed: { backgroundColor: colors.surfaceMuted },
-  toggleText: { fontWeight: '700' },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -523,7 +506,7 @@ const styles = StyleSheet.create({
     marginVertical: spacing.xs,
   },
   hourlyList: { gap: spacing.md, alignItems: 'stretch' },
-  hourlySlot: { alignItems: 'center', gap: spacing.xs, minWidth: 44 },
+  hourlySlot: { alignItems: 'center', gap: spacing.xs, minWidth: sizes.touch },
   hourlySlotEmphasized: {
     borderRadius: radii.md,
     borderWidth: 2,
@@ -543,7 +526,6 @@ const styles = StyleSheet.create({
     minHeight: 32,
   },
   dailyDate: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs, width: 72 },
-  dailyWeekday: { fontWeight: '700' },
   dailyIcons: { flexDirection: 'row', gap: spacing.xs },
   dailyTrack: { flex: 1, height: 4, borderRadius: radii.pill, backgroundColor: colors.surfaceMuted },
   dailyBar: { position: 'absolute', top: 0, bottom: 0, minWidth: 4, borderRadius: radii.pill, backgroundColor: colors.primary },

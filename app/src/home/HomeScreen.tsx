@@ -6,7 +6,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ErrorCodes, isApiError } from '@/api/errors';
-import { AppText, Button, SkyBackground } from '@/components/ui';
+import { AppText, Button } from '@/components/ui';
 import { useInterestNeighborhoods } from '@/neighborhood/hooks';
 import { useViewingState, viewingKindOf, viewingStore } from '@/neighborhood/viewingStore';
 import { routes } from '@/navigation/routes';
@@ -95,10 +95,9 @@ function HomeBody() {
     interestIds: (interests.query.data ?? []).map((item) => item.id),
   });
 
-  // A′: 하늘 그라데이션은 화면에 고정하고, 카드만 그 위로 스크롤한다.
+  // 흰 바탕 위 옅은 회색 카드(넛지 시안 v4)
   return (
     <View style={styles.root}>
-      <SkyBackground />
       <SafeAreaView style={styles.safe} edges={['top']}>
         <HomeContent
           home={home}
@@ -129,7 +128,7 @@ function PickNeighborhood() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
+  root: { flex: 1, backgroundColor: colors.surface },
   safe: { flex: 1 },
   center: {
     flex: 1,

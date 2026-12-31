@@ -15,6 +15,12 @@ export function withTopic(word: string): string {
   return `${word}${last === 0 ? '는' : '은'}`;
 }
 
+/** "목도리를", "장갑을" */
+export function withObject(word: string): string {
+  const last = finalConsonant(word);
+  return `${word}${last === 0 ? '를' : '을'}`;
+}
+
 /** "조금 추움으로", "딱 좋아요로". ㄹ 받침은 "로" */
 export function withDirection(word: string): string {
   const last = finalConsonant(word);
