@@ -70,7 +70,7 @@ describe('현재 날씨', () => {
   it('처음엔 기온·하늘·관측 시각만 보이고, 자세히를 누르면 세부가 펼쳐진다', () => {
     renderHome(homeView());
     const section = within(screen.getByTestId('section-current-weather'));
-    expect(section.getByText('18°')).toBeTruthy();
+    expect(screen.getByTestId('feedback-question').props.accessibilityLabel).toContain('지금 18°');
     expect(section.getByTestId('observation-time')).toBeTruthy();
     expect(section.queryByTestId('current-weather-details')).toBeNull();
     expect(screen.getByTestId('current-weather-toggle').props.accessibilityState).toMatchObject({ expanded: false });
@@ -87,7 +87,7 @@ describe('현재 날씨', () => {
     renderHome(currentWith({ dayNight: 'NIGHT' }));
     openCurrentDetails();
     const section = within(screen.getByTestId('section-current-weather'));
-    expect(section.getByText('18°')).toBeTruthy();
+    expect(screen.getByTestId('feedback-question').props.accessibilityLabel).toContain('지금 18°');
     // 하늘 상태는 해요체로(A′): 맑은 밤
     expect(section.getByText('맑은 밤이에요')).toBeTruthy();
     expect(section.getByText('17.2°')).toBeTruthy();
@@ -146,7 +146,7 @@ describe('섹션 상태 (07 §1.4)', () => {
     const daily = within(screen.getByTestId('section-daily'));
     expect(daily.getByText('불러오지 못했어요')).toBeTruthy();
     // 다른 섹션은 그대로 보인다
-    expect(within(screen.getByTestId('section-current-weather')).getByText('18°')).toBeTruthy();
+    expect(within(screen.getByTestId('section-current-weather')).getByTestId('current-sky-phrase')).toBeTruthy();
 
     fireEvent.press(daily.getByText('다시 시도'));
     expect(onRefresh).toHaveBeenCalledTimes(1);

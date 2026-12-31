@@ -34,7 +34,7 @@ import { openExternalLink } from '@/platform/openExternalLink';
 import { queryKeys } from '@/query/queryKeys';
 import { useSession } from '@/session/useSession';
 import { generalStore, type TemperatureSensitivity } from '@/storage';
-import { colors, radii, shadows, spacing } from '@/theme';
+import { colors, radii, shadows, sizes, spacing } from '@/theme';
 
 import { changeNickname, getCalibrationOffer, getMyFeelingRecords, unlinkLoginAccount } from './api';
 import { appVersionText } from './appInfo';
@@ -356,9 +356,8 @@ function SensitivityChoices({
             testID={`sensitivity-${option}`}
           >
             <AppText
-              variant="caption"
+              variant={active ? 'captionStrong' : 'caption'}
               tone={active ? 'primary' : 'secondary'}
-              style={active && styles.segmentTextActive}
             >
               {SENSITIVITY_LABEL[option]}
             </AppText>
@@ -644,7 +643,7 @@ function MenuRow({
 /** A′ 묶음 위 작은 회색 제목(ListGroup 제목과 같은 모양) */
 function SectionTitle({ children }: { children: string }) {
   return (
-    <AppText variant="caption" tone="secondary" style={styles.sectionTitle}>
+    <AppText variant="captionStrong" tone="secondary" style={styles.sectionTitle}>
       {children}
     </AppText>
   );
@@ -661,7 +660,7 @@ function MyTitle() {
 
 const styles = StyleSheet.create({
   loading: { marginTop: spacing.xl },
-  sectionTitle: { fontWeight: '700', paddingHorizontal: spacing.sm, marginBottom: -spacing.xs },
+  sectionTitle: { paddingHorizontal: spacing.sm, marginBottom: -spacing.xs },
   title: { paddingHorizontal: spacing.xs, paddingTop: spacing.sm },
   // A′ 흰 카드: 모서리 24 · 안쪽 20
   card: {
@@ -678,7 +677,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.primarySoft,
   },
-  more: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+  more: { flexDirection: 'row', alignItems: 'center', minHeight: sizes.touch },
   block: { gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },
@@ -700,13 +699,12 @@ const styles = StyleSheet.create({
   },
   segmentItem: {
     flex: 1,
-    minHeight: 44,
+    minHeight: sizes.touch,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radii.sm,
     paddingHorizontal: spacing.xs,
   },
   segmentItemActive: { backgroundColor: colors.surface, ...shadows.card },
-  segmentTextActive: { fontWeight: '700' },
   withdraw: { textAlign: 'center', paddingVertical: spacing.sm },
 });

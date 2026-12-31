@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui';
 import { useInterestNeighborhoods, useNeighborhoodDetail } from '@/neighborhood/hooks';
 import { useViewingState, viewingStore } from '@/neighborhood/viewingStore';
-import { colors, radii, spacing } from '@/theme';
+import { colors, radii, sizes, spacing } from '@/theme';
 
 import { LeaveTabButton } from './LeaveTabButton';
 
@@ -49,7 +49,7 @@ export function SideBar({ state, descriptors, navigation }: TabBarProps) {
               testID={`side-bar-${route.name}`}
             >
               {options.tabBarIcon?.({ focused, color, size: 20 })}
-              <AppText style={[styles.itemLabel, { color }, focused && styles.itemLabelOn]}>
+              <AppText variant={focused ? 'bodyStrong' : 'body'} style={[!focused && styles.itemLabel, { color }, focused && styles.itemLabelOn]}>
                 {options.title ?? route.name}
               </AppText>
             </Pressable>
@@ -83,7 +83,7 @@ function NeighborhoodList() {
   }
   return (
     <View style={styles.places}>
-      <AppText variant="caption" tone="secondary" style={styles.placesTitle}>
+      <AppText variant="captionStrong" tone="secondary" style={styles.placesTitle}>
         동네
       </AppText>
       {rows.map((row) => {
@@ -100,7 +100,7 @@ function NeighborhoodList() {
           >
             <Ionicons name="location" size={16} color={on ? colors.primaryText : colors.textSecondary} />
             <View>
-              <AppText style={on ? styles.itemLabelOn : undefined}>{row.name}</AppText>
+              <AppText variant={on ? 'bodyStrong' : 'body'} style={on ? styles.itemLabelOn : undefined}>{row.name}</AppText>
               <AppText variant="caption" style={{ color: on ? colors.primaryText : colors.textSecondary }}>
                 {row.sub}
               </AppText>
@@ -132,22 +132,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: 44,
+    minHeight: sizes.touch,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
     borderRadius: radii.md,
   },
   itemOn: { backgroundColor: colors.primarySoft },
   itemLabel: { fontWeight: '600' },
-  itemLabelOn: { fontWeight: '700', color: colors.primaryText },
+  itemLabelOn: { color: colors.primaryText },
   leave: { paddingTop: spacing.md },
   places: { paddingTop: spacing.xl, gap: spacing.xs },
-  placesTitle: { paddingHorizontal: spacing.md, fontWeight: '700' },
+  placesTitle: { paddingHorizontal: spacing.md },
   place: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    minHeight: 44,
+    minHeight: sizes.touch,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
     borderRadius: radii.md,

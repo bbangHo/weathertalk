@@ -7,7 +7,7 @@ import { kstDateTimeText, relativeTimeText } from '@/community/format';
 import type { PostSummary } from '@/community/types';
 import { createTagLabeler, useFeelingTags } from '@/feeling/labels';
 import type { FeelingRecordSource, TemperatureTagName } from '@/feeling/types';
-import { colors, radii, spacing } from '@/theme';
+import { colors, radii, sizes, spacing } from '@/theme';
 
 import type { MyFeelingPattern, MyFeelingRecordItem } from './api';
 
@@ -98,8 +98,8 @@ const styles = StyleSheet.create({
   recordRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   recordText: { flex: 1, gap: 2 },
   iconTile: {
-    width: 36,
-    height: 36,
+    width: sizes.avatar,
+    height: sizes.avatar,
     borderRadius: radii.md,
     alignItems: 'center',
     justifyContent: 'center',

@@ -16,7 +16,10 @@ export const colors = {
   background: '#F2F4F6',
   /** background와 같은 색의 완전 투명(아래 고정 버튼 위 흐려지는 띠의 시작) */
   backgroundClear: 'rgba(242, 244, 246, 0)',
+  surfaceClear: 'rgba(255, 255, 255, 0)',
   surface: '#FFFFFF',
+  // 흰 바탕 화면(홈·기록·커뮤니티) 위 옅은 회색 카드
+  surfaceSoft: '#F7F8FA',
   // 흰 카드 위·회색 바탕 위 어디서나 보이는 보조 버튼 바탕
   surfaceMuted: '#E8EBEF',
   border: '#E5E8EB',
@@ -66,6 +69,27 @@ export const colors = {
   viewerBackdrop: 'rgba(0, 0, 0, 0.9)',
 } as const;
 
+/** 체감 온도 단계별 옅은 바탕(1~3 추움, 5~7 더움). 방향만 알리고 어느 답도 권하지 않는다 */
+export const temperatureTints: Record<number, string> = {
+  1: '#D6E8FF',
+  2: '#E3EFFF',
+  3: '#F0F6FF',
+  4: '#E8EBEF',
+  5: '#FFF6EC',
+  6: '#FFEDD9',
+  7: '#FFE3C4',
+};
+
+/** 현장 제보 종류별 막대 색(장식: 수는 글자가 말한다) */
+export const fieldReportColors = {
+  RAIN: '#2F6FED',
+  SNOW: '#5FA8E8',
+  OVERCAST: '#8A94A6',
+  CLEAR: '#FFC342',
+  DUST_BAD: '#E59A1A',
+  AIR_CLEAN: '#2E9E5B',
+} as const;
+
 /** 체질별 아바타 점 색(나 같은 사람 말풍선·인기글 작성자). 장식이라 글자 대비 기준은 받지 않는다 */
 export const sensitivityColors = {
   COLD_SENSITIVE: '#64A8FF',
@@ -100,6 +124,19 @@ export const radii = {
   pill: 999,
 } as const;
 
+export const sizes = {
+  /** 주요 버튼 높이 */
+  button: 54,
+  /** 누르는 영역의 최소 크기 */
+  touch: 44,
+  /** 하단 탭바 높이 */
+  tabBar: 64,
+  /** 원형 사진·아이콘 바탕 */
+  avatar: 36,
+  /** 시트 손잡이 너비 */
+  handle: 36,
+} as const;
+
 /** 말풍선 꼬리 모서리 */
 export const BUBBLE_TAIL_RADIUS = 4;
 
@@ -132,6 +169,9 @@ export const typography = {
   lead: { fontSize: 20, lineHeight: 28, fontWeight: '700' },
   /** 하단 탭 라벨(최소 글자 크기 12) */
   tabLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
+  /** body·caption의 굵은 짝(강조 한 줄, 선택된 항목) */
+  bodyStrong: { fontSize: 15, lineHeight: 24, fontWeight: '700' },
+  captionStrong: { fontSize: 13, lineHeight: 20, fontWeight: '700' },
 } as const;
 
 export type TypographyVariant = keyof typeof typography;

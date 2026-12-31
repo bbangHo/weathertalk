@@ -125,7 +125,8 @@ const OUTFITS: Outfit[] = [
   },
 ];
 
-const GROUP_OFFSET: Record<TemperatureSensitivity, number> = { HEAT_SENSITIVE: 1, NORMAL: 0, COLD_SENSITIVE: -1 };
+// 위(더위를 많이 탐)에서 아래로 갈수록 더 춥게. 회원 예시는 보통 줄을 한 단계 더 내려도 사이에 남게 벌려 둔다
+const GROUP_OFFSET: Record<TemperatureSensitivity, number> = { HEAT_SENSITIVE: 2, NORMAL: 1, COLD_SENSITIVE: -1 };
 
 const NICKNAMES = [
   '테헤란로출근러',

@@ -19,7 +19,7 @@ import { openExternalLink } from '@/platform/openExternalLink';
 import { restoreAfterSignup } from '@/pending/restore';
 import { queryKeys } from '@/query/queryKeys';
 import { generalStore, type TemperatureSensitivity } from '@/storage';
-import { colors, radii, shadows, spacing } from '@/theme';
+import { colors, radii, shadows, sizes, spacing } from '@/theme';
 
 import {
   type AgreementInput,
@@ -286,7 +286,7 @@ const PENDING_TEXT: Record<PendingKind, [string, string]> = {
   fieldReport: ['현장 제보는', '현장 제보'],
   post: ['글은', '글'],
   comment: ['댓글은', '댓글'],
-  like: ['좋아요는', '좋아요'],
+  like: ['도움 됐어요는', '도움 됐어요'],
 };
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -573,7 +573,7 @@ function SignupTermsStep({
   return (
     <View style={styles.block} testID="signup-terms">
       <AppText variant="display">거의 다 됐어요</AppText>
-      <AppText variant="caption" tone="secondary" style={styles.label}>
+      <AppText variant="captionStrong" tone="secondary" style={styles.label}>
         약관 동의
       </AppText>
       <View style={styles.group}>
@@ -586,7 +586,7 @@ function SignupTermsStep({
         <View style={styles.separator} />
         <TermsList terms={terms} agreed={agreed} onToggle={toggle} />
       </View>
-      <AppText variant="caption" tone="secondary" style={styles.label}>
+      <AppText variant="captionStrong" tone="secondary" style={styles.label}>
         나는 어느 쪽인가요?
       </AppText>
       <View style={[styles.group, styles.groupPadded]} testID="signup-sensitivity">
@@ -604,9 +604,8 @@ function SignupTermsStep({
               testID={`sensitivity-${value}`}
             >
               <AppText
-                variant="caption"
+                variant={selected === value ? 'captionStrong' : 'caption'}
                 tone={selected === value ? 'primary' : 'secondary'}
-                style={selected === value && styles.choiceSelectedText}
               >
                 {SENSITIVITY_LABEL[value]}
               </AppText>
@@ -714,7 +713,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
   handle: {
     alignSelf: 'center',
-    width: 36,
+    width: sizes.handle,
     height: 4,
     marginTop: spacing.sm,
     borderRadius: radii.pill,
@@ -727,7 +726,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     minHeight: 52,
   },
-  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  back: { width: sizes.touch, height: sizes.touch, alignItems: 'center', justifyContent: 'center' },
   content: { padding: spacing.lg, paddingTop: spacing.md },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   close: {
@@ -745,13 +744,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    minHeight: 54,
+    minHeight: sizes.button,
     borderRadius: radii.button,
     borderWidth: 1,
   },
   brandOff: { opacity: 0.45 },
   center: { textAlign: 'center' },
-  label: { fontWeight: '700', paddingHorizontal: spacing.sm, marginTop: spacing.sm },
+  label: { paddingHorizontal: spacing.sm, marginTop: spacing.sm },
   groupPadded: { paddingVertical: spacing.lg, gap: spacing.md },
   block: { gap: spacing.md },
   dev: {
@@ -779,7 +778,7 @@ const styles = StyleSheet.create({
   separator: { height: 1, backgroundColor: colors.border, marginLeft: spacing.xxl + spacing.xs },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1, minHeight: 52 },
   termRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  view: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+  view: { flexDirection: 'row', alignItems: 'center', minHeight: sizes.touch },
   flex: { flex: 1 },
   // A′ 세그먼트: 회색 판 안에서 고른 칸만 흰 바탕
   segment: {
@@ -791,12 +790,11 @@ const styles = StyleSheet.create({
   },
   choice: {
     flex: 1,
-    minHeight: 44,
+    minHeight: sizes.touch,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radii.sm,
     paddingHorizontal: spacing.xs,
   },
   choiceSelected: { backgroundColor: colors.surface, ...shadows.card },
-  choiceSelectedText: { fontWeight: '700' },
 });

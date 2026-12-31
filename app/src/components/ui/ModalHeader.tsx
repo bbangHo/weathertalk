@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors, spacing } from '@/theme';
+import { colors, sizes, spacing } from '@/theme';
 
 import { AppText } from './AppText';
 
@@ -45,7 +45,7 @@ export function ModalHeader({
 const styles = StyleSheet.create({
   root: { backgroundColor: colors.background },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: spacing.lg },
-  side: { width: 72, minHeight: 44, justifyContent: 'center' },
+  side: { width: 72, minHeight: sizes.touch, justifyContent: 'center' },
   right: { alignItems: 'flex-end' },
   title: { flex: 1, textAlign: 'center' },
 });

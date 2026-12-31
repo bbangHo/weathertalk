@@ -15,8 +15,8 @@ import { setLike } from './api';
 import { invalidatePostLists, likePatch, patchPostEverywhere } from './postCache';
 import type { PostSummary } from './types';
 
-export const SELF_LIKE_NOTICE = '내 글에는 좋아요할 수 없어요';
-export const LIKE_FAILED = '좋아요를 반영하지 못했어요. 다시 눌러 주세요.';
+export const SELF_LIKE_NOTICE = '내 글에는 누를 수 없어요';
+export const LIKE_FAILED = '도움 됐어요를 반영하지 못했어요. 다시 눌러 주세요.';
 
 /** 보류된 좋아요를 서버에 보내고 결과를 캐시에 반영한다. 실패는 던져 복원 쪽이 안내를 붙이게 한다. */
 export function createLikeAutoApply(deps: { api: ApiClient; getClient: () => QueryClient | null }) {
