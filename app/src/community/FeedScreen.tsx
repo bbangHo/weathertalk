@@ -11,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
 import { useTabBarSpace } from '@/components/navigation/tabBar';
-import { AppText, Button, SectionState, SkyBackground } from '@/components/ui';
+import { AppText, Button, SectionState } from '@/components/ui';
 import { getAppParams } from '@/config/appParams';
 import type { HomeView } from '@/home/types';
 import { useNeighborhoodDetail } from '@/neighborhood/hooks';
@@ -20,7 +20,7 @@ import { routes } from '@/navigation/routes';
 import { useRestoredAction } from '@/pending/pendingAction';
 import { useWideLayout } from '@/platform/wideLayout';
 import { queryKeys } from '@/query/queryKeys';
-import { colors, radii, shadows, spacing } from '@/theme';
+import { colors, radii, sizes, spacing } from '@/theme';
 
 import { fetchFeed } from './api';
 import { useVisiblePosts } from './blocks';
@@ -108,7 +108,7 @@ export function FeedScreen() {
     );
   }
 
-  const write = () => router.push(routes.postEditor());
+  const write = (text?: string | null) => router.push(routes.postEditor(text ? { text } : {}));
 
   const refresh = () => {
     setPulling(true);
@@ -117,9 +117,6 @@ export function FeedScreen() {
 
   const header = (
     <View style={styles.header}>
-      <AppText variant="largeTitle" accessibilityRole="header">
-        커뮤니티
-      </AppText>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${name.data?.eupmyeondongName ?? '동네'}, 동네 바꾸기`}
@@ -134,6 +131,27 @@ export function FeedScreen() {
         <AppText variant="button">{name.data?.eupmyeondongName ?? '동네'}</AppText>
         <Ionicons name="chevron-down" size={16} color={colors.textSecondary} />
       </Pressable>
+      <AppText variant="display" accessibilityRole="header">
+        지금 밖은 어때요?
+      </AppText>
+      {/* 빈 화면에서 시작하지 않게 첫 문장을 건넨다. 직접 쓰기는 늘 둔다 */}
+      <View style={styles.quick}>
+        {QUICK_STARTS.map((text) => (
+          <Pressable
+            key={text ?? 'blank'}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !isCurrent }}
+            disabled={!isCurrent}
+            onPress={() => write(text)}
+            style={styles.quickChip}
+            testID={text ? `feed-quick-${text}` : 'feed-write'}
+          >
+            <AppText variant="button" tone={isCurrent ? undefined : 'disabled'} style={!text && isCurrent && styles.quickBlank}>
+              {text ?? '직접 쓰기'}
+            </AppText>
+          </Pressable>
+        ))}
+      </View>
       {!isCurrent ? (
         <AppText variant="caption" tone="secondary" testID="feed-write-disabled">
           {WRITE_ONLY_CURRENT}
@@ -162,7 +180,7 @@ export function FeedScreen() {
         description={isCurrent ? '오늘 날씨 이야기를 먼저 꺼내 보세요' : undefined}
         emptyAction={
           isCurrent ? (
-            <Button title="첫 글 쓰기" onPress={write} testID="feed-first-post" />
+            <Button title="첫 글 쓰기" onPress={() => write()} testID="feed-first-post" />
           ) : (
             <Button title="동네 바꾸기" onPress={() => router.push(routes.neighborhoodSwitch())} />
           )
@@ -177,7 +195,7 @@ export function FeedScreen() {
       testID="feed-list"
       data={body ? [] : posts}
       keyExtractor={(item) => item.postId}
-      contentContainerStyle={[styles.content, { paddingBottom: tabSpace + FAB_SPACE }, body && styles.grow]}
+      contentContainerStyle={[styles.content, { paddingBottom: tabSpace + spacing.lg }, body && styles.grow]}
       ListHeaderComponentStyle={body ? styles.grow : undefined}
       ListHeaderComponent={
         <View style={body ? styles.grow : undefined}>
@@ -217,32 +235,8 @@ export function FeedScreen() {
     />
   );
 
-  // A′: 글쓰기는 오른쪽 아래 떠 있는 버튼(탭바 바로 위). 현재 동네가 아니면 흐리게 두고 머리에 이유를 적는다.
-  const writeFab = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="글쓰기"
-      accessibilityState={{ disabled: !isCurrent }}
-      disabled={!isCurrent}
-      onPress={write}
-      style={({ pressed }) => [
-        styles.fab,
-        { bottom: wide ? spacing.xl : tabSpace + spacing.md },
-        !isCurrent && styles.fabDisabled,
-        pressed && styles.fabPressed,
-      ]}
-      testID="feed-write"
-    >
-      <Ionicons name="create-outline" size={20} color={isCurrent ? colors.onPrimary : colors.textDisabled} />
-      <AppText variant="button" tone={isCurrent ? 'onPrimary' : 'disabled'}>
-        글쓰기
-      </AppText>
-    </Pressable>
-  );
-
   return (
     <View style={styles.root}>
-      <SkyBackground soft />
       <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
         {wide ? (
           <View style={styles.split}>
@@ -261,16 +255,15 @@ export function FeedScreen() {
           list
         )}
       </SafeAreaView>
-      {writeFab}
     </View>
   );
 }
 
-/** 마지막 글이 글쓰기 버튼에 가리지 않게 두는 높이 */
-const FAB_SPACE = 80;
+/** 누르면 글쓰기에 채워 줄 첫 문장. null은 빈 글 */
+const QUICK_STARTS = ['바람 불어요', '생각보다 추워요', null];
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
+  root: { flex: 1, backgroundColor: colors.surface },
   safe: { flex: 1 },
   loading: { marginTop: spacing.xl },
   center: {
@@ -284,7 +277,7 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.md },
   grow: { flexGrow: 1 },
   header: { gap: spacing.md, marginBottom: spacing.sm, alignItems: 'flex-start' },
-  // 동네 고르기 알약(흰 판)
+  // 동네 고르기 알약
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -292,24 +285,18 @@ const styles = StyleSheet.create({
     minHeight: 40,
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
-    backgroundColor: colors.surface,
-    ...shadows.card,
+    backgroundColor: colors.surfaceSoft,
   },
-  fab: {
-    position: 'absolute',
-    right: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: 52,
-    paddingHorizontal: spacing.card,
+  quick: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  quickBlank: { color: colors.primaryText },
+  quickChip: {
+    minHeight: sizes.touch,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
-    backgroundColor: colors.primary,
-    ...shadows.tabBar,
+    backgroundColor: colors.surfaceMuted,
   },
-  fabPressed: { backgroundColor: colors.primaryPressed },
-  fabDisabled: { backgroundColor: colors.disabledBackground },
-  separator: { height: spacing.md },
+  separator: { height: 1, backgroundColor: colors.border },
   split: { flex: 1, flexDirection: 'row' },
   listPane: { width: 440 },
   detailPane: { flex: 1, borderLeftWidth: 1, borderLeftColor: colors.border },

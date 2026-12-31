@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { colors, radii, spacing } from '@/theme';
+import { colors, radii, sizes, spacing } from '@/theme';
 
 import { AppText } from './AppText';
 
@@ -83,7 +83,7 @@ export function Button({ title, onPress, variant = 'primary', disabled, pending,
 const styles = StyleSheet.create({
   base: {
     // A′: 높이 54 · 모서리 16
-    minHeight: 54,
+    minHeight: sizes.button,
     borderRadius: radii.button,
     paddingHorizontal: spacing.lg,
     justifyContent: 'center',
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: colors.primary },
   primaryPressed: { backgroundColor: colors.primaryPressed },
   secondary: { backgroundColor: colors.surfaceMuted },
-  plain: { backgroundColor: 'transparent', minHeight: 44, paddingHorizontal: spacing.sm },
+  plain: { backgroundColor: 'transparent', minHeight: sizes.touch, paddingHorizontal: spacing.sm },
   plainPressed: { backgroundColor: colors.surface },
   inactive: { backgroundColor: colors.disabledBackground },
   content: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

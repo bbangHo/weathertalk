@@ -8,7 +8,7 @@ import { AppText, Button } from '@/components/ui';
 import type { ViewingKind } from '@/neighborhood/viewingStore';
 import type { HomeFocus } from '@/navigation/routes';
 import { useWideLayout } from '@/platform/wideLayout';
-import { colors, radii, spacing } from '@/theme';
+import { colors, radii, sizes, spacing } from '@/theme';
 
 import { focusScrollY } from '../focus';
 import { kstTimeText } from '../format';
@@ -156,7 +156,7 @@ export function HomeContent({
         >
           <View style={styles.headerKind}>
             <Ionicons name={KIND_LABEL[viewingKind].icon} size={16} color={colors.primaryText} />
-            <AppText variant="caption" style={styles.headerKindText}>
+            <AppText variant="captionStrong" style={styles.headerKindText}>
               {KIND_LABEL[viewingKind].text}
             </AppText>
           </View>
@@ -210,13 +210,13 @@ export function HomeContent({
         </View>
       ) : (
         <>
-          {/* 순서는 07 SCR-01을 따르되 C+는 예보 vs 주민을 현장 제보 안에, 어제 비교를 옷차림 안에 묶는다 */}
-          {current}
+          {/* 넛지 시안 v4: 질문과 답 버튼 먼저. 예보 vs 주민은 현장 제보 안에, 어제 비교는 옷차림 안에 묶는다 */}
           {calibration}
           {feelings}
+          {current}
+          {outfit}
           {fieldReport}
           {popular}
-          {outfit}
           {hourly}
           {daily}
           <WeatherAttribution />
@@ -247,17 +247,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs,
   },
   bell: {
-    width: 44,
-    height: 44,
+    width: sizes.touch,
+    height: sizes.touch,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerKind: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  // 하늘 그라데이션 맨 위(skyTop)에서도 4.5:1 이상인 파랑
-  headerKindText: { color: colors.primaryText, fontWeight: '700' },
+  // 흰 바탕에서 4.5:1 이상인 파랑
+  headerKindText: { color: colors.primaryText },
   headerName: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   notice: {
-    backgroundColor: colors.glass,
+    backgroundColor: colors.surfaceSoft,
     borderRadius: radii.md,
     padding: spacing.md,
     gap: spacing.sm,

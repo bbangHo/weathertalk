@@ -343,7 +343,7 @@ function AxisSection({
           </AppText>
           {cancelable ? (
             <Pressable accessibilityRole="button" hitSlop={8} onPress={onCancel} testID={`cancel-${axis}`}>
-              <AppText variant="caption" style={styles.cancel}>
+              <AppText variant="captionStrong" style={styles.cancel}>
                 제보 취소
               </AppText>
             </Pressable>
@@ -402,5 +402,5 @@ const styles = StyleSheet.create({
   kindActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   kindTextActive: { color: colors.primaryText },
   mine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.sm },
-  cancel: { color: colors.danger, fontWeight: '700' },
+  cancel: { color: colors.danger },
 });

@@ -36,7 +36,7 @@ export const routes = {
   /** SCR-05 현장 제보 */
   fieldReport: (): Href => '/field-report',
   /** SCR-08 게시글 작성·수정. postId가 있으면 수정. */
-  postEditor: (params: { postId?: string; feelingRecordId?: string } = {}): Href =>
+  postEditor: (params: { postId?: string; feelingRecordId?: string; text?: string } = {}): Href =>
     withParams('/post-editor', params),
   /** SCR-10 가입 */
   signup: (params: { mode?: 'reagree' } = {}): Href => withParams('/signup', params),

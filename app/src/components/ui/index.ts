@@ -6,6 +6,6 @@ export { closeModal, ModalHeader } from './ModalHeader';
 export { PlaceholderScreen, type PlaceholderLink } from './PlaceholderScreen';
 export { Screen } from './Screen';
 export { SectionState, type SectionStatus } from './SectionState';
-export { withDirection, withTopic } from './josa';
+export { withDirection, withObject, withTopic } from './josa';
 export { SkyBackground } from './SkyBackground';
 export { Toggle } from './Toggle';

@@ -16,7 +16,7 @@ import {
 import type { AxisDivergence, AxisStatus, DivergenceAxis, FieldReportAxis, FieldReportStatus } from '@/fieldReport/types';
 import type { ViewingKind } from '@/neighborhood/viewingStore';
 import { routes } from '@/navigation/routes';
-import { colors, radii, spacing } from '@/theme';
+import { colors, fieldReportColors, radii, spacing } from '@/theme';
 
 import { uiStatus } from '../hourly';
 import type { HomeView } from '../types';
@@ -75,6 +75,22 @@ function axisSummary(axis: AxisStatus): string {
   return axis.counts.map((count) => `${KIND_LABEL[count.kind]} ${count.reporterCount}명`).join(' · ');
 }
 
+/** 종류별 제보 수의 비율(장식: 수는 위 글자가 말한다) */
+function AxisBar({ axis }: { axis: AxisStatus }) {
+  return (
+    <View style={styles.bar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {axis.counts.map((count) =>
+        count.reporterCount > 0 ? (
+          <View
+            key={count.kind}
+            style={[styles.barPart, { flex: count.reporterCount, backgroundColor: fieldReportColors[count.kind] }]}
+          />
+        ) : null,
+      )}
+    </View>
+  );
+}
+
 function StatusBody({ status, badges }: { status: FieldReportStatus; badges: AxisDivergence[] }) {
   return (
     <View style={styles.body} testID={badges.length > 0 ? 'divergence-badges' : undefined}>
@@ -88,7 +104,8 @@ function StatusBody({ status, badges }: { status: FieldReportStatus; badges: Axi
               {AXIS_LABEL[axisName]}
             </AppText>
             <View style={styles.axisBody}>
-              <AppText style={styles.summary}>{axis ? axisSummary(axis) : '정보 없음'}</AppText>
+              <AppText variant="bodyStrong">{axis ? axisSummary(axis) : '정보 없음'}</AppText>
+              {axis && axis.reporterCount > 0 ? <AxisBar axis={axis} /> : null}
               {rowBadges.map((badge) => (
                 <DivergenceLine key={badge.axis} axis={badge} />
               ))}
@@ -179,6 +196,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.md },
   axisLabel: { width: 64 },
   axisBody: { flex: 1, gap: spacing.xs },
-  summary: { fontWeight: '700' },
+  bar: { flexDirection: 'row', gap: spacing.xs, height: spacing.sm },
+  barPart: { borderRadius: radii.pill },
   looseBadges: { gap: spacing.xs },
 });

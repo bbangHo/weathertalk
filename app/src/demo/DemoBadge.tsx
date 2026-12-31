@@ -12,7 +12,7 @@ export function DemoBadge() {
   }
   return (
     <View style={styles.bar} testID="demo-badge" accessibilityRole="alert">
-      <AppText variant="caption" style={styles.label}>
+      <AppText variant="captionStrong" style={styles.label}>
         데모 화면 · 글과 기록은 모두 예시예요
       </AppText>
       <Pressable
@@ -23,7 +23,7 @@ export function DemoBadge() {
         style={styles.exit}
         testID="demo-exit"
       >
-        <AppText variant="caption" style={styles.exitLabel}>
+        <AppText variant="captionStrong" style={styles.exitLabel}>
           나가기
         </AppText>
       </Pressable>
@@ -41,7 +41,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     backgroundColor: colors.textPrimary,
   },
-  label: { color: colors.onPrimary, fontWeight: '700' },
+  label: { color: colors.onPrimary },
   exit: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.warning },
-  exitLabel: { color: colors.onPrimary, fontWeight: '700' },
+  exitLabel: { color: colors.onPrimary },
 });

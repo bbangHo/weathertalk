@@ -12,7 +12,7 @@ import { getAppParams } from '@/config/appParams';
 import type { ViewingKind } from '@/neighborhood/viewingStore';
 import { routes } from '@/navigation/routes';
 import { useRestoredAction } from '@/pending/pendingAction';
-import { colors, radii, sensitivityColors, spacing } from '@/theme';
+import { colors, radii, sensitivityColors, sizes, spacing } from '@/theme';
 
 import { uiStatus } from '../hourly';
 import type { HomeView } from '../types';
@@ -47,7 +47,7 @@ export function PopularPostsSection({
             style={styles.moreButton}
             testID="popular-more"
           >
-            <AppText variant="caption" tone="secondary" style={styles.more}>
+            <AppText variant="captionStrong" tone="secondary">
               더 보기 ›
             </AppText>
           </Pressable>
@@ -100,8 +100,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: spacing.xs,
   },
-  more: { fontWeight: '700' },
-  moreButton: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' },
+  moreButton: { minHeight: sizes.touch, minWidth: sizes.touch, justifyContent: 'center', alignItems: 'flex-end' },
   list: { gap: spacing.sm },
   bubbleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
   avatar: { width: 32, height: 32, borderRadius: radii.pill, backgroundColor: colors.surfaceMuted },
